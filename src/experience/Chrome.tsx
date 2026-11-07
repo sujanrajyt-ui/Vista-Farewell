@@ -31,11 +31,11 @@ export interface Destination {
 /** The public map of the evening, in the order a guest experiences it. */
 export function destinations(registered: boolean): Destination[] {
   return [
-    { key: 'home', loc: 'street', title: 'Home', fr: 'Midnight Street', note: 'The street where the invitation waits', num: 'I' },
+    { key: 'home', loc: 'street', title: 'Home', fr: 'Farewell Street', note: 'The street where the invitation waits', num: 'I' },
     { key: 'entrance', loc: 'entrance', title: 'Grand Entrance', fr: 'The Grand Vestibule', note: 'Every door opens from here', num: 'II' },
     registered
       ? { key: 'pass', href: '/pass', title: 'My Invitation', fr: 'Arrival in Paris', note: 'Your QR pass — show it at the door', num: 'III' }
-      : { key: 'guestlist', loc: 'guestlist', title: 'The Guest List', fr: 'The Guest List', note: 'Register in a minute · get your QR pass', num: 'III' },
+      : { key: 'guestlist', loc: 'guestlist', title: 'Register', fr: 'Register', note: 'Register in a minute · get your QR pass', num: 'III' },
     { key: 'whispers', loc: 'whispers', title: 'The Whispering Walls', fr: 'The Whispering Walls', note: 'Leave an anonymous letter · read others', num: 'IV' },
     { key: 'ballroom', loc: 'ballroom', title: 'The Grand Ball', fr: 'The Grand Ballroom', note: 'Vote in the Grand Ball Awards', num: 'V' },
     { key: 'fragments', href: '/atelier?view=gallery', title: 'Fragments of Forever', fr: 'Fragments', note: 'The photo gallery · share a memory', num: 'VI' },

@@ -53,8 +53,8 @@ export default function GuestList({ go }: { go: (l: Location) => void }) {
 
   return (
     <Panel
-      eyebrow="III · The Guest List"
-      title="The Guest List"
+      eyebrow="III · Register"
+      title="Register"
       intro={state === 'listed' ? undefined : 'Write your name in the guestbook and receive your invitation, a pass to show at the door.'}
     >
       {state === 'checking' ? (

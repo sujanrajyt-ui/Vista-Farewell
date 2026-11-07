@@ -179,6 +179,51 @@ function HazeCards() {
   );
 }
 
+/** "FAREWELL" written in gold across the night sky, as part of the world: it sits beyond the end of
+ * the street, right of the tower, so buildings and the card cover it naturally and it is only seen
+ * where the sky is. A slow breathing glow keeps it alive. */
+function SkyFarewell() {
+  const fonts = useFontsReady();
+  const mat = useRef<THREE.MeshBasicMaterial>(null);
+  const tex = useMemo(() => {
+    if (!fonts) return null;
+    const c = document.createElement('canvas');
+    c.width = 256;
+    c.height = 1600;
+    const x = c.getContext('2d')!;
+    x.textAlign = 'center';
+    x.textBaseline = 'middle';
+    x.font = '600 168px "Playfair Display", Georgia, serif';
+    'FAREWELL'.split('').forEach((ch, i) => {
+      const y = 100 + i * 200;
+      const g = x.createLinearGradient(0, y - 80, 0, y + 80);
+      g.addColorStop(0, '#fff3d4');
+      g.addColorStop(0.5, '#e9c68a');
+      g.addColorStop(1, '#b9873c');
+      x.shadowColor = 'rgba(255, 190, 110, 0.85)';
+      x.shadowBlur = 36;
+      x.fillStyle = g;
+      x.fillText(ch, 128, y);
+      x.shadowBlur = 0;
+      x.fillText(ch, 128, y);
+    });
+    const t = new THREE.CanvasTexture(c);
+    t.colorSpace = THREE.SRGBColorSpace;
+    t.anisotropy = 8;
+    return t;
+  }, [fonts]);
+  useFrame(({ clock }) => {
+    if (mat.current) mat.current.opacity = 0.88 + Math.sin(clock.elapsedTime * 0.8) * 0.08;
+  });
+  if (!tex) return null;
+  return (
+    <mesh position={[10, 31, -120]} renderOrder={1}>
+      <planeGeometry args={[5, 31]} />
+      <meshBasicMaterial ref={mat} map={tex} transparent depthWrite={false} fog={false} toneMapped={false} />
+    </mesh>
+  );
+}
+
 /** Green Morris column with posters announcing the ball. */
 function MorrisColumn({ position }: { position: [number, number, number] }) {
   const fonts = useFontsReady();
@@ -188,7 +233,7 @@ function MorrisColumn({ position }: { position: [number, number, number] }) {
       [
         { text: 'THE LAST BALL', font: '600 64px "Playfair Display"', color: '#f3ebdd', y: 120, letterSpacing: 6 },
         { text: 'The Last Waltz', font: '96px "Pinyon Script"', color: '#e4c48a', y: 240 },
-        { text: 'TONIGHT · MIDNIGHT', font: '500 30px "DM Sans"', color: '#f3ebdd', y: 360, letterSpacing: 10 },
+        { text: 'OUR FAREWELL · PARIS', font: '500 30px "DM Sans"', color: '#f3ebdd', y: 360, letterSpacing: 10 },
         { text: 'GRAND BALLROOM · FAREWELL STREET', font: 'italic 34px "Cormorant Garamond"', color: '#d9c9b0', y: 430 },
       ],
       1024,
@@ -466,6 +511,7 @@ export default function ParisStreet() {
   }, []);
 
   const left = [
+    { z: 23.5, w: 14, tint: '#aea088' },
     { z: 10.5, w: 12, tint: '#b8ab92' },
     { z: -2.2, w: 13, tint: '#a99c86' },
     { z: -15.4, w: 11, tint: '#c2b399' },
@@ -473,6 +519,7 @@ export default function ParisStreet() {
     { z: -46, w: 13, tint: '#b6a88f' },
   ];
   const right = [
+    { z: 22.5, w: 14, tint: '#b4a68e' },
     { z: 9.5, w: 11.5, tint: '#ae9f87' },
     { z: -6.5, w: 13, tint: '#bcae95' },
     { z: -19.5, w: 12, tint: '#a5998a' },
@@ -571,6 +618,7 @@ export default function ParisStreet() {
         <EiffelTower sparkle />
       </group>
 
+      <SkyFarewell />
       <InvitationTable position={[INVITE_POS[0], 0, INVITE_POS[2]]} />
       <Invitation3D position={INVITE_POS} />
 

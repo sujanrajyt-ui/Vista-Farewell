@@ -4,7 +4,7 @@ import type { Location } from '../../lib/store';
 import { api } from '../../lib/api';
 
 const DOORS: { loc: Location; fr: string; en: string; key: string }[] = [
-  { loc: 'guestlist', fr: 'Guest List', en: 'Guest List', key: '1' },
+  { loc: 'guestlist', fr: 'Register', en: 'Get your pass', key: '1' },
   { loc: 'whispers', fr: 'Whispers', en: 'Whispering Walls', key: '2' },
   { loc: 'ballroom', fr: 'Ballroom', en: 'Ballroom', key: '3' },
   { loc: 'atelier', fr: "The Atelier", en: 'Memories', key: '4' },

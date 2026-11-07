@@ -96,7 +96,7 @@ function Portrait({ n, position, highlight, winner }: { n: Nominee; position: [n
     frame.current.scale.lerp(new THREE.Vector3(s, s, s), k);
   });
   return (
-    <group position={position}>
+    <group position={position} scale={1.45}>
       {/* easel */}
       {[-0.35, 0.35].map((x) => (
         <mesh key={x} position={[x, 0.9, -0.15]} rotation={[0.12, 0, x > 0 ? -0.08 : 0.08]}>
@@ -255,7 +255,7 @@ export default function Ballroom() {
   const { polls, nominees, active, highlight, tokenTarget } = useAwards((s) => s);
   const poll = polls.find((p) => p.id === active);
   const onStage = nominees.filter((n) => n.poll_id === active).slice(0, 6);
-  const xs = onStage.map((_, i) => (i - (onStage.length - 1) / 2) * 1.75);
+  const xs = onStage.map((_, i) => (i - (onStage.length - 1) / 2) * 2.4);
   const winnerIdx = poll?.status === 'revealed' ? onStage.findIndex((n) => n.id === poll.winner_id) : -1;
   const tokenIdx = onStage.findIndex((n) => n.id === tokenTarget);
   const focusX = winnerIdx >= 0 ? xs[winnerIdx] : null;
@@ -344,7 +344,7 @@ export default function Ballroom() {
       ))}
 
       {/* central award pedestal */}
-      <group position={[0, 0, -1]}>
+      <group position={[-6.5, 0, -6]}>
         <mesh position={[0, 0.55, 0]} castShadow>
           <cylinderGeometry args={[0.5, 0.6, 1.1, 32]} />
           <meshStandardMaterial map={marble('nero')} roughness={0.15} />
@@ -353,7 +353,7 @@ export default function Ballroom() {
           <cylinderGeometry args={[0.62, 0.62, 0.06, 32]} />
           <meshStandardMaterial color="#c9a66b" metalness={1} roughness={0.25} />
         </mesh>
-        <group position={[0, 1.16, 0]} scale={0.8}>
+        <group position={[0, 1.16, 0]} scale={1.4}>
           <Trophy />
         </group>
       </group>

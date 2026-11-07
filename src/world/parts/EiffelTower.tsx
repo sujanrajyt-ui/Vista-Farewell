@@ -387,7 +387,9 @@ function ProceduralTower({ sparkle = true }: { sparkle?: boolean }) {
 /** Loads a licensed glTF/GLB of the tower from /public/models/eiffel.glb if present.
  * The model is normalised to the tower's real height (300 units, base at y = 0), so
  * every camera pose and the street placement keep working. Falls back to the procedural tower. */
-const GLB_URL = '/models/eiffel.glb';
+// Split glTF (+ .bin + texture files) rather than one .glb: hosts with a strict Content-Security-Policy
+// (e.g. Embarko blocks blob: URLs) can't decode textures embedded in a .glb, which made the tower flat gold.
+const GLB_URL = '/models/eiffel/eiffel.gltf';
 let glbPromise: Promise<THREE.Object3D | null> | null = null;
 
 /** Fetches and normalises the tower once per page load (started early, shared by all mounts). */

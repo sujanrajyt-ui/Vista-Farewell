@@ -28,7 +28,10 @@ export const rig = {
 export const POSES: Record<Location, { rest: Pose; arrival: Pose; intro?: Pose }> = {
   street: {
     get intro(): Pose {
-      return { pos: [1.4, 6.8, 36], target: [-2, 5.5, -60], fov: 38 };
+      // phones: start inside the street, so the wider portrait view never sees past the buildings
+      return typeof window !== 'undefined' && window.innerWidth < window.innerHeight
+        ? { pos: [0.4, 5.2, 18], target: [-1, 4.5, -60], fov: 40 }
+        : { pos: [1.4, 6.8, 36], target: [-2, 5.5, -60], fov: 38 };
     },
     // A low, seated eye-line: the street feels grand, the wet stones catch every lamp,
     // and the envelope sits in the lower-right third, opposite the title.
@@ -54,7 +57,7 @@ export const POSES: Record<Location, { rest: Pose; arrival: Pose; intro?: Pose }
   },
   ballroom: {
     // framed so the stage sits left of the voting panel
-    rest: { pos: [0.6, 3.4, 13], target: [2.2, 3.0, -16], fov: 50 },
+    rest: { pos: [1.4, 3.6, 7.5], target: [2.6, 3.4, -16], fov: 44 },
     arrival: { pos: [0, 3.0, 22], target: [0, 3.0, -14], fov: 52 },
   },
   atelier: {

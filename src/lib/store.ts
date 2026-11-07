@@ -13,9 +13,9 @@ export const LOCATION_PATHS: Record<Location, string> = {
 };
 
 export const LOCATION_NAMES: Record<Location, { fr: string; en: string }> = {
-  street: { fr: 'Midnight Street', en: 'The Street at Midnight' },
+  street: { fr: 'Farewell Street', en: 'Farewell Street' },
   entrance: { fr: 'The Grand Vestibule', en: 'The Grand Entrance' },
-  guestlist: { fr: 'The Guest List', en: 'The Guest List' },
+  guestlist: { fr: 'Register', en: 'Register' },
   whispers: { fr: 'The Whispering Walls', en: 'The Whispering Walls' },
   ballroom: { fr: 'The Grand Ballroom', en: 'The Grand Ballroom' },
   atelier: { fr: "The Memory Atelier", en: 'The Memory Atelier' },

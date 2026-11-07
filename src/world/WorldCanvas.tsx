@@ -142,7 +142,8 @@ function CameraRig() {
     // Fit the room to the screen width on tall phones, then apply the visitor's zoom.
     const aspect = size.width / size.height;
     const base = rig.fov;
-    const fitted = narrow ? THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(38)) / aspect)) : base;
+    // a middle ground: wide enough to see the room, close enough that things stay large (drag to look around)
+    const fitted = narrow ? Math.min(84, THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(26)) / aspect))) : base;
     const fov = THREE.MathUtils.clamp(Math.max(base, fitted) * zoomS.current, 25, 110);
     if (Math.abs(cam.fov - fov) > 0.01) {
       cam.fov += (fov - cam.fov) * k;

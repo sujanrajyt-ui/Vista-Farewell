@@ -289,7 +289,7 @@ export default function GrandEntrance() {
       >
         <GuestLectern />
       </group>
-      <Plaque position={[-4.6, 2.35, 1.6]} fr="The Guest List" en="Register · Your Pass" onSelect={() => go('guestlist')} distanceFactor={7} />
+      <Plaque position={[-4.6, 2.35, 1.6]} fr="Register" en="Get your invitation pass" onSelect={() => go('guestlist')} distanceFactor={7} />
 
       {/* music console with gramophone */}
       <group position={[4.8, 0, 1.8]} rotation={[0, -0.55, 0]}>
