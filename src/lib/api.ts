@@ -137,6 +137,11 @@ export function friendly(e: unknown): string {
   const code = Object.keys(MESSAGES).find((k) => raw.includes(k));
   if (code) return MESSAGES[code];
   if (/Failed to fetch|NetworkError/i.test(raw)) return 'The connection faltered. Please try again.';
+  // storage errors, in plain words
+  if (/mime type|invalid_mime/i.test(raw)) return 'That file type isn’t supported here. Please choose a different file.';
+  if (/maximum allowed size|payload too large|entity too large/i.test(raw)) return 'That file is too large.';
+  if (/row-level security|not authorized|unauthorized/i.test(raw)) return 'You don’t have permission to do that. Are you signed in as an organizer?';
+  if (/already exists|duplicate/i.test(raw)) return 'That file already exists. Please try again.';
   return 'Something went wrong. Please try again.';
 }
 

@@ -4,7 +4,7 @@ import { friendly } from '../../lib/api';
 import { loadEventState, patchEventState } from '../../lib/adminApi';
 import { Card, ErrorBox, PageHeader, Spinner, Toggle, useLoad, useToast } from './ui';
 
-const MAX_BYTES = 15 * 1024 * 1024;
+const MAX_BYTES = 40 * 1024 * 1024;
 
 /** Background music for the whole site. It plays quietly once a guest turns sound on
  * (browsers never allow autoplay). Only upload music you have the rights to, or link a licensed track. */
@@ -29,7 +29,7 @@ export function BackgroundMusic() {
   async function upload(file: File) {
     if (!backendConfigured) return toast.err(new Error('Backend not connected'));
     if (!file.type.startsWith('audio/')) return toast.err(new Error('Please choose an audio file (mp3, m4a, ogg or wav).'));
-    if (file.size > MAX_BYTES) return toast.err(new Error('That file is over 15 MB. Please compress it first.'));
+    if (file.size > MAX_BYTES) return toast.err(new Error('That file is over 40 MB. Please use an MP3 or a shorter file.'));
     setBusy(true);
     try {
       const ext = (file.name.split('.').pop() || 'mp3').toLowerCase().replace(/[^a-z0-9]/g, '') || 'mp3';
@@ -45,7 +45,7 @@ export function BackgroundMusic() {
       toast.ok('Background music is live for guests');
       await state.reload();
     } catch (e) {
-      toast.err(new Error(friendly(e)));
+      toast.err(e);
     } finally {
       setBusy(false);
     }
@@ -76,7 +76,7 @@ export function BackgroundMusic() {
           <Card>
             <h2 className="mb-2 font-display text-lg">Upload a track</h2>
             <p className="mb-3 text-sm text-ivory/60">
-              Only upload music you have the rights to. Up to 15 MB; mp3, m4a, ogg or wav. Guests hear it after turning sound on.
+              Only upload music you have the rights to. Up to 40 MB; MP3, M4A, WAV or OGG. Guests hear it after turning sound on.
             </p>
             <label className="block text-sm">
               Title shown to guests
