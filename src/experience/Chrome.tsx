@@ -145,7 +145,7 @@ export function TabBar({ scene, go, onMenu }: { scene: Location; go: (l: Locatio
     { label: 'Home', icon: I.home, active: scene === 'street' || scene === 'entrance', onClick: () => go('entrance') },
     { label: 'Whispers', icon: I.letter, active: scene === 'whispers', onClick: () => go('whispers') },
     { label: 'Vote', icon: I.crown, active: scene === 'ballroom', onClick: () => go('ballroom') },
-    registered
+    registered || !['street', 'guestlist'].includes(scene)
       ? { label: 'My pass', icon: I.ticket, active: false, onClick: () => {}, href: '/pass' }
       : { label: 'Register', icon: I.ticket, active: scene === 'guestlist', onClick: () => go('guestlist') },
   ];

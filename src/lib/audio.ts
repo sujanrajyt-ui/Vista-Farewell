@@ -91,8 +91,11 @@ export function whoosh() {
 
 let rainNode: { stop: () => void } | null = null;
 /** Ambient rain bed while on the street */
+/** When background music is playing it replaces the rain sound. */
+export const ambience = { musicPresent: false };
+
 export function rainAmbience(on: boolean) {
-  if (!on || !store.get().sound) {
+  if (!on || !store.get().sound || ambience.musicPresent) {
     rainNode?.stop();
     rainNode = null;
     return;

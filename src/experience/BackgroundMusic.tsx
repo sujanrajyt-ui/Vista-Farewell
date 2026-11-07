@@ -4,6 +4,8 @@ import { useEffect, useRef } from 'react';
 import { api, live } from '../lib/api';
 import { backendConfigured } from '../lib/supabase';
 import { store, useStore } from '../lib/store';
+import { PUBLIC_CONFIG } from '../config';
+import { ambience, rainAmbience } from '../lib/audio';
 
 export function BackgroundMusic() {
   const sound = useStore((s) => s.sound);
@@ -12,7 +14,24 @@ export function BackgroundMusic() {
 
   // Follow the organizer's settings, live.
   useEffect(() => {
-    if (!backendConfigured) return;
+    const use = (url: string | null) => {
+      if (url === src.current) return;
+      src.current = url;
+      audio.current?.pause();
+      audio.current = url ? new Audio(url) : null;
+      ambience.musicPresent = !!url;
+      if (url) rainAmbience(false); // the song replaces the rain
+      if (audio.current) {
+        audio.current.loop = true;
+        audio.current.volume = 0.35;
+        audio.current.preload = 'auto';
+        if (store.get().sound) void audio.current.play().catch(() => {});
+      }
+    };
+    if (!backendConfigured) {
+      use(PUBLIC_CONFIG.backgroundMusicUrl || null);
+      return () => audio.current?.pause();
+    }
     let alive = true;
     const load = () =>
       api
@@ -20,16 +39,8 @@ export function BackgroundMusic() {
         .then((st) => {
           if (!alive) return;
           const want = st.background_music_enabled && st.background_music_url ? st.background_music_url : null;
-          if (want !== src.current) {
-            src.current = want;
-            audio.current?.pause();
-            audio.current = want ? new Audio(want) : null;
-            if (audio.current) {
-              audio.current.loop = true;
-              audio.current.volume = 0.35;
-              audio.current.preload = 'auto';
-            }
-          }
+          // the admin's track wins; otherwise fall back to the one in config
+          use(want ?? (PUBLIC_CONFIG.backgroundMusicUrl || null));
           if (store.get().sound) void audio.current?.play().catch(() => {});
         })
         .catch(() => {});

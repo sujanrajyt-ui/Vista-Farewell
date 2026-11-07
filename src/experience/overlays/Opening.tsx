@@ -16,8 +16,14 @@ export default function Opening({ go }: { go: (l: Location) => void }) {
 
   useEffect(() => {
     if (!open) return;
-    const t = setTimeout(() => setRevealed(true), lite || store.get().reducedMotion ? 0 : 3300);
-    return () => clearTimeout(t);
+    const quick = lite || store.get().reducedMotion;
+    const t = setTimeout(() => setRevealed(true), quick ? 0 : 3300);
+    // the evening's order: invitation -> register -> ballroom
+    const t2 = needsRegistration('entrance') ? setTimeout(() => go('guestlist'), quick ? 900 : 5600) : undefined;
+    return () => {
+      clearTimeout(t);
+      clearTimeout(t2);
+    };
   }, [open, lite]);
 
   useEffect(() => {
