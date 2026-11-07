@@ -69,7 +69,7 @@ function StreetLamp({ position, light }: { position: [number, number, number]; l
         <Halo position={[0, 0, 0]} scale={1.9} opacity={0.6} />
         <Halo position={[0, 0, 0]} scale={5.5} opacity={0.12} />
       </group>
-      {light && <pointLight position={[0, LAMP_H - 0.3, 0]} color="#ffad5c" intensity={20} distance={15} decay={1.6} />}
+      {light && <pointLight position={[0, LAMP_H - 0.3, 0]} color="#ffa078" intensity={28} distance={17} decay={1.6} />}
     </group>
   );
 }
@@ -482,12 +482,12 @@ export default function ParisStreet() {
 
   return (
     <>
-      <color attach="background" args={['#0b0e18']} />
-      <fogExp2 attach="fog" args={['#141826', 0.024]} />
+      <color attach="background" args={['#1a1428']} />
+      <fogExp2 attach="fog" args={['#2e2238', 0.02]} />
       <NightSky />
       {/* cool midnight fill vs. warm practicals */}
-      <hemisphereLight args={['#33427a', '#120b08', 0.55]} />
-      <directionalLight position={[60, 80, -120]} color="#8ea6e0" intensity={0.3} />
+      <hemisphereLight args={['#7a6496', '#3a2420', 1.0]} />
+      <directionalLight position={[60, 80, -120]} color="#c8b0e8" intensity={0.55} />
       <KeyLight enabled={high} />
 
       {/* wet cobbled carriageway */}

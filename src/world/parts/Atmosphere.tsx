@@ -157,9 +157,9 @@ export function NightSky({ radius = 700 }) {
                        mix(mix(hash(i+vec3(0,0,1)),hash(i+vec3(1,0,1)),f.x),mix(hash(i+vec3(0,1,1)),hash(i+vec3(1,1,1)),f.x),f.y),f.z); }
           void main(){
             float h = clamp(vDir.y, -0.1, 1.0);
-            vec3 zenith = vec3(0.035,0.045,0.085);
-            vec3 mid = vec3(0.07,0.08,0.14);
-            vec3 horizon = vec3(0.30,0.18,0.15);   // sodium city glow
+            vec3 zenith = vec3(0.07,0.06,0.13);
+            vec3 mid = vec3(0.17,0.12,0.22);
+            vec3 horizon = vec3(0.55,0.28,0.30);   // rose-amber city glow
             vec3 col = mix(horizon, mid, smoothstep(0.0, 0.18, h));
             col = mix(col, zenith, smoothstep(0.18, 0.8, h));
             // drifting clouds

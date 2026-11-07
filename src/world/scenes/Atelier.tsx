@@ -151,7 +151,7 @@ export default function AtelierRoom() {
       {/* framed memories */}
       {slots.map((s, i) => {
         const p = shown[i];
-        return p ? <Frame key={p.id} id={p.id} url={p.url ?? null} position={s.p} rotY={s.r} /> : null;
+        return p ? <Frame key={p.id} id={p.id} url={p.thumb ?? p.url ?? null} position={s.p} rotY={s.r} /> : null;
       })}
 
       {/* warm wall sconces */}

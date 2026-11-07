@@ -272,8 +272,8 @@ export default function Ballroom() {
 
   return (
     <>
-      <color attach="background" args={['#0c0809']} />
-      <fog attach="fog" args={['#140a0c', 22, 70]} />
+      <color attach="background" args={['#1c1014']} />
+      <fog attach="fog" args={['#2a161c', 26, 80]} />
       <hemisphereLight args={['#ffd2a0', '#3a1418', 0.9]} />
       <ambientLight intensity={0.06} />
 

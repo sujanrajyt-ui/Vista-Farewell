@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { useEffect, useRef, useState } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { Halo } from './Atmosphere';
@@ -395,7 +396,8 @@ function loadGlb(): Promise<THREE.Object3D | null> {
   glbPromise = fetch(GLB_URL, { method: 'HEAD' })
     .then(async (r) => {
       if (!r.ok) return null;
-      const gltf = await new GLTFLoader().loadAsync(GLB_URL);
+      // the model is meshopt-compressed (13 MB -> 3.6 MB); the decoder unpacks it on the GPU-friendly path
+      const gltf = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(GLB_URL);
       const root = gltf.scene;
       const size = new THREE.Box3().setFromObject(root).getSize(new THREE.Vector3());
       root.scale.setScalar(300 / size.y);
@@ -413,7 +415,7 @@ function loadGlb(): Promise<THREE.Object3D | null> {
           std.color.set('#d49a5c');
           if (std.emissive) {
             std.emissive.set('#ffae52');
-            std.emissiveIntensity = Math.min(std.emissiveIntensity, 0.6);
+            std.emissiveIntensity = Math.min(std.emissiveIntensity, 0.45);
           }
           std.needsUpdate = true;
         });
@@ -452,9 +454,9 @@ function GoldenTower({ obj }: { obj: THREE.Object3D }) {
       <primitive object={obj} />
       <group ref={pulse}>
         {/* soft golden halo around the whole tower */}
-        <Halo position={[0, 150, 0]} scale={380} color="255,180,90" opacity={0.55} />
-        <Halo position={[0, 60, 0]} scale={220} color="255,170,80" opacity={0.35} />
-        <Halo position={[0, 290, 0]} scale={120} color="255,210,140" opacity={0.6} />
+        <Halo position={[0, 150, -30]} scale={420} color="255,180,90" opacity={0.16} />
+        <Halo position={[0, 40, -30]} scale={240} color="255,170,80" opacity={0.12} />
+        <Halo position={[0, 295, 0]} scale={70} color="255,210,140" opacity={0.35} />
       </group>
     </group>
   );

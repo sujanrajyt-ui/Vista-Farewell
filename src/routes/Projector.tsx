@@ -7,6 +7,10 @@ import { api, live, WHISPER_CATEGORIES, type EventState, type Photo, type Whispe
 import { awards, useAwards } from '../lib/awards';
 import { store } from '../lib/store';
 import { POSES, rigSet, rigTo } from '../world/rig';
+import { liveMode } from '../lib/api';
+
+// Organizer screens get true live updates over websockets.
+liveMode.realtime = true;
 
 const WorldCanvas = lazy(() => import('../world/WorldCanvas'));
 const ease = [0.22, 1, 0.36, 1] as const;

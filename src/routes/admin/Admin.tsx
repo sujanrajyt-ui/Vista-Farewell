@@ -18,6 +18,10 @@ import { Announcements } from './Announcements';
 import { Projector } from './Projector';
 import { BackgroundMusic } from './BackgroundMusic';
 import './admin.css';
+import { liveMode } from '../../lib/api';
+
+// Organizer screens get true live updates over websockets.
+liveMode.realtime = true;
 
 type AuthState =
   | { kind: 'loading' }

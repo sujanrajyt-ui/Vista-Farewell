@@ -221,9 +221,9 @@ export default function GrandEntrance() {
 
   return (
     <>
-      <color attach="background" args={['#0d0a0c']} />
-      <fog attach="fog" args={['#120c0e', 18, 55]} />
-      <hemisphereLight args={['#ffdcb0', '#2a1014', 0.35]} />
+      <color attach="background" args={['#1c1216']} />
+      <fog attach="fog" args={['#2a1a1e', 22, 65]} />
+      <hemisphereLight args={['#ffd2b8', '#3a1a20', 0.7]} />
       <ambientLight intensity={0.08} />
 
       {/* polished checkerboard marble */}

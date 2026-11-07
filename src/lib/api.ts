@@ -72,6 +72,8 @@ export interface Photo {
   reactions: number;
   created_at: string;
   url?: string;
+  /** small 420px copy for grids and 3D frames */
+  thumb?: string;
 }
 export interface YearbookEntry {
   id?: string;
@@ -281,12 +283,22 @@ export const api = {
     const { data, error } = await supabase.from('public_photos').select('*').order('created_at', { ascending: true });
     if (error) throw new Error(error.message);
     const list = data as Photo[];
-    const urls = await signedUrls('memories', list.map((p) => p.storage_path));
-    return list.map((p) => ({ ...p, url: urls[p.storage_path] }));
+    const thumbOf = (path: string) => path.replace(/\.(jpg|jpeg|png|webp)$/, '_t.jpg');
+    const urls = await signedUrls('memories', [...list.map((p) => p.storage_path), ...list.map((p) => thumbOf(p.storage_path))]);
+    // older uploads have no thumbnail: fall back to the full image
+    return list.map((p) => ({ ...p, url: urls[p.storage_path], thumb: urls[thumbOf(p.storage_path)] ?? urls[p.storage_path] }));
   },
   async submitPhoto(file: File, caption: string, category: MemoryCategory, year_label?: string) {
     const token = requireToken();
-    const path = await upload('memories', 'pending', await downscale(file), 'jpg');
+    if (!backendConfigured) throw new Error('BACKEND_NOT_CONFIGURED');
+    // full image (1400 px) + thumbnail (420 px) under the same id
+    const id = crypto.randomUUID();
+    const path = `pending/${id}.jpg`;
+    const [full, thumb] = await Promise.all([downscale(file), downscale(file, 420, 0.72)]);
+    for (const [name, blob] of [[path, full], [`pending/${id}_t.jpg`, thumb]] as const) {
+      const { error } = await supabase.storage.from('memories').upload(name, blob, { contentType: 'image/jpeg', upsert: false });
+      if (error) throw new Error(error.message);
+    }
     return rpc('submit_photo', { p_token: token, p_storage_path: path, p_caption: caption, p_category: category, p_year_label: year_label || null });
   },
   reactPhoto: (id: string) => rpc<number>('reaction_photo', { p_photo_id: id }),
@@ -341,13 +353,31 @@ export const api = {
 };
 
 /** Subscribe to Postgres changes on a table; returns an unsubscribe fn. Safe when offline. */
+/** Live updates. Organizer screens (admin, projector) use websockets; guest phones poll
+ * every ~25 s instead, so 1000 phones never hold 1000 open connections. Polling pauses while
+ * the tab is hidden and refreshes as soon as the guest comes back. */
+export const liveMode = { realtime: false };
+const POLL_MS = 25_000;
+
 export function live(table: string, onChange: (payload: any) => void, filter?: string) {
   if (!backendConfigured) return () => {};
-  const ch = supabase
-    .channel(`lw:${table}:${filter ?? 'all'}:${Math.random().toString(36).slice(2)}`)
-    .on('postgres_changes', { event: '*', schema: 'public', table, ...(filter ? { filter } : {}) }, onChange)
-    .subscribe();
+  if (liveMode.realtime) {
+    const ch = supabase
+      .channel(`lw:${table}:${filter ?? 'all'}:${Math.random().toString(36).slice(2)}`)
+      .on('postgres_changes', { event: '*', schema: 'public', table, ...(filter ? { filter } : {}) }, onChange)
+      .subscribe();
+    return () => {
+      supabase.removeChannel(ch);
+    };
+  }
+  // jitter spreads requests so the whole room doesn't poll at the same second
+  const period = POLL_MS + Math.random() * 8000;
+  const tick = () => !document.hidden && onChange(null);
+  const iv = window.setInterval(tick, period);
+  const onVisible = () => !document.hidden && onChange(null);
+  document.addEventListener('visibilitychange', onVisible);
   return () => {
-    supabase.removeChannel(ch);
+    clearInterval(iv);
+    document.removeEventListener('visibilitychange', onVisible);
   };
 }

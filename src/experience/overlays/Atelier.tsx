@@ -131,8 +131,8 @@ function PolaroidGrid({ items }: { items: Photo[] }) {
             style={{ transform: `rotate(${i % 2 ? 1.2 : -1.2}deg)` }}
             aria-label={`Open photograph${p.caption ? `: ${p.caption}` : ''}`}
           >
-            {p.url ? (
-              <img src={p.url} alt={p.caption ?? ''} width={400} height={400} loading="lazy" decoding="async" className="aspect-square w-full object-cover" />
+            {p.thumb || p.url ? (
+              <img src={p.thumb ?? p.url} alt={p.caption ?? ''} width={400} height={400} loading="lazy" decoding="async" className="aspect-square w-full object-cover" />
             ) : (
               <span className="grid aspect-square w-full place-items-center bg-ink/10 text-ink/40">…</span>
             )}

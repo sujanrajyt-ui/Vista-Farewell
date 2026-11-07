@@ -278,6 +278,7 @@ export async function deletePhoto(p: Pick<AdminPhoto, 'id' | 'storage_path'>) {
   fail(error);
   if (!data?.length) throw new Error('Nothing was deleted (no permission?)');
   await removeObjects('memories', p.storage_path);
+  await removeObjects('memories', p.storage_path.replace(/\.(jpg|jpeg|png|webp)$/, '_t.jpg'));
 }
 
 // ─── Yearbook ────────────────────────────────────────────────────────────────

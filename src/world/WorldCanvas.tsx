@@ -183,7 +183,7 @@ export default function WorldCanvas() {
         gfx.camera = camera;
         if (import.meta.env.DEV) (window as any).__lw = gfx;
         gl.toneMapping = THREE.ACESFilmicToneMapping;
-        gl.toneMappingExposure = 1.05;
+        gl.toneMappingExposure = 1.45; // lifted shadows: moody, not pitch black
       }}
     >
       <PerformanceMonitor onDecline={() => setDegraded(true)} flipflops={2} />
@@ -192,7 +192,7 @@ export default function WorldCanvas() {
       <SceneSwitch />
       {high && (
         <EffectComposer multisampling={0} enableNormalPass={false}>
-          <Bloom mipmapBlur intensity={0.5} luminanceThreshold={0.8} luminanceSmoothing={0.25} radius={0.65} />
+          <Bloom mipmapBlur intensity={0.75} luminanceThreshold={0.7} luminanceSmoothing={0.3} radius={0.75} />
           <Vignette eskil={false} offset={0.28} darkness={0.62} />
         </EffectComposer>
       )}
