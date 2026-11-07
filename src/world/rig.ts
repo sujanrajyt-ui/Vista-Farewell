@@ -1,0 +1,100 @@
+// The camera is a "cinematic observer". Scenes and the travel director move a
+// shared goal (pos/target) with GSAP; CameraRig eases the real camera towards it
+// and layers subtle pointer / device-tilt parallax on top.
+import * as THREE from 'three';
+import gsap from 'gsap';
+import type { Location } from '../lib/store';
+import { store } from '../lib/store';
+
+type V = [number, number, number];
+export interface Pose {
+  pos: V;
+  target: V;
+  fov?: number;
+}
+
+export const rig = {
+  pos: new THREE.Vector3(0, 1.7, 8),
+  target: new THREE.Vector3(0, 1.6, -20),
+  fov: 42,
+  /** 0..1 — how much pointer parallax is applied */
+  parallax: 1,
+  /** pointer in -1..1 */
+  pointer: new THREE.Vector2(),
+};
+
+export const POSES: Record<Location, { rest: Pose; arrival: Pose; intro?: Pose }> = {
+  street: {
+    get intro(): Pose {
+      return { pos: [1.4, 6.8, 36], target: [-2, 5.5, -60], fov: 38 };
+    },
+    // A low, seated eye-line: the street feels grand, the wet stones catch every lamp,
+    // and the envelope sits in the lower-right third, opposite the title.
+    get rest(): Pose {
+      return typeof window !== 'undefined' && window.innerWidth < window.innerHeight
+        ? { pos: [0.5, 1.5, 8.75], target: [0.15, 2.1, -30], fov: 44 }
+        : { pos: [-0.1, 1.4, 8.35], target: [-0.7, 2.55, -30], fov: 42 };
+    },
+    arrival: { pos: [0, 2.4, 12], target: [0, 2, -30], fov: 42 },
+  },
+  entrance: {
+    rest: { pos: [0, 2.6, 13.5], target: [0, 3.6, -8], fov: 46 },
+    arrival: { pos: [0, 2.0, 20], target: [0, 3.0, -8], fov: 50 },
+  },
+  guestlist: {
+    rest: { pos: [-3.2, 2.1, 5.2], target: [-4.6, 1.15, 1.6], fov: 40 },
+    arrival: { pos: [-1.5, 2.6, 9], target: [-4.6, 1.2, 1.6], fov: 44 },
+  },
+  whispers: {
+    // looks slightly right so the wall sits in the space left of the 2D panel
+    rest: { pos: [0.6, 2.0, 5.4], target: [1.5, 2.55, -5], fov: 50 },
+    arrival: { pos: [0, 1.9, 10], target: [0, 2.2, -5], fov: 54 },
+  },
+  ballroom: {
+    // framed so the stage sits left of the voting panel
+    rest: { pos: [2.6, 3.0, 7.5], target: [3.6, 2.9, -16], fov: 46 },
+    arrival: { pos: [0, 2.4, 26], target: [0, 3.4, -14], fov: 52 },
+  },
+  atelier: {
+    rest: { pos: [0, 1.75, 6.2], target: [0, 1.8, -4], fov: 46 },
+    arrival: { pos: [0, 1.9, 9.5], target: [0, 1.8, -4], fov: 52 },
+  },
+  jukebox: {
+    rest: { pos: [0.4, 1.55, 3.4], target: [0, 1.05, 0], fov: 40 },
+    arrival: { pos: [0.8, 2.1, 6.5], target: [0, 1.05, 0], fov: 46 },
+  },
+};
+
+/** Where the camera pushes toward when leaving the entrance for a destination. */
+export const ENTRANCE_PORTALS: Partial<Record<Location, Pose>> = {
+  ballroom: { pos: [0, 5.6, -11.5], target: [0, 6.8, -16], fov: 46 },
+  whispers: { pos: [-9.2, 2.2, -4], target: [-13, 2.2, -4], fov: 46 },
+  atelier: { pos: [9.2, 2.2, -4], target: [13, 2.2, -4], fov: 46 },
+  guestlist: { pos: [-3.2, 2.1, 5.2], target: [-4.6, 1.15, 1.6], fov: 40 },
+  jukebox: { pos: [3.9, 1.7, 4.4], target: [4.8, 1.1, 1.8], fov: 40 },
+};
+
+export function rigSet(p: Pose) {
+  gsap.killTweensOf(rig.pos);
+  gsap.killTweensOf(rig.target);
+  rig.pos.set(...p.pos);
+  rig.target.set(...p.target);
+  if (p.fov) rig.fov = p.fov;
+}
+
+export function rigTo(p: Pose, duration = 2, ease = 'power2.inOut'): Promise<void> {
+  const d = store.get().reducedMotion ? Math.min(duration, 0.35) : duration;
+  return new Promise((resolve) => {
+    gsap.to(rig.pos, { x: p.pos[0], y: p.pos[1], z: p.pos[2], duration: d, ease, overwrite: true });
+    gsap.to(rig.target, {
+      x: p.target[0],
+      y: p.target[1],
+      z: p.target[2],
+      duration: d,
+      ease,
+      overwrite: true,
+      onComplete: () => resolve(),
+    });
+    if (p.fov) gsap.to(rig, { fov: p.fov, duration: d, ease, overwrite: 'auto' });
+  });
+}

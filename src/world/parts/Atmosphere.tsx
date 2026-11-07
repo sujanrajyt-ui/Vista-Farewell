@@ -1,0 +1,344 @@
+import { useFrame } from '@react-three/fiber';
+import { useLayoutEffect, useMemo, useRef } from 'react';
+import * as THREE from 'three';
+import { glow } from '../textures';
+
+/** GPU rain layer: streaks animated in the vertex shader. Streaks that pass
+ * near a lamp catch its warm light; distance fades them into the fog. Use
+ * several layers (near / mid / far) with different speeds and opacities. */
+export function Rain({
+  count = 2000,
+  area = [30, 18, 40] as [number, number, number],
+  center = [0, 0, -4] as [number, number, number],
+  speed = 16,
+  length = 0.5,
+  opacity = 0.08,
+  lamps = [] as [number, number, number][],
+  wind = 0.05,
+}) {
+  const mat = useMemo(() => {
+    const L = new Array(8).fill(0).map((_, i) => (lamps[i] ? new THREE.Vector3(...lamps[i]) : new THREE.Vector3(0, -999, 0)));
+    return new THREE.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      uniforms: {
+        uTime: { value: 0 },
+        uArea: { value: new THREE.Vector3(...area) },
+        uCenter: { value: new THREE.Vector3(...center) },
+        uLamps: { value: L },
+        uSpeed: { value: speed },
+        uLen: { value: length },
+        uOpacity: { value: opacity },
+        uWind: { value: wind },
+      },
+      vertexShader: `
+        attribute float seed; attribute float tip;
+        uniform float uTime; uniform vec3 uArea; uniform vec3 uCenter; uniform vec3 uLamps[8];
+        uniform float uSpeed; uniform float uLen; uniform float uOpacity; uniform float uWind;
+        varying float vA; varying vec3 vCol;
+        void main(){
+          vec3 p = position;
+          float sp = uSpeed * (0.8 + seed * 0.4);
+          p.y = mod(p.y - uTime * sp, uArea.y);
+          p.x += (uArea.y - p.y) * uWind;
+          p.y += tip * uLen * (0.7 + seed*0.6);
+          p.x += tip * uLen * uWind * 1.5;
+          vec3 world = p + uCenter;
+          // light catch from nearby lamps
+          float lit = 0.0;
+          for (int i = 0; i < 8; i++) {
+            vec3 d = world - uLamps[i];
+            lit += 1.0 / (1.0 + dot(d, d) * 0.22);
+          }
+          lit = clamp(lit, 0.0, 2.5);
+          vCol = mix(vec3(0.55,0.62,0.78), vec3(1.0,0.78,0.5), clamp(lit*0.6,0.0,1.0));
+          vec4 mv = modelViewMatrix * vec4(p, 1.0);
+          float fogF = exp(-pow(-mv.z * 0.045, 2.0));
+          vA = uOpacity * (0.35 + seed*0.65) * (1.0 - tip*0.85) * (0.35 + lit*1.4) * fogF;
+          gl_Position = projectionMatrix * mv;
+        }`,
+      fragmentShader: `varying float vA; varying vec3 vCol; void main(){ gl_FragColor = vec4(vCol, vA); }`,
+    });
+  }, []);
+  const geo = useMemo(() => {
+    const pos = new Float32Array(count * 6);
+    const seed = new Float32Array(count * 2);
+    const tip = new Float32Array(count * 2);
+    for (let i = 0; i < count; i++) {
+      const x = (Math.random() - 0.5) * area[0];
+      const y = Math.random() * area[1];
+      const z = (Math.random() - 0.5) * area[2];
+      pos.set([x, y, z, x, y, z], i * 6);
+      const s = Math.random();
+      seed.set([s, s], i * 2);
+      tip.set([0, 1], i * 2);
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    g.setAttribute('seed', new THREE.BufferAttribute(seed, 1));
+    g.setAttribute('tip', new THREE.BufferAttribute(tip, 1));
+    return g;
+  }, [count]);
+  useFrame(({ clock }) => (mat.uniforms.uTime.value = clock.elapsedTime));
+  return <lineSegments geometry={geo} material={mat} position={center} frustumCulled={false} />;
+}
+
+/** Rose petals drifting on the night air. Instanced, curved, two-tone. */
+export function Petals({ count = 70, area = [16, 9, 20] as [number, number, number], center = [0, 0, 0] as [number, number, number], color = '#9b2335' }) {
+  const ref = useRef<THREE.InstancedMesh>(null!);
+  const geo = useMemo(() => {
+    const g = new THREE.PlaneGeometry(0.06, 0.075, 4, 4);
+    const p = g.attributes.position as THREE.BufferAttribute;
+    for (let i = 0; i < p.count; i++) {
+      const x = p.getX(i);
+      const y = p.getY(i);
+      p.setZ(i, x * x * 8 - y * y * 3);
+    }
+    g.computeVertexNormals();
+    return g;
+  }, []);
+  const data = useMemo(
+    () =>
+      Array.from({ length: count }, () => ({
+        p: new THREE.Vector3((Math.random() - 0.5) * area[0], Math.random() * area[1], (Math.random() - 0.5) * area[2]),
+        r: new THREE.Euler(Math.random() * 6, Math.random() * 6, Math.random() * 6),
+        s: 0.6 + Math.random() * 0.8,
+        v: 0.15 + Math.random() * 0.25,
+        w: Math.random() * 6,
+      })),
+    [count],
+  );
+  const m = useMemo(() => new THREE.Matrix4(), []);
+  const q = useMemo(() => new THREE.Quaternion(), []);
+  const sc = useMemo(() => new THREE.Vector3(), []);
+  useFrame(({ clock }, dt) => {
+    const t = clock.elapsedTime;
+    data.forEach((d, i) => {
+      d.p.y -= d.v * dt;
+      d.p.x += Math.sin(t * 0.6 + d.w) * 0.25 * dt + 0.12 * dt;
+      d.p.z += Math.cos(t * 0.4 + d.w) * 0.15 * dt;
+      if (d.p.y < 0.02) {
+        d.p.y = area[1];
+        d.p.x = (Math.random() - 0.5) * area[0];
+      }
+      if (d.p.x > area[0] / 2) d.p.x = -area[0] / 2;
+      d.r.x += dt * (0.6 + d.w * 0.1);
+      d.r.y += dt * 0.4;
+      q.setFromEuler(d.r);
+      sc.setScalar(d.s);
+      m.compose(d.p, q, sc);
+      ref.current.setMatrixAt(i, m);
+    });
+    ref.current.instanceMatrix.needsUpdate = true;
+  });
+  return (
+    <instancedMesh ref={ref} args={[geo, undefined, count]} position={center} frustumCulled={false}>
+      <meshStandardMaterial color={color} roughness={0.55} side={THREE.DoubleSide} emissive="#3a0810" />
+    </instancedMesh>
+  );
+}
+
+/** Midnight sky dome with city glow on the horizon, sparse stars and a veiled moon. */
+export function NightSky({ radius = 700 }) {
+  const mat = useMemo(
+    () =>
+      new THREE.ShaderMaterial({
+        side: THREE.BackSide,
+        depthWrite: false,
+        fog: false,
+        uniforms: { uTime: { value: 0 } },
+        vertexShader: `varying vec3 vDir; void main(){ vDir = normalize(position); gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.0);} `,
+        fragmentShader: `
+          varying vec3 vDir; uniform float uTime;
+          float hash(vec3 p){ return fract(sin(dot(p, vec3(12.9898,78.233,37.719)))*43758.5453); }
+          float noise(vec3 p){ vec3 i=floor(p); vec3 f=fract(p); f=f*f*(3.0-2.0*f);
+            return mix(mix(mix(hash(i),hash(i+vec3(1,0,0)),f.x),mix(hash(i+vec3(0,1,0)),hash(i+vec3(1,1,0)),f.x),f.y),
+                       mix(mix(hash(i+vec3(0,0,1)),hash(i+vec3(1,0,1)),f.x),mix(hash(i+vec3(0,1,1)),hash(i+vec3(1,1,1)),f.x),f.y),f.z); }
+          void main(){
+            float h = clamp(vDir.y, -0.1, 1.0);
+            vec3 zenith = vec3(0.035,0.045,0.085);
+            vec3 mid = vec3(0.07,0.08,0.14);
+            vec3 horizon = vec3(0.30,0.18,0.15);   // sodium city glow
+            vec3 col = mix(horizon, mid, smoothstep(0.0, 0.18, h));
+            col = mix(col, zenith, smoothstep(0.18, 0.8, h));
+            // drifting clouds
+            float c = noise(vDir*5.0 + vec3(uTime*0.006,0.0,0.0))*0.6 + noise(vDir*11.0 - vec3(uTime*0.01))*0.4;
+            col = mix(col, vec3(0.13,0.12,0.16), smoothstep(0.45,0.8,c)*0.6*smoothstep(0.02,0.25,h));
+            // moon behind thin cloud
+            vec3 moonDir = normalize(vec3(0.45,0.38,-1.0));
+            float m = max(dot(vDir, moonDir), 0.0);
+            col += vec3(0.95,0.9,0.8) * smoothstep(0.9993,0.9996,m) * (1.0 - smoothstep(0.5,0.8,c)*0.6);
+            col += vec3(0.25,0.24,0.3) * pow(m, 180.0);
+            // a few stars
+            float s = step(0.9975, hash(floor(vDir*420.0))) * smoothstep(0.12,0.5,h) * (1.0 - smoothstep(0.4,0.7,c));
+            col += vec3(s) * 0.6;
+            gl_FragColor = vec4(col, 1.0);
+          }`,
+      }),
+    [],
+  );
+  useFrame(({ clock }) => (mat.uniforms.uTime.value = clock.elapsedTime));
+  return (
+    <mesh material={mat} renderOrder={-1}>
+      <sphereGeometry args={[radius, 32, 16]} />
+    </mesh>
+  );
+}
+
+/** Additive halo sprite for any warm light source. */
+export function Halo({ position, scale = 1, color = '255,196,120', opacity = 1 }: { position: [number, number, number]; scale?: number; color?: string; opacity?: number }) {
+  return (
+    <sprite position={position} scale={[scale, scale, scale]}>
+      <spriteMaterial map={glow(color)} transparent depthWrite={false} blending={THREE.AdditiveBlending} opacity={opacity} toneMapped={false} />
+    </sprite>
+  );
+}
+
+/** Candle with a flickering flame and a real (cheap) point light. */
+export function Candle({ position, height = 0.18, light = true, intensity = 1.6 }: { position: [number, number, number]; height?: number; light?: boolean; intensity?: number }) {
+  const flame = useRef<THREE.Group>(null!);
+  const pl = useRef<THREE.PointLight>(null);
+  const seed = useMemo(() => Math.random() * 10, []);
+  useFrame(({ clock }) => {
+    const t = clock.elapsedTime + seed;
+    const f = 1 + Math.sin(t * 13) * 0.05 + Math.sin(t * 7.3) * 0.07 + Math.sin(t * 23.1) * 0.03;
+    flame.current.scale.set(1, f, 1);
+    flame.current.rotation.z = Math.sin(t * 2.1) * 0.06;
+    if (pl.current) pl.current.intensity = intensity * f;
+  });
+  return (
+    <group position={position}>
+      <mesh position={[0, height / 2, 0]}>
+        <cylinderGeometry args={[0.022, 0.025, height, 12]} />
+        <meshStandardMaterial color="#efe3c8" roughness={0.6} emissive="#5a3a18" emissiveIntensity={0.25} />
+      </mesh>
+      <group ref={flame} position={[0, height + 0.012, 0]}>
+        <mesh position={[0, 0.022, 0]} scale={[0.6, 1.6, 0.6]}>
+          <sphereGeometry args={[0.014, 10, 10]} />
+          <meshBasicMaterial color="#ffd38a" toneMapped={false} />
+        </mesh>
+        <Halo position={[0, 0.03, 0]} scale={0.28} opacity={0.9} />
+      </group>
+      {light && <pointLight ref={pl} position={[0, height + 0.08, 0]} color="#ffb060" intensity={intensity} distance={4.5} decay={2} />}
+    </group>
+  );
+}
+
+/** Instanced crystal drops reused by every chandelier. */
+export function Chandelier({ position, scale = 1, lightIntensity = 40, tiers = 3 }: { position: [number, number, number]; scale?: number; lightIntensity?: number; tiers?: number }) {
+  const crystals = useRef<THREE.InstancedMesh>(null!);
+  const bulbs = useRef<THREE.InstancedMesh>(null!);
+  const group = useRef<THREE.Group>(null!);
+  const { cm, bm } = useMemo(() => {
+    const cm: THREE.Matrix4[] = [];
+    const bm: THREE.Matrix4[] = [];
+    for (let t = 0; t < tiers; t++) {
+      const r = 1.6 - t * 0.45;
+      const y = -t * 0.55;
+      const n = 14 - t * 3;
+      for (let i = 0; i < n; i++) {
+        const a = (i / n) * Math.PI * 2;
+        bm.push(new THREE.Matrix4().makeTranslation(Math.cos(a) * r, y + 0.25, Math.sin(a) * r));
+        for (let k = 0; k < 4; k++) {
+          const aa = a + (k / 4) * ((Math.PI * 2) / n);
+          cm.push(
+            new THREE.Matrix4().compose(
+              new THREE.Vector3(Math.cos(aa) * (r + 0.05), y - 0.25 - (k % 2) * 0.18, Math.sin(aa) * (r + 0.05)),
+              new THREE.Quaternion(),
+              new THREE.Vector3(1, 1.8, 1),
+            ),
+          );
+        }
+      }
+      // drapes of crystals between tiers
+      for (let i = 0; i < 24; i++) {
+        const a = (i / 24) * Math.PI * 2;
+        for (let k = 0; k < 5; k++)
+          cm.push(new THREE.Matrix4().makeTranslation(Math.cos(a) * (r * 0.8), y - 0.5 - k * 0.12, Math.sin(a) * (r * 0.8)));
+      }
+    }
+    for (let k = 0; k < 10; k++) cm.push(new THREE.Matrix4().compose(new THREE.Vector3(0, -tiers * 0.55 - k * 0.14, 0), new THREE.Quaternion(), new THREE.Vector3(1.4, 1.6, 1.4)));
+    return { cm, bm };
+  }, [tiers]);
+  useLayoutEffect(() => {
+    cm.forEach((m, i) => crystals.current.setMatrixAt(i, m));
+    bm.forEach((m, i) => bulbs.current.setMatrixAt(i, m));
+    crystals.current.instanceMatrix.needsUpdate = true;
+    bulbs.current.instanceMatrix.needsUpdate = true;
+  }, [cm, bm]);
+  useFrame(({ clock }) => {
+    group.current.rotation.y = Math.sin(clock.elapsedTime * 0.15) * 0.04;
+  });
+  return (
+    <group position={position} scale={scale} ref={group}>
+      {/* gilded frame rings */}
+      {Array.from({ length: tiers }).map((_, t) => (
+        <mesh key={t} position={[0, -t * 0.55, 0]} rotation={[Math.PI / 2, 0, 0]}>
+          <torusGeometry args={[1.6 - t * 0.45, 0.035, 8, 64]} />
+          <meshStandardMaterial color="#c9a66b" metalness={1} roughness={0.25} emissive="#5a3a10" emissiveIntensity={0.4} />
+        </mesh>
+      ))}
+      <mesh position={[0, 1.6, 0]}>
+        <cylinderGeometry args={[0.03, 0.03, 3.2, 8]} />
+        <meshStandardMaterial color="#c9a66b" metalness={1} roughness={0.3} />
+      </mesh>
+      <mesh position={[0, -0.4, 0]}>
+        <sphereGeometry args={[0.35, 24, 16]} />
+        <meshStandardMaterial color="#c9a66b" metalness={1} roughness={0.2} emissive="#6a4510" emissiveIntensity={0.5} />
+      </mesh>
+      <instancedMesh ref={crystals} args={[undefined, undefined, cm.length]}>
+        <octahedronGeometry args={[0.045, 0]} />
+        <meshStandardMaterial color="#fff6e6" metalness={0.2} roughness={0.02} emissive="#ffcf8a" emissiveIntensity={0.9} toneMapped={false} />
+      </instancedMesh>
+      <instancedMesh ref={bulbs} args={[undefined, undefined, bm.length]}>
+        <sphereGeometry args={[0.06, 8, 8]} />
+        <meshBasicMaterial color="#ffe1a8" toneMapped={false} />
+      </instancedMesh>
+      <Halo position={[0, -0.3, 0]} scale={7} opacity={0.55} />
+      <pointLight position={[0, -0.6, 0]} intensity={lightIntensity} distance={30} decay={1.6} color="#ffc27a" />
+    </group>
+  );
+}
+
+/** Fluted neo-classical column with gilded capital and base. */
+export function Column({ position, height = 8, radius = 0.42, marbleMap }: { position: [number, number, number]; height?: number; radius?: number; marbleMap?: THREE.Texture }) {
+  const shaft = useMemo(() => {
+    const g = new THREE.CylinderGeometry(radius * 0.92, radius, height, 48, 1, false);
+    const p = g.attributes.position as THREE.BufferAttribute;
+    for (let i = 0; i < p.count; i++) {
+      const x = p.getX(i);
+      const z = p.getZ(i);
+      const a = Math.atan2(z, x);
+      const k = 1 - 0.035 * Math.pow(Math.abs(Math.cos(a * 12)), 0.6); // 24 flutes
+      p.setX(i, x * k);
+      p.setZ(i, z * k);
+    }
+    g.computeVertexNormals();
+    return g;
+  }, [height, radius]);
+  return (
+    <group position={position}>
+      <mesh position={[0, 0.25, 0]} castShadow receiveShadow>
+        <boxGeometry args={[radius * 2.6, 0.5, radius * 2.6]} />
+        <meshStandardMaterial map={marbleMap} color="#e6dccb" roughness={0.3} />
+      </mesh>
+      <mesh position={[0, 0.62, 0]}>
+        <torusGeometry args={[radius * 1.05, 0.08, 12, 40]} />
+        <meshStandardMaterial color="#c9a66b" metalness={1} roughness={0.3} />
+      </mesh>
+      <mesh geometry={shaft} position={[0, height / 2 + 0.5, 0]} castShadow receiveShadow>
+        <meshStandardMaterial map={marbleMap} color="#efe6d6" roughness={0.25} />
+      </mesh>
+      {/* Corinthian-ish capital: flared gold drum + abacus */}
+      <mesh position={[0, height + 0.75, 0]}>
+        <cylinderGeometry args={[radius * 1.45, radius * 0.95, 0.55, 32]} />
+        <meshStandardMaterial color="#c9a66b" metalness={1} roughness={0.28} emissive="#3a2508" emissiveIntensity={0.3} />
+      </mesh>
+      <mesh position={[0, height + 1.1, 0]}>
+        <boxGeometry args={[radius * 3.1, 0.18, radius * 3.1]} />
+        <meshStandardMaterial map={marbleMap} color="#e6dccb" roughness={0.3} />
+      </mesh>
+    </group>
+  );
+}

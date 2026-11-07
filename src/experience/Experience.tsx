@@ -1,0 +1,117 @@
+import { AnimatePresence, motion } from 'framer-motion';
+import { Suspense, lazy, useEffect, useRef, useState } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
+import { LOCATION_PATHS, locationFromPath, navRef, store, useStore, type Location } from '../lib/store';
+import { POSES, rigSet } from '../world/rig';
+import { playIntro, registerVeil, travel } from './travel';
+import { rainAmbience } from '../lib/audio';
+import { HoverLabel, MenuDrawer, TabBar, TopBar } from './Chrome';
+import { ErrorBoundary } from '../components/ui';
+
+const WorldCanvas = lazy(() => import('../world/WorldCanvas'));
+
+// First paint: place the camera for whatever URL we landed on (runs once, before render).
+{
+  const first = locationFromPath(window.location.pathname);
+  store.set({ scene: first, invitationOpen: first !== 'street' ? true : store.get().invitationOpen });
+  if (first === 'street') playIntro();
+  else rigSet(POSES[first].rest);
+}
+
+const overlays: Record<Location, React.LazyExoticComponent<React.ComponentType<{ go: (l: Location) => void }>>> = {
+  street: lazy(() => import('./overlays/Opening')),
+  entrance: lazy(() => import('./overlays/Entrance')),
+  guestlist: lazy(() => import('./overlays/GuestList')),
+  whispers: lazy(() => import('./overlays/Whispers')),
+  ballroom: lazy(() => import('./overlays/Ballroom')),
+  atelier: lazy(() => import('./overlays/Atelier')),
+  jukebox: lazy(() => import('./overlays/Jukebox')),
+};
+
+export default function Experience() {
+  const loc = useLocation();
+  const nav = useNavigate();
+  const scene = useStore((s) => s.scene);
+  const lite = useStore((s) => s.lite);
+  const sound = useStore((s) => s.sound);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const veilRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => registerVeil(veilRef.current), []);
+
+  // URL is the source of truth for back/forward.
+  useEffect(() => {
+    const target = locationFromPath(loc.pathname);
+    if (target !== store.get().scene) travel(target);
+  }, [loc.pathname]);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const tag = (e.target as HTMLElement)?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+      if (e.key === 'Escape' && store.get().scene !== 'entrance' && store.get().scene !== 'street' && !store.get().focus) go('entrance');
+      if (e.key.toLowerCase() === 'm') setMenuOpen((o) => !o);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+
+  useEffect(() => {
+    rainAmbience(scene === 'street');
+  }, [scene, sound]);
+
+  const go = (l: Location) => {
+    setMenuOpen(false);
+    if (l === store.get().scene) return;
+    store.set({ invitationOpen: true });
+    nav(LOCATION_PATHS[l]);
+  };
+
+  navRef.go = go;
+  const Overlay = overlays[scene];
+
+  return (
+    <div className="grain fixed inset-0 overflow-hidden bg-midnight">
+      {!lite ? (
+        <Suspense fallback={null}>
+          <ErrorBoundary label="world">
+            <WorldCanvas />
+          </ErrorBoundary>
+        </Suspense>
+      ) : (
+        <div className="velvet fixed inset-0" aria-hidden />
+      )}
+
+      {/* travel veil: candle-black with a whisper of burgundy */}
+      <div
+        ref={veilRef}
+        className="pointer-events-none fixed inset-0 z-40 opacity-0"
+        style={{ background: 'radial-gradient(ellipse at center, #1a0a10 0%, #07080d 70%)' }}
+        aria-hidden
+      />
+
+      <main className="pointer-events-none relative z-30 h-full">
+        <Suspense fallback={null}>
+          <AnimatePresence mode="wait">
+            <motion.div
+              key={scene === 'guestlist' ? 'guestlist' : scene}
+              className="h-full"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1, transition: { duration: 0.8, delay: 0.3 } }}
+              exit={{ opacity: 0, transition: { duration: 0.3 } }}
+            >
+              <ErrorBoundary label={scene}>
+                <Overlay go={go} />
+              </ErrorBoundary>
+            </motion.div>
+          </AnimatePresence>
+        </Suspense>
+      </main>
+
+      <TopBar scene={scene} go={go} onMenu={() => setMenuOpen(true)} />
+      <TabBar scene={scene} go={go} onMenu={() => setMenuOpen(true)} />
+      <HoverLabel />
+      <MenuDrawer open={menuOpen} onClose={() => setMenuOpen(false)} go={go} current={scene} />
+    </div>
+  );
+}

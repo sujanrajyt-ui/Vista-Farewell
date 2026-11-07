@@ -1,0 +1,350 @@
+// All backend access lives here. The 3D world never talks to the database.
+import { backendConfigured, supabase } from './supabase';
+
+export type WhisperCategory = 'love_letters' | 'never_sent' | 'behind_the_mask' | 'someone_special' | 'campus_tea' | 'last_postcard';
+export type MemoryCategory = 'first_year' | 'classroom' | 'fests' | 'trips' | 'friendships' | 'behind_the_scenes' | 'farewell_night';
+
+export const WHISPER_CATEGORIES: { id: WhisperCategory; fr: string; en: string; hint: string; seal: string }[] = [
+  { id: 'love_letters', fr: "Lettres d'amour", en: 'Love Letters', hint: 'Secret crushes and unsaid admiration', seal: '#8B2332' },
+  { id: 'never_sent', fr: 'Jamais envoyées', en: 'Letters Never Sent', hint: 'Apologies, regrets, unfinished conversations', seal: '#3b3550' },
+  { id: 'behind_the_mask', fr: 'Derrière le masque', en: 'Behind the Mask', hint: 'Funny secrets and embarrassing memories', seal: '#1f3a2c' },
+  { id: 'someone_special', fr: 'À quelqu’un de spécial', en: 'To Someone Special', hint: 'Appreciation and gratitude', seal: '#7B4249' },
+  { id: 'campus_tea', fr: 'Le thé du campus', en: 'The Campus Tea', hint: 'Harmless stories and funny incidents', seal: '#8a5a1c' },
+  { id: 'last_postcard', fr: 'La dernière carte', en: 'The Last Postcard', hint: 'A final message to everyone', seal: '#1d3b78' },
+];
+
+export const MEMORY_CATEGORIES: { id: MemoryCategory; label: string; order: number }[] = [
+  { id: 'first_year', label: 'First Year', order: 1 },
+  { id: 'classroom', label: 'Classroom Memories', order: 2 },
+  { id: 'fests', label: 'College Fests', order: 3 },
+  { id: 'trips', label: 'Trips', order: 4 },
+  { id: 'friendships', label: 'Friendships', order: 5 },
+  { id: 'behind_the_scenes', label: 'Behind the Scenes', order: 6 },
+  { id: 'farewell_night', label: 'Farewell Night', order: 7 },
+];
+
+export interface Whisper {
+  id: string;
+  category: WhisperCategory;
+  body: string;
+  voice_path: string | null;
+  voice_seconds: number | null;
+  featured: boolean;
+  reactions: Record<'heart' | 'candle' | 'laugh' | 'tear', number>;
+  created_at: string;
+}
+export interface Pass {
+  guest_code: string;
+  full_name: string;
+  department: string;
+  batch: string;
+  qr_payload: string;
+  checked_in_at: string | null;
+  photo_path: string | null;
+  voted_poll_ids?: string[];
+  voted_song_ids?: string[];
+  yearbook?: YearbookEntry & { status: string } | null;
+}
+export interface Poll {
+  id: string;
+  title: string;
+  subtitle: string | null;
+  sort_order: number;
+  status: 'draft' | 'open' | 'closed' | 'revealed';
+  show_live_results: boolean;
+  winner_id: string | null;
+}
+export interface Nominee {
+  id: string;
+  poll_id: string;
+  name: string;
+  caption: string | null;
+  photo_url: string | null;
+  sort_order: number;
+}
+export interface Photo {
+  id: string;
+  storage_path: string;
+  caption: string | null;
+  category: MemoryCategory;
+  year_label: string | null;
+  featured: boolean;
+  reactions: number;
+  created_at: string;
+  url?: string;
+}
+export interface YearbookEntry {
+  id?: string;
+  display_name: string;
+  department: string;
+  photo_path: string | null;
+  favourite_memory: string | null;
+  quote: string | null;
+  one_word: string | null;
+  message_to_juniors: string | null;
+  photo_url?: string;
+}
+export interface Song {
+  id: string;
+  title: string;
+  artist: string | null;
+  url: string | null;
+  dedication: string | null;
+  status: 'queued' | 'playing' | 'played' | 'rejected';
+  votes: number;
+  played_at: string | null;
+  created_at: string;
+}
+export interface EventState {
+  projector_mode: 'ambient' | 'whispers' | 'awards' | 'reveal' | 'gallery' | 'jukebox' | 'announcement' | 'final_waltz';
+  current_poll_id: string | null;
+  current_announcement_id: string | null;
+  final_waltz_started_at: string | null;
+  final_waltz_music_url: string | null;
+  whispers_open: boolean;
+  voting_open: boolean;
+  updated_at: string;
+}
+
+const MESSAGES: Record<string, string> = {
+  BACKEND_NOT_CONFIGURED: 'The ballroom’s ledger is not connected yet. (Supabase URL and anon key are missing.)',
+  ALREADY_REGISTERED: 'This guest is already on the list.',
+  ALREADY_REGISTERED_EMAIL: 'That email is already on the guest list. Lost your pass? Ask an organizer at the door.',
+  ALREADY_REGISTERED_ID: 'That student ID is already on the guest list.',
+  EMAIL_INVALID: 'Please use a valid email address.',
+  NAME_REQUIRED: 'Please write your full name.',
+  STUDENT_ID_REQUIRED: 'Your student ID is required.',
+  RATE_LIMITED: 'A little too quickly — please wait a moment and try again.',
+  INVALID_TOKEN: 'Your invitation could not be verified on this device. Register, or ask an organizer to re-issue your pass.',
+  WHISPERS_CLOSED: 'The Whispering Walls are closed for now.',
+  EMPTY_WHISPER: 'Write a few words, or record a voice whisper.',
+  WHISPER_TOO_LONG: 'Whispers are limited to 1,200 characters.',
+  POLL_NOT_OPEN: 'Voting for this award is not open.',
+  VOTING_CLOSED: 'Voting is closed for now.',
+  ALREADY_VOTED: 'You have already cast your ballot here.',
+  URL_INVALID: 'Song links must be YouTube or Spotify links.',
+  NOT_AUTHORIZED: 'Organizer access only.',
+  GUEST_NOT_FOUND: 'No guest with that code.',
+};
+
+export function friendly(e: unknown): string {
+  const raw = (e as any)?.message ?? String(e);
+  const code = Object.keys(MESSAGES).find((k) => raw.includes(k));
+  if (code) return MESSAGES[code];
+  if (/Failed to fetch|NetworkError/i.test(raw)) return 'The connection faltered. Please try again.';
+  return 'Something went wrong. Please try again.';
+}
+
+async function rpc<T>(fn: string, args?: Record<string, unknown>): Promise<T> {
+  if (!backendConfigured) throw new Error('BACKEND_NOT_CONFIGURED');
+  const { data, error } = await supabase.rpc(fn, args);
+  if (error) throw new Error(error.message);
+  return data as T;
+}
+
+// ─── Guest token (proof of registration on this device) ─────────────────────
+const TOKEN_KEY = 'lw:guest-token';
+export const guestToken = {
+  get: (): string | null => {
+    try {
+      return localStorage.getItem(TOKEN_KEY);
+    } catch {
+      return null;
+    }
+  },
+  set: (t: string) => {
+    try {
+      localStorage.setItem(TOKEN_KEY, t);
+    } catch {
+      /* ignore */
+    }
+  },
+  clear: () => {
+    try {
+      localStorage.removeItem(TOKEN_KEY);
+    } catch {
+      /* ignore */
+    }
+  },
+};
+
+function requireToken() {
+  const t = guestToken.get();
+  if (!t) throw new Error('INVALID_TOKEN');
+  return t;
+}
+
+async function upload(bucket: string, prefix: string, file: Blob, ext: string) {
+  if (!backendConfigured) throw new Error('BACKEND_NOT_CONFIGURED');
+  const path = `${prefix}/${crypto.randomUUID()}.${ext}`;
+  const { error } = await supabase.storage.from(bucket).upload(path, file, { contentType: file.type, upsert: false });
+  if (error) throw new Error(error.message);
+  return path;
+}
+
+/** Downscale an image client-side before upload (keeps storage and bandwidth small). */
+export async function downscale(file: File, max = 1400, quality = 0.84): Promise<Blob> {
+  const bmp = await createImageBitmap(file);
+  const s = Math.min(1, max / Math.max(bmp.width, bmp.height));
+  const c = document.createElement('canvas');
+  c.width = Math.round(bmp.width * s);
+  c.height = Math.round(bmp.height * s);
+  c.getContext('2d')!.drawImage(bmp, 0, 0, c.width, c.height);
+  return new Promise((res, rej) => c.toBlob((b) => (b ? res(b) : rej(new Error('encode failed'))), 'image/jpeg', quality));
+}
+
+async function signedUrls(bucket: string, paths: string[], expires = 3600) {
+  if (!paths.length) return {} as Record<string, string>;
+  const { data, error } = await supabase.storage.from(bucket).createSignedUrls(paths, expires);
+  if (error) throw new Error(error.message);
+  const out: Record<string, string> = {};
+  data?.forEach((d) => d.signedUrl && d.path && (out[d.path] = d.signedUrl));
+  return out;
+}
+
+export const api = {
+  configured: backendConfigured,
+
+  stats: () => rpc<{ registered: number; arrived: number; whispers: number; memories: number }>('event_stats'),
+
+  // ── Registration & pass
+  async register(input: { full_name: string; email: string; student_id: string; department: string; batch: string; dietary?: string; photo?: File | null }) {
+    let photo_path: string | null = null;
+    if (input.photo) photo_path = await upload('portraits', 'portraits', await downscale(input.photo, 800), 'jpg');
+    const res = await rpc<Pass & { token: string }>('register_guest', {
+      p_full_name: input.full_name,
+      p_email: input.email,
+      p_student_id: input.student_id,
+      p_department: input.department,
+      p_batch: input.batch,
+      p_dietary: input.dietary || null,
+      p_photo_path: photo_path,
+    });
+    guestToken.set(res.token);
+    return res;
+  },
+  myPass: () => rpc<Pass>('get_my_pass', { p_token: requireToken() }),
+  myAppreciations: () => rpc<{ body: string; created_at: string }[]>('my_appreciations', { p_token: requireToken() }),
+  sendAppreciation: (guest_code: string, body: string) => rpc('send_appreciation', { p_guest_code: guest_code, p_body: body }),
+
+  // ── Whispers (anonymous: no token is ever sent)
+  async submitWhisper(category: WhisperCategory, body: string, voice?: { blob: Blob; seconds: number } | null) {
+    let voice_path: string | null = null;
+    if (voice) {
+      const ext = voice.blob.type.includes('mp4') ? 'mp4' : voice.blob.type.includes('ogg') ? 'ogg' : 'webm';
+      voice_path = await upload('whisper-voice', 'pending', voice.blob, ext);
+    }
+    return rpc<{ sealed: boolean }>('submit_whisper', { p_category: category, p_body: body, p_voice_path: voice_path, p_voice_seconds: voice ? Math.round(voice.seconds) : null });
+  },
+  async whispers(category?: WhisperCategory | null, limit = 60, offset = 0) {
+    if (!backendConfigured) throw new Error('BACKEND_NOT_CONFIGURED');
+    let q = supabase
+      .from('whispers')
+      .select('id, category, body, voice_path, voice_seconds, featured, reactions, created_at')
+      .order('featured', { ascending: false })
+      .order('created_at', { ascending: false })
+      .range(offset, offset + limit - 1);
+    if (category) q = q.eq('category', category);
+    const { data, error } = await q;
+    if (error) throw new Error(error.message);
+    return data as Whisper[];
+  },
+  react: (id: string, kind: 'heart' | 'candle' | 'laugh' | 'tear') => rpc<Whisper['reactions']>('react_whisper', { p_whisper_id: id, p_kind: kind }),
+  async voiceUrl(path: string) {
+    const urls = await signedUrls('whisper-voice', [path], 600);
+    return urls[path];
+  },
+
+  // ── Awards
+  async polls() {
+    if (!backendConfigured) throw new Error('BACKEND_NOT_CONFIGURED');
+    const [{ data: polls, error: e1 }, { data: nominees, error: e2 }] = await Promise.all([
+      supabase.from('polls').select('*').order('sort_order'),
+      supabase.from('nominees').select('*').order('sort_order'),
+    ]);
+    if (e1 || e2) throw new Error((e1 || e2)!.message);
+    return { polls: polls as Poll[], nominees: nominees as Nominee[] };
+  },
+  async tallies() {
+    const { data, error } = await supabase.from('tallies').select('*');
+    if (error) throw new Error(error.message);
+    return data as { nominee_id: string; poll_id: string; votes: number }[];
+  },
+  vote: (poll_id: string, nominee_id: string) => rpc('cast_vote', { p_token: requireToken(), p_poll_id: poll_id, p_nominee_id: nominee_id }),
+
+  // ── Memories
+  async photos() {
+    if (!backendConfigured) throw new Error('BACKEND_NOT_CONFIGURED');
+    const { data, error } = await supabase.from('public_photos').select('*').order('created_at', { ascending: true });
+    if (error) throw new Error(error.message);
+    const list = data as Photo[];
+    const urls = await signedUrls('memories', list.map((p) => p.storage_path));
+    return list.map((p) => ({ ...p, url: urls[p.storage_path] }));
+  },
+  async submitPhoto(file: File, caption: string, category: MemoryCategory, year_label?: string) {
+    const token = requireToken();
+    const path = await upload('memories', 'pending', await downscale(file), 'jpg');
+    return rpc('submit_photo', { p_token: token, p_storage_path: path, p_caption: caption, p_category: category, p_year_label: year_label || null });
+  },
+  reactPhoto: (id: string) => rpc<number>('reaction_photo', { p_photo_id: id }),
+
+  // ── Yearbook
+  async yearbook() {
+    if (!backendConfigured) throw new Error('BACKEND_NOT_CONFIGURED');
+    const { data, error } = await supabase.from('public_yearbook').select('*').order('display_name');
+    if (error) throw new Error(error.message);
+    const list = data as YearbookEntry[];
+    const urls = await signedUrls('portraits', list.map((y) => y.photo_path).filter(Boolean) as string[]);
+    return list.map((y) => ({ ...y, photo_url: y.photo_path ? urls[y.photo_path] : undefined }));
+  },
+  async saveYearbook(entry: { display_name: string; favourite_memory: string; quote: string; one_word: string; message_to_juniors: string; photo?: File | null }) {
+    const token = requireToken();
+    let photo_path: string | null = null;
+    if (entry.photo) photo_path = await upload('portraits', 'portraits', await downscale(entry.photo, 800), 'jpg');
+    return rpc('upsert_yearbook', {
+      p_token: token,
+      p_display_name: entry.display_name,
+      p_favourite_memory: entry.favourite_memory,
+      p_quote: entry.quote,
+      p_one_word: entry.one_word,
+      p_message_to_juniors: entry.message_to_juniors,
+      p_photo_path: photo_path,
+    });
+  },
+
+  // ── Jukebox
+  async songs() {
+    if (!backendConfigured) throw new Error('BACKEND_NOT_CONFIGURED');
+    const { data, error } = await supabase.from('public_songs').select('*').order('votes', { ascending: false }).order('created_at');
+    if (error) throw new Error(error.message);
+    return data as Song[];
+  },
+  requestSong: (title: string, artist: string, url: string, dedication: string) =>
+    rpc('request_song', { p_token: requireToken(), p_title: title, p_artist: artist, p_url: url, p_dedication: dedication }),
+  voteSong: (id: string) => rpc('vote_song', { p_token: requireToken(), p_song_id: id }),
+
+  // ── Event state
+  async eventState() {
+    if (!backendConfigured) throw new Error('BACKEND_NOT_CONFIGURED');
+    const { data, error } = await supabase.from('event_state').select('*').eq('id', 1).single();
+    if (error) throw new Error(error.message);
+    return data as EventState;
+  },
+  async announcements() {
+    const { data, error } = await supabase.from('announcements').select('*').eq('active', true).order('created_at', { ascending: false });
+    if (error) throw new Error(error.message);
+    return data as { id: string; title: string; body: string | null; created_at: string }[];
+  },
+};
+
+/** Subscribe to Postgres changes on a table; returns an unsubscribe fn. Safe when offline. */
+export function live(table: string, onChange: (payload: any) => void, filter?: string) {
+  if (!backendConfigured) return () => {};
+  const ch = supabase
+    .channel(`lw:${table}:${filter ?? 'all'}:${Math.random().toString(36).slice(2)}`)
+    .on('postgres_changes', { event: '*', schema: 'public', table, ...(filter ? { filter } : {}) }, onChange)
+    .subscribe();
+  return () => {
+    supabase.removeChannel(ch);
+  };
+}

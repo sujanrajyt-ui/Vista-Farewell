@@ -1,0 +1,109 @@
+import { AnimatePresence, motion } from 'framer-motion';
+import { useEffect, useState } from 'react';
+import { store, useStore, type Location } from '../../lib/store';
+import { skipIntro } from '../travel';
+
+const ease = [0.22, 1, 0.36, 1] as const;
+const openInvite = () => !store.get().invitationOpen && store.set({ invitationOpen: true, introDone: true });
+
+export default function Opening({ go }: { go: (l: Location) => void }) {
+  const open = useStore((s) => s.invitationOpen);
+  const introDone = useStore((s) => s.introDone);
+  const lite = useStore((s) => s.lite);
+  const [revealed, setRevealed] = useState(open && (lite || store.get().reducedMotion));
+
+  useEffect(() => {
+    if (!open) return;
+    const t = setTimeout(() => setRevealed(true), lite || store.get().reducedMotion ? 0 : 3300);
+    return () => clearTimeout(t);
+  }, [open, lite]);
+
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => e.key === 'Enter' && (e.target as HTMLElement)?.tagName !== 'BUTTON' && openInvite();
+    window.addEventListener('keydown', k);
+    return () => window.removeEventListener('keydown', k);
+  }, []);
+
+  return (
+    <div className="pointer-events-none relative h-full">
+      {/* legibility scrim, bottom-left on desktop / top on phones */}
+      <AnimatePresence>
+        {!open && (
+          <motion.div
+            key="scrim"
+            aria-hidden
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1, transition: { duration: 2 } }}
+            exit={{ opacity: 0 }}
+            className="absolute inset-0 bg-[radial-gradient(ellipse_90%_55%_at_50%_0%,rgba(8,9,16,0.78),transparent_70%)] sm:bg-[radial-gradient(ellipse_60%_65%_at_8%_92%,rgba(8,9,16,0.82),transparent_70%)]"
+          />
+        )}
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {!open && (
+          <motion.div
+            key="prologue"
+            className="absolute inset-x-0 top-20 px-5 sm:inset-x-auto sm:bottom-[10vh] sm:left-12 sm:top-auto sm:max-w-[30rem] sm:px-0 lg:left-16"
+            initial={{ opacity: 0, y: 14 }}
+            animate={{ opacity: 1, y: 0, transition: { duration: 1.4, delay: 0.8, ease } }}
+            exit={{ opacity: 0, y: -8, transition: { duration: 0.5 } }}
+          >
+            <p className="font-sans text-[11px] uppercase tracking-[0.32em] text-champagne">Paris · 23h58 · la dernière nuit</p>
+            <h1 className="mt-3 font-serif text-[2.15rem] font-normal italic leading-[1.02] tracking-[-0.01em] text-ivory sm:text-[3.1rem]">
+              It is raining softly on the Rue des Adieux.
+            </h1>
+            <p className="mt-4 max-w-[26rem] font-serif text-[18px] leading-snug text-ivory/85 sm:text-[19px]">
+              An invitation sealed in burgundy wax waits on the marble table. It bears your name.
+            </p>
+            <div className="pointer-events-auto mt-6 flex flex-wrap items-center gap-x-5 gap-y-3">
+              <button className="plate min-h-[48px] !px-6 !text-[12px]" onClick={openInvite}>
+                <span className="h-1.5 w-1.5 rotate-45 bg-champagne" aria-hidden />
+                Open the invitation
+              </button>
+              <span className="hidden items-center gap-2 font-serif text-[16px] italic text-ivory/70 sm:inline-flex">
+                or tap the envelope <span aria-hidden>→</span>
+              </span>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {revealed && (
+          <motion.div
+            key="title"
+            className="absolute inset-x-0 bottom-16 flex flex-col items-center px-5 text-center sm:bottom-0 sm:pb-[7vh]"
+            initial="hide"
+            animate="show"
+            variants={{ show: { transition: { staggerChildren: 0.16 } } }}
+          >
+            <motion.p variants={{ hide: { opacity: 0, y: 10 }, show: { opacity: 1, y: 0, transition: { duration: 1, ease } } }} className="font-serif text-[19px] italic text-ivory sm:text-2xl" style={{ textShadow: '0 2px 18px rgba(0,0,0,.8)' }}>
+              A night in Paris. A thousand memories. One last dance.
+            </motion.p>
+            <motion.div variants={{ hide: { opacity: 0, scaleX: 0 }, show: { opacity: 1, scaleX: 1, transition: { duration: 1, ease } } }} className="my-4 h-px w-40 bg-gradient-to-r from-transparent via-champagne to-transparent" />
+            <motion.div variants={{ hide: { opacity: 0, y: 10 }, show: { opacity: 1, y: 0, transition: { duration: 0.9, ease } } }} className="pointer-events-auto flex w-full max-w-xs flex-col items-stretch gap-3 sm:max-w-none sm:flex-row sm:items-center sm:justify-center sm:gap-6">
+              <button className="plate min-h-[50px] !text-[12px]" onClick={() => go('entrance')} autoFocus>
+                Enter the Ballroom
+              </button>
+              <button className="plate-ghost min-h-[44px] justify-center !text-[12px]" onClick={() => go('guestlist')}>
+                Reply to the invitation
+              </button>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {!introDone && !open && (
+        <button onClick={skipIntro} className="plate-ghost pointer-events-auto absolute bottom-20 right-5 min-h-[44px] sm:bottom-8 sm:right-8">
+          Skip intro
+        </button>
+      )}
+      {open && !revealed && (
+        <button onClick={() => setRevealed(true)} className="plate-ghost pointer-events-auto absolute bottom-20 right-5 min-h-[44px] sm:bottom-8 sm:right-8">
+          Skip
+        </button>
+      )}
+    </div>
+  );
+}

@@ -1,0 +1,28 @@
+/* Control-room component classes (scoped by the .adm root). */
+.adm .btn {
+  @apply inline-flex min-h-[44px] items-center justify-center gap-2 rounded-sm border border-champagne/40 px-4 py-2 text-xs uppercase tracking-[0.14em] text-ivory transition-colors hover:border-champagne hover:bg-champagne/10 disabled:cursor-not-allowed disabled:opacity-40;
+}
+.adm .btn-solid {
+  @apply inline-flex min-h-[44px] items-center justify-center gap-2 rounded-sm border border-burgundy bg-burgundy px-4 py-2 text-xs uppercase tracking-[0.14em] text-ivory transition-colors hover:bg-burgundy/80 disabled:cursor-not-allowed disabled:opacity-40;
+}
+.adm .btn-danger {
+  @apply inline-flex min-h-[44px] items-center justify-center gap-2 rounded-sm border border-red-400/60 px-4 py-2 text-xs uppercase tracking-[0.14em] text-red-200 transition-colors hover:bg-red-900/50 disabled:cursor-not-allowed disabled:opacity-40;
+}
+.adm .input {
+  @apply min-h-[44px] w-full rounded-sm border border-ivory/15 bg-black/30 px-3 py-2 text-sm text-ivory placeholder:text-ivory/30 focus:border-champagne/70 focus:outline-none;
+}
+.adm .label {
+  @apply mb-1 block text-[10px] uppercase tracking-[0.2em] text-ivory/55;
+}
+.adm button:focus-visible,
+.adm a:focus-visible,
+.adm select:focus-visible,
+.adm input:focus-visible,
+.adm textarea:focus-visible,
+.adm [tabindex]:focus-visible {
+  outline: 2px solid rgba(201, 166, 107, 0.9);
+  outline-offset: 2px;
+}
+.adm select.input {
+  @apply bg-charcoal;
+}
