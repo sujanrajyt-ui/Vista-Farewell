@@ -55,8 +55,10 @@ function CameraRig() {
         const prev = pts.get(e.pointerId)!;
         pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
         if (pts.size === 1) {
-          userGoal.yaw = THREE.MathUtils.clamp(userGoal.yaw - (e.clientX - prev.x) * 0.005, -1.1, 1.1);
-          userGoal.pitch = THREE.MathUtils.clamp(userGoal.pitch - (e.clientY - prev.y) * 0.003, -0.45, 0.45);
+          // fingers move further per degree than a mouse, so touch is more sensitive
+          const k = e.pointerType === 'touch' ? 0.009 : 0.005;
+          userGoal.yaw = THREE.MathUtils.clamp(userGoal.yaw - (e.clientX - prev.x) * k, -1.1, 1.1);
+          userGoal.pitch = THREE.MathUtils.clamp(userGoal.pitch - (e.clientY - prev.y) * k * 0.7, -0.45, 0.45);
         } else if (pts.size === 2) {
           const d = dist();
           userGoal.zoom = THREE.MathUtils.clamp(userGoal.zoom * (pinchDist / d), 0.55, 1.6);
@@ -115,7 +117,8 @@ function CameraRig() {
     const narrow = size.width < size.height;
 
     // smooth the visitor's look-around towards its goal
-    const s = 1 - Math.pow(0.02, dt);
+    // follow the finger almost immediately (a touch of smoothing, no lag)
+    const s = 1 - Math.pow(0.00002, dt);
     yawS.current += (userGoal.yaw - yawS.current) * s;
     pitchS.current += (userGoal.pitch - pitchS.current) * s;
     zoomS.current += (userGoal.zoom - zoomS.current) * s;
@@ -136,14 +139,15 @@ function CameraRig() {
     aim.applyAxisAngle(new THREE.Vector3(0, 1, 0), yawS.current);
     const right = new THREE.Vector3().crossVectors(aim, new THREE.Vector3(0, 1, 0)).normalize();
     aim.applyAxisAngle(right, pitchS.current).setLength(len);
-    look.current.lerp(cam.position.clone().add(aim), k);
+    // the aim follows quickly so dragging feels direct, while scripted moves stay smooth
+    look.current.lerp(cam.position.clone().add(aim), 1 - Math.pow(0.00001, dt));
     cam.lookAt(look.current);
 
     // Fit the room to the screen width on tall phones, then apply the visitor's zoom.
     const aspect = size.width / size.height;
     const base = rig.fov;
     // a middle ground: wide enough to see the room, close enough that things stay large (drag to look around)
-    const fitted = narrow ? Math.min(84, THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(26)) / aspect))) : base;
+    const fitted = narrow && rig.fit ? Math.min(84, THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(26)) / aspect))) : base;
     const fov = THREE.MathUtils.clamp(Math.max(base, fitted) * zoomS.current, 25, 110);
     if (Math.abs(cam.fov - fov) > 0.01) {
       cam.fov += (fov - cam.fov) * k;
@@ -173,6 +177,8 @@ export default function WorldCanvas() {
   return (
     <Canvas
       className="!fixed inset-0"
+      // the canvas owns its gestures: the browser must not steal swipes for scrolling or zoom
+      style={{ touchAction: 'none' }}
       frameloop={small && panelOpen ? 'demand' : 'always'}
       dpr={high ? [1.5, 2] : [1.25, 1.75]}
       gl={{ antialias: true, powerPreference: 'high-performance', stencil: false }}

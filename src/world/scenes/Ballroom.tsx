@@ -111,7 +111,7 @@ function Portrait({ n, position, highlight, winner }: { n: Nominee; position: [n
         </mesh>
         <mesh position={[0, 0, 0.045]}>
           <planeGeometry args={[0.96, 1.28]} />
-          {tex ? <meshStandardMaterial map={tex} roughness={0.6} emissive="#ffffff" emissiveMap={tex} emissiveIntensity={0.25} /> : <meshStandardMaterial color="#3a0e15" />}
+          {tex ? <meshBasicMaterial map={tex} toneMapped={false} /> : <meshStandardMaterial color="#3a0e15" />}
         </mesh>
       </group>
     </group>
@@ -169,7 +169,7 @@ function Spotlights({ focusX }: { focusX: number | null }) {
         blending: THREE.AdditiveBlending,
         side: THREE.DoubleSide,
         vertexShader: `varying float vY; varying float vF; void main(){ vY = uv.y; vec4 mv = modelViewMatrix*vec4(position,1.0); vec3 n = normalize(normalMatrix*normal); vF = abs(dot(n, normalize(-mv.xyz))); gl_Position = projectionMatrix*mv; }`,
-        fragmentShader: `varying float vY; varying float vF; void main(){ gl_FragColor = vec4(1.0, 0.86, 0.62, pow(vY, 1.5) * pow(vF, 2.0) * 0.12); }`,
+        fragmentShader: `varying float vY; varying float vF; void main(){ gl_FragColor = vec4(1.0, 0.86, 0.62, pow(vY, 1.5) * pow(vF, 2.0) * 0.035); }`,
       }),
     [],
   );
@@ -198,7 +198,7 @@ function Spotlights({ focusX }: { focusX: number | null }) {
       {targets.map((t, i) => (
         <group key={i}>
           <primitive object={t} />
-          <spotLight ref={(l) => l && (lights.current[i] = l)} position={origins[i]} target={t} angle={0.13} penumbra={0.5} intensity={140} distance={40} decay={1.4} color="#ffe2b0" />
+          <spotLight ref={(l) => l && (lights.current[i] = l)} position={origins[i]} target={t} angle={0.13} penumbra={0.5} intensity={30} distance={40} decay={1.4} color="#ffe2b0" />
           <mesh ref={(m) => m && (cones.current[i] = m)} material={coneMat}>
             <cylinderGeometry args={[0.05, 1.6, 1, 24, 1, true]} />
           </mesh>

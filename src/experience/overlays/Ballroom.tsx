@@ -1,8 +1,25 @@
-import { useEffect, useMemo, useState } from 'react';
+// The Grand Ball Awards: one award at a time.
+// Phones (upright): the 3D stage fills the top of the screen, the deck sits below in thumb reach.
+// Desktop: the same deck in the side panel.
+import { AnimatePresence, motion } from 'framer-motion';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { api, friendly, guestToken, type Nominee, type Poll } from '../../lib/api';
 import { awards, useAwards } from '../../lib/awards';
-import { Button, Empty, Notice, Panel, Spinner } from '../../components/ui';
+import { Button, Notice, Spinner } from '../../components/ui';
 import type { Location } from '../../lib/store';
+import { POSES, rigTo } from '../../world/rig';
+import { chime } from '../../lib/audio';
+
+function useMedia(query: string) {
+  const [on, setOn] = useState(() => typeof window !== 'undefined' && window.matchMedia(query).matches);
+  useEffect(() => {
+    const m = window.matchMedia(query);
+    const h = () => setOn(m.matches);
+    m.addEventListener('change', h);
+    return () => m.removeEventListener('change', h);
+  }, [query]);
+  return on;
+}
 
 const STATUS: Record<Poll['status'], { label: string; cls: string }> = {
   open: { label: 'Voting open', cls: 'bg-[#2f6b43] text-ivory' },
@@ -12,8 +29,12 @@ const STATUS: Record<Poll['status'], { label: string; cls: string }> = {
 };
 
 export default function Ballroom({ go }: { go: (l: Location) => void }) {
-  const { polls, loading, error, active } = useAwards((s) => s);
+  const polls = useAwards((s) => s.polls);
+  const loading = useAwards((s) => s.loading);
+  const error = useAwards((s) => s.error);
+  const active = useAwards((s) => s.active);
   const registered = !!guestToken.get();
+  const upright = useMedia('(orientation: portrait) and (max-width: 639px)');
 
   useEffect(() => {
     awards.load();
@@ -21,55 +42,85 @@ export default function Ballroom({ go }: { go: (l: Location) => void }) {
     return awards.watch();
   }, [registered]);
 
-  const openCount = polls.filter((p) => p.status === 'open').length;
+  // re-frame the camera when the phone turns
+  useEffect(() => {
+    rigTo(POSES.ballroom.rest, 0.9, 'power2.inOut');
+  }, [upright]);
+
+  // start on the first open award
+  useEffect(() => {
+    if (!polls.length) return;
+    if (!active || !polls.some((p) => p.id === active)) {
+      const first = polls.find((p) => p.status === 'open') ?? polls[0];
+      awards.set({ active: first.id });
+    }
+  }, [polls, active]);
+
+  const idx = Math.max(0, polls.findIndex((p) => p.id === active));
+  const poll = polls[idx];
 
   return (
-    <Panel
-      eyebrow="V · The Grand Ballroom"
-      title="The Grand Ball Awards"
-      intro={openCount ? `${openCount} award${openCount > 1 ? 's are' : ' is'} open for voting. One ballot per guest, per award.` : 'The awards of the evening. Voting opens when the organizers say so.'}
+    <section
+      aria-label="The Grand Ball Awards"
+      className="paper pointer-events-auto fixed inset-x-0 bottom-14 z-40 flex h-[57dvh] flex-col rounded-t-2xl sm:bottom-6 sm:left-auto sm:right-6 sm:top-24 sm:h-auto sm:w-[460px] sm:rounded-sm"
     >
-      {!registered && (
-        <div className="mb-5">
-          <Notice>
-            Only registered guests can vote — it keeps every ballot fair.{' '}
-            <button onClick={() => go('guestlist')} className="font-medium text-burgundy underline underline-offset-4">
-              Register in a minute
-            </button>
-          </Notice>
-        </div>
-      )}
+      <div className="mx-auto mt-2 h-1 w-10 shrink-0 rounded-full bg-ink/20 sm:hidden" aria-hidden />
+      <header className="shrink-0 px-5 pt-2 sm:px-7 sm:pt-6">
+        <p className="font-sans text-[10px] uppercase tracking-[0.3em] text-burgundy">V · The Grand Ball Awards</p>
+      </header>
       {error ? (
-        <Notice tone="error">{friendly(error)}</Notice>
+        <div className="p-5">
+          <Notice tone="error">{friendly(error)}</Notice>
+        </div>
       ) : loading && !polls.length ? (
-        <div className="flex justify-center py-10 text-ink/50">
+        <div className="flex flex-1 items-center justify-center text-ink/50">
           <Spinner className="h-6 w-6" />
         </div>
-      ) : !polls.length ? (
-        <Empty title="The awards haven’t been announced yet.">Check back once the music starts.</Empty>
+      ) : !poll ? (
+        <div className="flex flex-1 flex-col items-center justify-center px-6 text-center">
+          <p className="font-display text-2xl italic text-ink">The awards begin soon.</p>
+          <p className="mt-2 font-serif text-[17px] text-ink/65">Nominees appear here as soon as the organizers open the first award.</p>
+        </div>
       ) : (
-        <ul className="space-y-3">
-          {polls.map((p) => (
-            <PollCard key={p.id} poll={p} expanded={active === p.id} registered={registered} />
-          ))}
-        </ul>
+        <AwardDeck polls={polls} index={idx} registered={registered} go={go} />
       )}
-    </Panel>
+    </section>
   );
 }
 
-function PollCard({ poll, expanded, registered }: { poll: Poll; expanded: boolean; registered: boolean }) {
+function AwardDeck({ polls, index, registered, go }: { polls: Poll[]; index: number; registered: boolean; go: (l: Location) => void }) {
+  const poll = polls[index];
   const allNominees = useAwards((s) => s.nominees);
-  const nominees = useMemo(() => allNominees.filter((n) => n.poll_id === poll.id), [allNominees, poll.id]);
   const tallies = useAwards((s) => s.tallies);
-  const voted = useAwards((s) => s.voted.includes(poll.id));
+  const votedIds = useAwards((s) => s.voted);
+  const nominees = useMemo(() => allNominees.filter((n) => n.poll_id === poll.id), [allNominees, poll.id]);
+  const voted = votedIds.includes(poll.id);
   const [choice, setChoice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+  const [dir, setDir] = useState(1);
+  const touch = useRef<{ x: number; y: number } | null>(null);
   const st = STATUS[poll.status];
-  const showResults = (poll.show_live_results || poll.status === 'revealed') && Object.keys(tallies).length > 0;
+  const showResults = poll.show_live_results || poll.status === 'revealed';
   const total = nominees.reduce((a, n) => a + (tallies[n.id] ?? 0), 0);
   const winner = nominees.find((n) => n.id === poll.winner_id);
+  const canVote = registered && poll.status === 'open' && !voted;
+
+  useEffect(() => {
+    setChoice(null);
+    setErr(null);
+  }, [poll.id]);
+
+  const goTo = (i: number) => {
+    if (i < 0 || i >= polls.length) return;
+    setDir(i > index ? 1 : -1);
+    awards.set({ active: polls[i].id, highlight: null });
+  };
+  const nextOpen = () => {
+    const after = [...polls.slice(index + 1), ...polls.slice(0, index)];
+    const n = after.find((p) => p.status === 'open' && !awards.get().voted.includes(p.id));
+    if (n) goTo(polls.indexOf(n));
+  };
 
   const cast = async () => {
     if (!choice) return;
@@ -78,6 +129,9 @@ function PollCard({ poll, expanded, registered }: { poll: Poll; expanded: boolea
     try {
       await api.vote(poll.id, choice);
       awards.set({ voted: [...awards.get().voted, poll.id], tokenTick: awards.get().tokenTick + 1, tokenTarget: choice });
+      chime(1.4);
+      // carry on to the next award once the gold token has landed
+      window.setTimeout(nextOpen, 1700);
     } catch (e) {
       const m = friendly(e);
       if (/already cast/i.test(m)) awards.set({ voted: [...awards.get().voted, poll.id] });
@@ -87,72 +141,152 @@ function PollCard({ poll, expanded, registered }: { poll: Poll; expanded: boolea
     }
   };
 
-  return (
-    <li className={`rounded-sm border transition-colors ${expanded ? 'border-ink/35 bg-white/40' : 'border-ink/15'}`}>
-      <button
-        onClick={() => awards.set({ active: expanded ? null : poll.id, highlight: null })}
-        aria-expanded={expanded}
-        className="flex w-full items-center gap-3 px-4 py-3.5 text-left"
-      >
-        <span className="min-w-0 flex-1">
-          <span className="block font-serif text-[21px] leading-tight text-ink">{poll.title}</span>
-          {poll.subtitle && <span className="block text-[13px] text-ink/60">{poll.subtitle}</span>}
-        </span>
-        <span className={`shrink-0 rounded-full px-2.5 py-1 text-[10px] uppercase tracking-[0.14em] ${voted && poll.status === 'open' ? 'bg-burgundy text-ivory' : st.cls}`}>{voted && poll.status === 'open' ? 'You voted' : st.label}</span>
-      </button>
+  const chosen = nominees.find((n) => n.id === choice);
 
-      {expanded && (
-        <div className="border-t border-ink/10 px-4 pb-4 pt-3">
-          {poll.status === 'revealed' && winner && (
-            <div className="mb-3 rounded-sm bg-ink px-4 py-3 text-center text-ivory">
-              <p className="text-[10px] uppercase tracking-[0.28em] text-champagne">And the winner is…</p>
-              <p className="mt-1 font-display text-2xl italic">{winner.name}</p>
-            </div>
-          )}
-          {!nominees.length ? (
-            <p className="py-3 text-[14px] text-ink/60">Nominees will appear here soon.</p>
-          ) : (
-            <fieldset disabled={poll.status !== 'open' || voted || !registered}>
-              <legend className="sr-only">Nominees for {poll.title}</legend>
-              <div className="space-y-2">
-                {nominees.map((n) => (
-                  <NomineeRow
-                    key={n.id}
-                    n={n}
-                    pollId={poll.id}
-                    selected={choice === n.id}
-                    onSelect={() => setChoice(n.id)}
-                    pct={showResults && total ? Math.round(((tallies[n.id] ?? 0) / total) * 100) : null}
-                    winner={poll.winner_id === n.id}
-                  />
-                ))}
-              </div>
-            </fieldset>
-          )}
-          {err && (
-            <div className="mt-3">
-              <Notice tone="error">{err}</Notice>
-            </div>
-          )}
-          {poll.status === 'open' && registered && (
-            <div className="mt-4">
-              {voted ? (
-                <Notice tone="success">Your ballot is in. It has been counted — thank you.</Notice>
-              ) : (
-                <Button className="w-full" onClick={cast} busy={busy} disabled={!choice}>
-                  {choice ? 'Cast my ballot' : 'Choose a nominee'}
-                </Button>
-              )}
-            </div>
-          )}
-          {poll.status === 'closed' && <p className="mt-3 text-[13px] text-ink/60">Voting has closed. The winner will be revealed on stage.</p>}
+  return (
+    <div
+      className="flex min-h-0 flex-1 flex-col"
+      onTouchStart={(e) => (touch.current = { x: e.touches[0].clientX, y: e.touches[0].clientY })}
+      onTouchEnd={(e) => {
+        const t = touch.current;
+        touch.current = null;
+        if (!t) return;
+        const dx = e.changedTouches[0].clientX - t.x;
+        const dy = e.changedTouches[0].clientY - t.y;
+        if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) goTo(index + (dx < 0 ? 1 : -1));
+      }}
+    >
+      {/* award title with previous / next */}
+      <div className="flex shrink-0 items-center gap-2 px-3 pb-2 pt-1 sm:px-5">
+        <button
+          onClick={() => goTo(index - 1)}
+          disabled={index === 0}
+          className="grid h-11 w-11 shrink-0 place-items-center rounded-full text-2xl text-ink/70 hover:bg-ink/5 disabled:opacity-25"
+          aria-label="Previous award"
+        >
+          ‹
+        </button>
+        <div className="min-w-0 flex-1 text-center">
+          <p className="text-[11px] uppercase tracking-[0.2em] text-ink/50">
+            Award {index + 1} of {polls.length}
+          </p>
+          <AnimatePresence mode="wait" initial={false}>
+            <motion.h2
+              key={poll.id}
+              initial={{ opacity: 0, x: dir * 24 }}
+              animate={{ opacity: 1, x: 0 }}
+              exit={{ opacity: 0, x: dir * -24 }}
+              transition={{ duration: 0.22 }}
+              className="truncate font-display text-[24px] leading-tight text-ink sm:text-[28px]"
+            >
+              {poll.title}
+            </motion.h2>
+          </AnimatePresence>
+          <span className={`mt-1 inline-block rounded-full px-2.5 py-0.5 text-[10px] uppercase tracking-[0.14em] ${voted && poll.status === 'open' ? 'bg-burgundy text-ivory' : st.cls}`}>
+            {voted && poll.status === 'open' ? 'You voted ✓' : st.label}
+          </span>
         </div>
-      )}
-    </li>
+        <button
+          onClick={() => goTo(index + 1)}
+          disabled={index === polls.length - 1}
+          className="grid h-11 w-11 shrink-0 place-items-center rounded-full text-2xl text-ink/70 hover:bg-ink/5 disabled:opacity-25"
+          aria-label="Next award"
+        >
+          ›
+        </button>
+      </div>
+
+      {/* nominees */}
+      <div className="scroll-thin min-h-0 flex-1 overflow-y-auto px-4 pb-3 sm:px-6">
+        {poll.subtitle && <p className="mb-3 text-center font-serif text-[16px] italic text-ink/65">{poll.subtitle}</p>}
+        {poll.status === 'revealed' && winner && (
+          <div className="mb-3 rounded-lg bg-ink px-4 py-3 text-center text-ivory">
+            <p className="text-[10px] uppercase tracking-[0.28em] text-champagne">And the winner is…</p>
+            <p className="mt-1 font-display text-2xl italic">{winner.name}</p>
+          </div>
+        )}
+        {!nominees.length ? (
+          <p className="py-8 text-center font-serif text-[17px] italic text-ink/60">Nominees will appear here soon.</p>
+        ) : (
+          <div role="radiogroup" aria-label={`Nominees for ${poll.title}`} className="grid grid-cols-2 gap-3">
+            {nominees.map((n) => (
+              <NomineeTile
+                key={n.id}
+                n={n}
+                selected={choice === n.id}
+                disabled={!canVote}
+                winner={poll.winner_id === n.id}
+                pct={showResults && total ? Math.round(((tallies[n.id] ?? 0) / total) * 100) : null}
+                onSelect={() => {
+                  setChoice(n.id);
+                  awards.set({ highlight: n.id });
+                }}
+              />
+            ))}
+          </div>
+        )}
+        {err && (
+          <div className="mt-3">
+            <Notice tone="error">{err}</Notice>
+          </div>
+        )}
+      </div>
+
+      {/* the one action, always in thumb reach */}
+      <div className="shrink-0 border-t border-ink/10 px-4 py-3 sm:px-6">
+        {!registered ? (
+          <Button className="w-full" onClick={() => go('guestlist')}>
+            Register to vote
+          </Button>
+        ) : poll.status === 'open' && !voted ? (
+          <Button className="w-full !min-h-[52px] !text-[13px]" onClick={cast} busy={busy} disabled={!choice}>
+            {chosen ? `Vote for ${chosen.name}` : 'Tap a nominee to choose'}
+          </Button>
+        ) : poll.status === 'open' && voted ? (
+          <div className="flex items-center justify-between gap-3">
+            <p className="font-serif text-[17px] text-ink">Your vote is in. Thank you.</p>
+            {index < polls.length - 1 && (
+              <Button variant="secondary" onClick={() => goTo(index + 1)}>
+                Next ›
+              </Button>
+            )}
+          </div>
+        ) : poll.status === 'closed' ? (
+          <p className="text-center font-serif text-[16px] text-ink/70">Voting has closed. The winner is revealed on stage.</p>
+        ) : (
+          <p className="text-center font-serif text-[16px] text-ink/70">{poll.status === 'revealed' ? 'Congratulations to the winner!' : 'Opens soon.'}</p>
+        )}
+        {/* progress dots */}
+        {polls.length > 1 && (
+          <div className="mt-2 flex justify-center gap-1.5" aria-hidden>
+            {polls.map((p, i) => (
+              <span
+                key={p.id}
+                className={`h-1.5 rounded-full transition-all ${i === index ? 'w-5 bg-burgundy' : votedIds.includes(p.id) ? 'w-1.5 bg-champagne' : 'w-1.5 bg-ink/20'}`}
+              />
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
   );
 }
 
-function NomineeRow({ n, pollId, selected, onSelect, pct, winner }: { n: Nominee; pollId: string; selected: boolean; onSelect: () => void; pct: number | null; winner: boolean }) {
+function NomineeTile({
+  n,
+  selected,
+  disabled,
+  winner,
+  pct,
+  onSelect,
+}: {
+  n: Nominee;
+  selected: boolean;
+  disabled: boolean;
+  winner: boolean;
+  pct: number | null;
+  onSelect: () => void;
+}) {
   const initials = n.name
     .split(/\s+/)
     .map((w) => w[0])
@@ -160,34 +294,38 @@ function NomineeRow({ n, pollId, selected, onSelect, pct, winner }: { n: Nominee
     .join('')
     .toUpperCase();
   return (
-    <label
-      onMouseEnter={() => awards.set({ highlight: n.id })}
-      onMouseLeave={() => awards.set({ highlight: null })}
-      className={`relative flex min-h-[56px] cursor-pointer items-center gap-3 overflow-hidden rounded-sm border px-3 py-2 transition-colors has-[:disabled]:cursor-default ${selected ? 'border-burgundy bg-burgundy/[0.07]' : winner ? 'border-champagne bg-champagne/15' : 'border-ink/15 hover:border-ink/40'}`}
+    <button
+      role="radio"
+      aria-checked={selected}
+      disabled={disabled}
+      onClick={onSelect}
+      className={`relative flex flex-col items-center overflow-hidden rounded-xl border-2 bg-white/50 p-3 text-center transition-all active:scale-[0.98] disabled:cursor-default ${
+        selected ? 'border-burgundy bg-burgundy/[0.06] shadow-md' : winner ? 'border-champagne bg-champagne/15' : 'border-ink/12 hover:border-ink/35'
+      }`}
     >
-      {pct !== null && <span className="absolute inset-y-0 left-0 bg-champagne/25 transition-[width] duration-700" style={{ width: `${pct}%` }} aria-hidden />}
-      <input
-        type="radio"
-        name={`poll-${pollId}`}
-        className="relative h-5 w-5 shrink-0 accent-burgundy"
-        checked={selected}
-        onChange={() => {
-          onSelect();
-          awards.set({ highlight: n.id });
-        }}
-      />
       {n.photo_url ? (
-        <img src={n.photo_url} alt="" className="relative h-10 w-10 shrink-0 rounded-full object-cover" />
+        <img src={n.photo_url} alt="" className="h-20 w-20 rounded-full object-cover sm:h-24 sm:w-24" />
       ) : (
-        <span className="relative grid h-10 w-10 shrink-0 place-items-center rounded-full bg-burgundy font-display text-sm italic text-champagne" aria-hidden>
+        <span className="grid h-20 w-20 place-items-center rounded-full bg-burgundy font-display text-2xl italic text-champagne sm:h-24 sm:w-24" aria-hidden>
           {initials}
         </span>
       )}
-      <span className="relative min-w-0 flex-1">
-        <span className="block font-serif text-[18px] leading-tight text-ink">{n.name}</span>
-        {n.caption && <span className="block truncate text-[12px] text-ink/55">{n.caption}</span>}
-      </span>
-      {pct !== null && <span className="relative text-[13px] tabular-nums text-ink/70">{pct}%</span>}
-    </label>
+      <span className="mt-2 line-clamp-2 font-serif text-[18px] leading-tight text-ink">{n.name}</span>
+      {n.caption && <span className="mt-0.5 line-clamp-2 text-[12px] leading-snug text-ink/55">{n.caption}</span>}
+      {pct !== null && (
+        <span className="mt-2 w-full">
+          <span className="block h-1.5 w-full overflow-hidden rounded-full bg-ink/10">
+            <span className="block h-full bg-champagne transition-[width] duration-700" style={{ width: `${pct}%` }} />
+          </span>
+          <span className="mt-0.5 block text-[12px] tabular-nums text-ink/60">{pct}%</span>
+        </span>
+      )}
+      {selected && (
+        <span className="absolute right-2 top-2 grid h-6 w-6 place-items-center rounded-full bg-burgundy text-[13px] text-ivory" aria-hidden>
+          ✓
+        </span>
+      )}
+      {winner && <span className="absolute left-2 top-2 rounded-full bg-champagne px-2 py-0.5 text-[10px] uppercase tracking-wider text-ink">Winner</span>}
+    </button>
   );
 }

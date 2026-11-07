@@ -10,6 +10,8 @@ export interface Pose {
   pos: V;
   target: V;
   fov?: number;
+  /** false: keep this exact lens on phones (no widening to fit the screen width) */
+  fit?: boolean;
 }
 
 // Plain {x,y,z} objects (not THREE.Vector3) so the 2D shell never pulls in three.js.
@@ -21,6 +23,8 @@ export const rig = {
   fov: 42,
   /** 0..1 — how much pointer parallax is applied */
   parallax: 1,
+  /** widen the lens on tall phones so rooms fit the width (per pose) */
+  fit: true,
   /** pointer in -1..1 */
   pointer: { x: 0, y: 0 },
 };
@@ -56,8 +60,14 @@ export const POSES: Record<Location, { rest: Pose; arrival: Pose; intro?: Pose }
     arrival: { pos: [0, 1.9, 10], target: [0, 2.2, -5], fov: 54 },
   },
   ballroom: {
-    // framed so the stage sits left of the voting panel
-    rest: { pos: [1.4, 3.6, 7.5], target: [2.6, 3.4, -16], fov: 44 },
+    get rest(): Pose {
+      const w = typeof window !== 'undefined' ? window.innerWidth : 1440;
+      const h = typeof window !== 'undefined' ? window.innerHeight : 900;
+      // phone upright: a tight lens on the stage, portraits in the top part of the screen above the voting deck
+      if (w < h) return { pos: [0, 3.0, -2.3], target: [0, 0.9, -16], fov: 50, fit: false };
+      // desktop: the stage sits left of the voting panel
+      return { pos: [1.4, 3.6, 7.5], target: [2.6, 3.4, -16], fov: 44 };
+    },
     arrival: { pos: [0, 3.0, 22], target: [0, 3.0, -14], fov: 52 },
   },
   atelier: {
@@ -85,10 +95,12 @@ export function rigSet(p: Pose) {
   Object.assign(rig.pos, v3(...p.pos));
   Object.assign(rig.target, v3(...p.target));
   if (p.fov) rig.fov = p.fov;
+  rig.fit = p.fit ?? true;
 }
 
 export function rigTo(p: Pose, duration = 2, ease = 'power2.inOut'): Promise<void> {
   const d = store.get().reducedMotion ? Math.min(duration, 0.35) : duration;
+  rig.fit = p.fit ?? true;
   return new Promise((resolve) => {
     gsap.to(rig.pos, { x: p.pos[0], y: p.pos[1], z: p.pos[2], duration: d, ease, overwrite: true });
     gsap.to(rig.target, {
