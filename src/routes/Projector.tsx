@@ -111,7 +111,7 @@ function Ambient({ subtitle }: { subtitle?: string }) {
   const site = (import.meta.env.VITE_SITE_URL as string) || location.origin;
   return (
     <div className="flex h-full flex-col items-center justify-center text-center">
-      <p className="font-sans text-sm uppercase tracking-[0.5em] text-champagne">Une Nuit à Paris</p>
+      <p className="font-sans text-sm uppercase tracking-[0.5em] text-champagne">A Night in Paris</p>
       <h1 className="mt-4 font-display text-[8vw] font-normal leading-none tracking-[0.08em]" style={{ textShadow: '0 10px 60px rgba(0,0,0,.7)' }}>
         THE LAST WALTZ
       </h1>
@@ -178,7 +178,7 @@ function AwardsStage({ reveal }: { reveal: boolean }) {
           <AnimatePresence mode="wait">
             {phase === 'drum' || !winner ? (
               <motion.p key="d" initial={{ opacity: 0 }} animate={{ opacity: [0.4, 1, 0.4], transition: { repeat: Infinity, duration: 1.6 } }} exit={{ opacity: 0 }} className="font-serif text-[3vw] italic">
-                Et le gagnant est…
+                And the winner is…
               </motion.p>
             ) : (
               <motion.div key="n" initial={{ opacity: 0, scale: 0.85, letterSpacing: '0.5em' }} animate={{ opacity: 1, scale: 1, letterSpacing: '0.04em', transition: { duration: 1.8, ease } }}>

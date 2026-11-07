@@ -1,7 +1,10 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 
-const url = import.meta.env.VITE_SUPABASE_URL as string | undefined;
-const anon = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined;
+import { PUBLIC_CONFIG } from '../config';
+
+// .env (local dev) wins; otherwise the committed public config (hosted builds).
+const url = (import.meta.env.VITE_SUPABASE_URL as string | undefined) || PUBLIC_CONFIG.supabaseUrl || undefined;
+const anon = (import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined) || PUBLIC_CONFIG.supabaseAnonKey || undefined;
 
 /** True when the public Supabase URL + anon key are configured. */
 export const backendConfigured = !!(url && anon && !anon.startsWith('your-'));

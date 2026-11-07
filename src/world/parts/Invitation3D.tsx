@@ -108,7 +108,7 @@ function frontPanelTexture() {
   // handwritten address in the corner
   x.font = '30px "Pinyon Script", cursive';
   x.fillStyle = 'rgba(60,30,25,0.75)';
-  x.fillText('à la Promotion', 34, 372);
+  x.fillText('for our class', 34, 372);
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
   return t;
@@ -157,7 +157,7 @@ function cardTexture() {
     (x as any).letterSpacing = `${ls}px`;
     x.fillText(t, 540, y);
   };
-  center('Vous êtes cordialement invité·e', 'italic 40px "Cormorant Garamond", serif', '#6b4a3a', 150);
+  center('You are cordially invited', 'italic 40px "Cormorant Garamond", serif', '#6b4a3a', 150);
   center('THE LAST WALTZ', '600 108px "Playfair Display", serif', '#5e1420', 300, 10);
   x.strokeStyle = '#b38a4a';
   x.lineWidth = 2;
@@ -171,8 +171,8 @@ function cardTexture() {
   x.arc(540, 380, 7, 0, Math.PI * 2);
   x.fillStyle = '#b38a4a';
   x.fill();
-  center('Une Nuit à Paris', '86px "Pinyon Script", cursive', '#2a1d1a', 470);
-  center('LE DERNIER BAL DE LA PROMOTION', '500 22px "DM Sans", sans-serif', '#8a6a48', 600, 8);
+  center('A Night in Paris', '86px "Pinyon Script", cursive', '#2a1d1a', 470);
+  center('THE FINAL BALL OF OUR YEAR', '500 22px "DM Sans", sans-serif', '#8a6a48', 600, 8);
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
   t.anisotropy = 8;
@@ -368,7 +368,7 @@ export function Invitation3D({ position }: { position: [number, number, number] 
           if (open) return;
           hover.current = true;
           document.body.style.cursor = 'pointer';
-          store.set({ hoverLabel: 'Ouvrir l’invitation' });
+          store.set({ hoverLabel: 'Open the invitation' });
           chime(1);
         }}
         onPointerOut={() => {

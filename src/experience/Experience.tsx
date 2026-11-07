@@ -7,6 +7,7 @@ import { playIntro, registerVeil, travel } from './travel';
 import { rainAmbience } from '../lib/audio';
 import { HoverLabel, MenuDrawer, TabBar, TopBar } from './Chrome';
 import { ErrorBoundary } from '../components/ui';
+import { BackgroundMusic } from './BackgroundMusic';
 
 const WorldCanvas = lazy(() => import('../world/WorldCanvas'));
 
@@ -110,6 +111,9 @@ export default function Experience() {
 
       <TopBar scene={scene} go={go} onMenu={() => setMenuOpen(true)} />
       <TabBar scene={scene} go={go} onMenu={() => setMenuOpen(true)} />
+      <BackgroundMusic />
+      {/* Model credit (CC BY 4.0 requires attribution) */}
+      <p className="pointer-events-none fixed bottom-1 right-2 z-30 hidden text-[10px] text-ivory/35 sm:block">Model credit: “La tour Eiffel” by SDC PERFORMANCE, CC BY 4.0</p>
       <HoverLabel />
       <MenuDrawer open={menuOpen} onClose={() => setMenuOpen(false)} go={go} current={scene} />
     </div>

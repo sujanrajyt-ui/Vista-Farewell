@@ -22,7 +22,7 @@ export default function Whispers(_: { go: (l: Location) => void }) {
   return (
     <>
       <Panel
-        eyebrow="IV · Les Murs qui Murmurent"
+        eyebrow="IV · The Whispering Walls"
         title="The Whispering Walls"
         intro={<>Leave a letter you never signed. Read the ones others left. <span className="whitespace-nowrap">Completely anonymous.</span></>}
       >

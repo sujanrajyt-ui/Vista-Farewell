@@ -16,6 +16,7 @@ import { Yearbook } from './Yearbook';
 import { Jukebox } from './Jukebox';
 import { Announcements } from './Announcements';
 import { Projector } from './Projector';
+import { BackgroundMusic } from './BackgroundMusic';
 import './admin.css';
 
 type AuthState =
@@ -62,16 +63,17 @@ function Shell({ session }: { session: Session }) {
   const s = stats.data;
 
   const nav: { to: string; label: string; fr: string; badge?: number }[] = [
-    { to: 'overview', label: 'Overview', fr: 'Aperçu' },
-    { to: 'checkin', label: 'Check-in', fr: 'Arrivée' },
-    { to: 'guests', label: 'Guests', fr: 'Invités' },
-    { to: 'whispers', label: 'Whispers', fr: 'Murmures', badge: s?.pendingWhispers },
-    { to: 'awards', label: 'Awards', fr: 'Récompenses' },
-    { to: 'photos', label: 'Photos', fr: 'Souvenirs', badge: s?.pendingPhotos },
-    { to: 'yearbook', label: 'Yearbook', fr: 'Annuaire', badge: s?.pendingYearbook },
-    { to: 'jukebox', label: 'Jukebox', fr: 'Musique' },
-    { to: 'announcements', label: 'Announcements', fr: 'Annonces' },
-    { to: 'projector', label: 'Projector', fr: 'Projecteur' },
+    { to: 'overview', label: 'Overview', fr: 'Overview' },
+    { to: 'checkin', label: 'Check-in', fr: 'Check-in' },
+    { to: 'guests', label: 'Guests', fr: 'Guests' },
+    { to: 'whispers', label: 'Whispers', fr: 'Whispers', badge: s?.pendingWhispers },
+    { to: 'awards', label: 'Awards', fr: 'Awards' },
+    { to: 'photos', label: 'Photos', fr: 'Photos', badge: s?.pendingPhotos },
+    { to: 'yearbook', label: 'Yearbook', fr: 'Yearbook', badge: s?.pendingYearbook },
+    { to: 'jukebox', label: 'Jukebox', fr: 'Jukebox' },
+    { to: 'music', label: 'Site music', fr: 'Music' },
+    { to: 'announcements', label: 'Announcements', fr: 'Announcements' },
+    { to: 'projector', label: 'Projector', fr: 'Projector' },
   ];
 
   const link = (isActive: boolean) =>
@@ -88,7 +90,7 @@ function Shell({ session }: { session: Session }) {
       <aside className="hidden w-60 shrink-0 flex-col border-r border-champagne/20 bg-black/20 md:flex">
         <div className="border-b border-champagne/20 px-5 py-5">
           <p className="font-script text-xl text-champagne">The Last Waltz</p>
-          <p className="font-display text-lg">Salle de Contrôle</p>
+          <p className="font-display text-lg">Control Room</p>
         </div>
         <nav className="flex-1 space-y-1 p-3" aria-label="Sections">
           {nav.map((n) => (
@@ -114,7 +116,7 @@ function Shell({ session }: { session: Session }) {
       {/* Mobile top bar */}
       <div className="sticky top-0 z-40 border-b border-champagne/20 bg-midnight/95 backdrop-blur md:hidden">
         <div className="flex items-center justify-between px-4 pt-2">
-          <p className="font-display text-base">Salle de Contrôle</p>
+          <p className="font-display text-base">Control Room</p>
           <button className="btn !min-h-[44px]" onClick={signOut}>
             Sign out
           </button>
@@ -140,6 +142,7 @@ function Shell({ session }: { session: Session }) {
           <Route path="photos" element={<Photos />} />
           <Route path="yearbook" element={<Yearbook />} />
           <Route path="jukebox" element={<Jukebox />} />
+          <Route path="music" element={<BackgroundMusic />} />
           <Route path="announcements" element={<Announcements />} />
           <Route path="projector" element={<Projector />} />
           <Route path="*" element={<Navigate to="overview" replace />} />

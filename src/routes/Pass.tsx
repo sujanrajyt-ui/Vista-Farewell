@@ -122,7 +122,7 @@ export default function Pass() {
                   <span className="font-display text-[22px] italic leading-none text-[#f1d3c8]/90">W</span>
                 </div>
                 <h1 className="font-display text-[22px] uppercase leading-none tracking-[0.16em] text-ink sm:text-[26px] sm:tracking-[0.18em]">The Last Waltz</h1>
-                <p className="mt-1 font-script text-[30px] leading-tight text-burgundy">Une Nuit à Paris</p>
+                <p className="mt-1 font-script text-[30px] leading-tight text-burgundy">A Night in Paris</p>
                 <div className="mx-auto my-3 h-px w-16 bg-champagne" aria-hidden />
                 <p className="font-sans text-[10px] uppercase tracking-[0.3em] text-ink/55">Invitation for</p>
                 <h2 className="mt-1 font-serif text-[34px] font-medium leading-tight text-ink">{pass.full_name}</h2>
@@ -163,7 +163,7 @@ export default function Pass() {
                 />
               </div>
               <div className="paper rounded-b-md px-6 py-4 text-center">
-                <p className="font-sans text-[10px] uppercase tracking-[0.22em] text-ink/70 sm:text-[11px] sm:tracking-[0.3em]">Admit one · Salle de Bal · Ce soir</p>
+                <p className="font-sans text-[10px] uppercase tracking-[0.22em] text-ink/70 sm:text-[11px] sm:tracking-[0.3em]">Admit one · Grand Ballroom · Tonight</p>
               </div>
             </article>
 
@@ -317,7 +317,7 @@ async function drawAndDownload(pass: PassT, qrUrl: string) {
   (g as any).letterSpacing = '0px';
   g.fillStyle = '#8B2332';
   g.font = '84px "Pinyon Script", cursive';
-  g.fillText('Une Nuit à Paris', mid, top + 225);
+  g.fillText('A Night in Paris', mid, top + 225);
   g.fillStyle = '#C9A66B';
   g.fillRect(mid - 70, top + 262, 140, 3);
 
@@ -361,7 +361,7 @@ async function drawAndDownload(pass: PassT, qrUrl: string) {
   g.fillStyle = 'rgba(42,29,26,.75)';
   g.font = '500 28px "DM Sans", sans-serif';
   (g as any).letterSpacing = '7px';
-  g.fillText('ADMIT ONE · SALLE DE BAL · CE SOIR', mid, py + 120);
+  g.fillText('ADMIT ONE · GRAND BALLROOM · TONIGHT', mid, py + 120);
   (g as any).letterSpacing = '0px';
 
   // wax seal

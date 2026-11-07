@@ -53,7 +53,7 @@ export default function GuestList({ go }: { go: (l: Location) => void }) {
 
   return (
     <Panel
-      eyebrow="III · La Liste des Invités"
+      eyebrow="III · The Guest List"
       title="The Guest List"
       intro={state === 'listed' ? undefined : 'Write your name in the guestbook and receive your invitation, a pass to show at the door.'}
     >
@@ -154,7 +154,7 @@ function Form() {
     return (
       <div className="py-6 text-center" role="status">
         <Seal />
-        <p className="mt-4 font-display text-2xl italic text-ink">Bienvenue. You’re on the list.</p>
+        <p className="mt-4 font-display text-2xl italic text-ink">Welcome. You’re on the list.</p>
         <p className="mt-2 font-serif text-[17px] text-ink/70">Preparing your invitation…</p>
       </div>
     );

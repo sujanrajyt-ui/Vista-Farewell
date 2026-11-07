@@ -4,11 +4,11 @@ import type { Location } from '../../lib/store';
 import { api } from '../../lib/api';
 
 const DOORS: { loc: Location; fr: string; en: string; key: string }[] = [
-  { loc: 'guestlist', fr: 'La Liste', en: 'Guest List', key: '1' },
-  { loc: 'whispers', fr: 'Les Murmures', en: 'Whispering Walls', key: '2' },
-  { loc: 'ballroom', fr: 'La Salle de Bal', en: 'Ballroom', key: '3' },
-  { loc: 'atelier', fr: "L'Atelier", en: 'Memories', key: '4' },
-  { loc: 'jukebox', fr: 'Le Salon', en: 'Jukebox', key: '5' },
+  { loc: 'guestlist', fr: 'Guest List', en: 'Guest List', key: '1' },
+  { loc: 'whispers', fr: 'Whispers', en: 'Whispering Walls', key: '2' },
+  { loc: 'ballroom', fr: 'Ballroom', en: 'Ballroom', key: '3' },
+  { loc: 'atelier', fr: "The Atelier", en: 'Memories', key: '4' },
+  { loc: 'jukebox', fr: 'Music Salon', en: 'Jukebox', key: '5' },
 ];
 
 export default function Entrance({ go }: { go: (l: Location) => void }) {
@@ -28,9 +28,9 @@ export default function Entrance({ go }: { go: (l: Location) => void }) {
   return (
     <div className="pointer-events-none relative h-full">
       <motion.header initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0, transition: { delay: 1.4, duration: 1 } }} className="absolute inset-x-0 top-[13vh] text-center sm:top-[11vh]">
-        <p className="eyebrow">Le Grand Vestibule</p>
+        <p className="eyebrow">The Grand Vestibule</p>
         <h1 className="mt-2 font-display text-3xl italic text-ivory sm:text-5xl" style={{ textShadow: '0 4px 30px rgba(0,0,0,.7)' }}>
-          Bienvenue au bal.
+          Welcome to the ball.
         </h1>
         {stats && (
           <p className="mt-3 font-serif text-base italic text-ivory/70">

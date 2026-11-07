@@ -25,7 +25,7 @@ export default function Ballroom({ go }: { go: (l: Location) => void }) {
 
   return (
     <Panel
-      eyebrow="V · La Grande Salle de Bal"
+      eyebrow="V · The Grand Ballroom"
       title="The Grand Ball Awards"
       intro={openCount ? `${openCount} award${openCount > 1 ? 's are' : ' is'} open for voting. One ballot per guest, per award.` : 'The awards of the evening. Voting opens when the organizers say so.'}
     >
@@ -105,7 +105,7 @@ function PollCard({ poll, expanded, registered }: { poll: Poll; expanded: boolea
         <div className="border-t border-ink/10 px-4 pb-4 pt-3">
           {poll.status === 'revealed' && winner && (
             <div className="mb-3 rounded-sm bg-ink px-4 py-3 text-center text-ivory">
-              <p className="text-[10px] uppercase tracking-[0.28em] text-champagne">Et le gagnant est…</p>
+              <p className="text-[10px] uppercase tracking-[0.28em] text-champagne">And the winner is…</p>
               <p className="mt-1 font-display text-2xl italic">{winner.name}</p>
             </div>
           )}

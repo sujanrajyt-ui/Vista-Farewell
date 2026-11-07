@@ -5,12 +5,12 @@ export type WhisperCategory = 'love_letters' | 'never_sent' | 'behind_the_mask' 
 export type MemoryCategory = 'first_year' | 'classroom' | 'fests' | 'trips' | 'friendships' | 'behind_the_scenes' | 'farewell_night';
 
 export const WHISPER_CATEGORIES: { id: WhisperCategory; fr: string; en: string; hint: string; seal: string }[] = [
-  { id: 'love_letters', fr: "Lettres d'amour", en: 'Love Letters', hint: 'Secret crushes and unsaid admiration', seal: '#8B2332' },
-  { id: 'never_sent', fr: 'Jamais envoyées', en: 'Letters Never Sent', hint: 'Apologies, regrets, unfinished conversations', seal: '#3b3550' },
-  { id: 'behind_the_mask', fr: 'Derrière le masque', en: 'Behind the Mask', hint: 'Funny secrets and embarrassing memories', seal: '#1f3a2c' },
-  { id: 'someone_special', fr: 'À quelqu’un de spécial', en: 'To Someone Special', hint: 'Appreciation and gratitude', seal: '#7B4249' },
-  { id: 'campus_tea', fr: 'Le thé du campus', en: 'The Campus Tea', hint: 'Harmless stories and funny incidents', seal: '#8a5a1c' },
-  { id: 'last_postcard', fr: 'La dernière carte', en: 'The Last Postcard', hint: 'A final message to everyone', seal: '#1d3b78' },
+  { id: 'love_letters', fr: "Love Letters", en: 'Love Letters', hint: 'Secret crushes and unsaid admiration', seal: '#8B2332' },
+  { id: 'never_sent', fr: 'Never Sent', en: 'Letters Never Sent', hint: 'Apologies, regrets, unfinished conversations', seal: '#3b3550' },
+  { id: 'behind_the_mask', fr: 'Behind the Mask', en: 'Behind the Mask', hint: 'Funny secrets and embarrassing memories', seal: '#1f3a2c' },
+  { id: 'someone_special', fr: 'To Someone Special', en: 'To Someone Special', hint: 'Appreciation and gratitude', seal: '#7B4249' },
+  { id: 'campus_tea', fr: 'Campus Tea', en: 'The Campus Tea', hint: 'Harmless stories and funny incidents', seal: '#8a5a1c' },
+  { id: 'last_postcard', fr: 'The Last Postcard', en: 'The Last Postcard', hint: 'A final message to everyone', seal: '#1d3b78' },
 ];
 
 export const MEMORY_CATEGORIES: { id: MemoryCategory; label: string; order: number }[] = [
@@ -103,6 +103,9 @@ export interface EventState {
   final_waltz_music_url: string | null;
   whispers_open: boolean;
   voting_open: boolean;
+  background_music_url: string | null;
+  background_music_title: string | null;
+  background_music_enabled: boolean;
   updated_at: string;
 }
 

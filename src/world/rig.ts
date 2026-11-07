@@ -1,7 +1,6 @@
 // The camera is a "cinematic observer". Scenes and the travel director move a
 // shared goal (pos/target) with GSAP; CameraRig eases the real camera towards it
 // and layers subtle pointer / device-tilt parallax on top.
-import * as THREE from 'three';
 import gsap from 'gsap';
 import type { Location } from '../lib/store';
 import { store } from '../lib/store';
@@ -13,14 +12,17 @@ export interface Pose {
   fov?: number;
 }
 
+// Plain {x,y,z} objects (not THREE.Vector3) so the 2D shell never pulls in three.js.
+type Vec3 = { x: number; y: number; z: number };
+const v3 = (x: number, y: number, z: number): Vec3 => ({ x, y, z });
 export const rig = {
-  pos: new THREE.Vector3(0, 1.7, 8),
-  target: new THREE.Vector3(0, 1.6, -20),
+  pos: v3(0, 1.7, 8),
+  target: v3(0, 1.6, -20),
   fov: 42,
   /** 0..1 — how much pointer parallax is applied */
   parallax: 1,
   /** pointer in -1..1 */
-  pointer: new THREE.Vector2(),
+  pointer: { x: 0, y: 0 },
 };
 
 export const POSES: Record<Location, { rest: Pose; arrival: Pose; intro?: Pose }> = {
@@ -52,8 +54,8 @@ export const POSES: Record<Location, { rest: Pose; arrival: Pose; intro?: Pose }
   },
   ballroom: {
     // framed so the stage sits left of the voting panel
-    rest: { pos: [2.6, 3.0, 7.5], target: [3.6, 2.9, -16], fov: 46 },
-    arrival: { pos: [0, 2.4, 26], target: [0, 3.4, -14], fov: 52 },
+    rest: { pos: [0.6, 3.4, 13], target: [2.2, 3.0, -16], fov: 50 },
+    arrival: { pos: [0, 3.0, 22], target: [0, 3.0, -14], fov: 52 },
   },
   atelier: {
     rest: { pos: [0, 1.75, 6.2], target: [0, 1.8, -4], fov: 46 },
@@ -77,8 +79,8 @@ export const ENTRANCE_PORTALS: Partial<Record<Location, Pose>> = {
 export function rigSet(p: Pose) {
   gsap.killTweensOf(rig.pos);
   gsap.killTweensOf(rig.target);
-  rig.pos.set(...p.pos);
-  rig.target.set(...p.target);
+  Object.assign(rig.pos, v3(...p.pos));
+  Object.assign(rig.target, v3(...p.target));
   if (p.fov) rig.fov = p.fov;
 }
 

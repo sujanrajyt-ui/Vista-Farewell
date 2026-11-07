@@ -1,0 +1,18 @@
+// Lightweight registry shared by the shell and the canvas. It must not import
+// three/r3f at runtime, so 2D mode never downloads the 3D engine.
+import type { Camera, Scene, WebGLRenderer } from 'three';
+import type { Location } from '../lib/store';
+
+/** Renderer handles for the travel director (shader precompile) and dev diagnostics. */
+export const gfx: { gl?: WebGLRenderer; scene?: Scene; camera?: Camera } = {};
+
+/** Scenes are code-split; the travel director preloads the next one while the veil falls. */
+export const sceneLoaders: Record<Location, () => Promise<{ default: React.ComponentType }>> = {
+  street: () => import('./scenes/ParisStreet'),
+  entrance: () => import('./scenes/GrandEntrance'),
+  guestlist: () => import('./scenes/GrandEntrance'),
+  whispers: () => import('./scenes/WhisperRoom'),
+  ballroom: () => import('./scenes/Ballroom'),
+  atelier: () => import('./scenes/Atelier'),
+  jukebox: () => import('./scenes/MusicSalon'),
+};

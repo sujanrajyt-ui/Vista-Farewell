@@ -274,7 +274,8 @@ export default function Ballroom() {
     <>
       <color attach="background" args={['#0c0809']} />
       <fog attach="fog" args={['#140a0c', 22, 70]} />
-      <hemisphereLight args={['#ffd2a0', '#2a0c10', 0.4]} />
+      <hemisphereLight args={['#ffd2a0', '#3a1418', 0.9]} />
+      <pointLight position={[0, 9, STAGE_Z + 4]} intensity={60} distance={30} color="#ffd9a0" />
       <ambientLight intensity={0.06} />
 
       {/* polished marble floor with a parquet dance floor inlaid */}
@@ -286,11 +287,11 @@ export default function Ballroom() {
           <meshStandardMaterial map={floor} roughness={0.2} />
         )}
       </mesh>
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.006, -1]}>
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.03, -1]}>
         <circleGeometry args={[6.5, 64]} />
         <meshStandardMaterial map={dance} roughness={0.35} metalness={0.05} />
       </mesh>
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.008, -1]}>
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.06, -1]}>
         <ringGeometry args={[6.5, 6.75, 96]} />
         <meshStandardMaterial color="#c9a66b" metalness={1} roughness={0.3} />
       </mesh>
@@ -322,7 +323,7 @@ export default function Ballroom() {
         <boxGeometry args={[15, STAGE_H, 6]} />
         <meshStandardMaterial map={walnut()} color="#4a2a1a" roughness={0.4} />
       </mesh>
-      <mesh position={[0, STAGE_H + 0.005, STAGE_Z - 1]} rotation={[-Math.PI / 2, 0, 0]}>
+      <mesh position={[0, STAGE_H + 0.02, STAGE_Z - 1]} rotation={[-Math.PI / 2, 0, 0]}>
         <planeGeometry args={[15, 6]} />
         <meshStandardMaterial map={dance} roughness={0.3} />
       </mesh>

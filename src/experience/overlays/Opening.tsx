@@ -49,9 +49,9 @@ export default function Opening({ go }: { go: (l: Location) => void }) {
             animate={{ opacity: 1, y: 0, transition: { duration: 1.4, delay: 0.8, ease } }}
             exit={{ opacity: 0, y: -8, transition: { duration: 0.5 } }}
           >
-            <p className="font-sans text-[11px] uppercase tracking-[0.32em] text-champagne">Paris · 23h58 · la dernière nuit</p>
+            <p className="font-sans text-[11px] uppercase tracking-[0.32em] text-champagne">Paris · 11:58 PM · the last night</p>
             <h1 className="mt-3 font-serif text-[2.15rem] font-normal italic leading-[1.02] tracking-[-0.01em] text-ivory sm:text-[3.1rem]">
-              It is raining softly on the Rue des Adieux.
+              It is raining softly on the Farewell Street.
             </h1>
             <p className="mt-4 max-w-[26rem] font-serif text-[18px] leading-snug text-ivory/85 sm:text-[19px]">
               An invitation sealed in burgundy wax waits on the marble table. It bears your name.

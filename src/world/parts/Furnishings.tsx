@@ -206,7 +206,7 @@ export function Gramophone({ spin = 0.6, onDisc }: { spin?: number | React.Mutab
     x.fillStyle = '#e8cf9a';
     x.font = 'italic 26px "Playfair Display", serif';
     x.textAlign = 'center';
-    x.fillText('La Dernière', 256, 248);
+    x.fillText('The Final', 256, 248);
     x.fillText('Valse', 256, 278);
     x.fillStyle = '#111';
     x.beginPath();

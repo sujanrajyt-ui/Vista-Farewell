@@ -2,6 +2,7 @@ import { useLayoutEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { limestone, rustication, windowGlow, zinc } from '../textures';
+import { MergeStatic } from './MergeStatic';
 
 // Wrought-iron railing painted once on canvas with curls.
 let railTex: THREE.Texture | null = null;
@@ -173,6 +174,7 @@ export function Haussmann({ position, facing, width, floors = 5, seed = 1, litRa
 
   return (
     <group position={position} rotation={[0, rotY, 0]}>
+      <MergeStatic>
       {/* body, set back by the recess depth */}
       <mesh position={[0, H / 2, -RECESS - depth / 2]} receiveShadow>
         <boxGeometry args={[width, H, depth]} />
@@ -324,6 +326,7 @@ export function Haussmann({ position, facing, width, floors = 5, seed = 1, litRa
           ))}
         </group>
       ))}
+      </MergeStatic>
     </group>
   );
 }

@@ -46,92 +46,102 @@ function boiserie() {
   return t;
 }
 
+/** Central grand staircase: solid marble steps (no gaps), a carpet runner, brass rods,
+ * balusters that stand on each step and meet a rail computed from the same slope. */
 function Staircase({ high }: { high: boolean }) {
   const steps = 16;
-  const rise = 4 / steps;
+  const rise = 0.25;
   const run = 0.5;
-  const balRef = useRef<THREE.InstancedMesh>(null!);
-  const mats = useMemo(() => {
-    const m: THREE.Matrix4[] = [];
-    for (let i = 0; i < steps; i++) {
-      const w = 7.2 + (steps - i) * 0.18;
-      for (const s of [-1, 1])
-        for (let k = 0; k < 2; k++)
-          m.push(new THREE.Matrix4().makeTranslation(s * (w / 2 - 0.15), (i + 1) * rise + 0.45, -5 - i * run - k * 0.25));
-    }
-    return m;
+  const width = 5.6;
+  const zTop = -13; // the top step meets the landing here
+  const zBottom = -5;
+  const rail = useMemo(() => {
+    const dz = zTop - zBottom;
+    const slope = (steps * rise) / dz;
+    const yAt = (z: number) => (zBottom - z) * slope + 1.0; // height rises as z decreases
+    return { slope, yAt };
   }, []);
-  useLayoutEffect(() => {
-    mats.forEach((m, i) => balRef.current.setMatrixAt(i, m));
-    balRef.current.instanceMatrix.needsUpdate = true;
-  }, [mats]);
-  const marb = marble('ivory');
-  return (
+  const marb = useMemo(() => marble('ivory'), []);
+  const runner = useMemo(() => marble('nero'), []);
+  const balusterX = width / 2 - 0.25;
+  const railLen = Math.hypot(steps * run, steps * rise) + 0.2;
+  const railAng = Math.atan2(steps * rise, steps * run);
+    return (
     <group>
       {Array.from({ length: steps }).map((_, i) => {
-        const w = 7.2 + (steps - i) * 0.18;
+        const h = (i + 1) * rise;
+        const zc = zBottom - (i + 0.5) * run;
         return (
           <group key={i}>
-            <mesh position={[0, (i + 0.5) * rise, -5 - i * run - run / 2]} receiveShadow castShadow={high}>
-              <boxGeometry args={[w, rise, run + 0.02]} />
-              <meshStandardMaterial map={marb} color="#efe6d6" roughness={0.25} />
+            <mesh position={[0, h / 2, zc]} receiveShadow castShadow={high}>
+              <boxGeometry args={[width, h, run]} />
+              <meshStandardMaterial map={marb} color="#efe6d6" roughness={0.3} />
             </mesh>
-            {/* nosing */}
-            <mesh position={[0, (i + 1) * rise - 0.02, -5 - i * run - 0.02]}>
-              <boxGeometry args={[w + 0.02, 0.04, 0.06]} />
-              <meshStandardMaterial color="#d8ccb8" roughness={0.3} />
+            {/* carpet runner on the tread */}
+            <mesh position={[0, h + 0.006, zc]}>
+              <boxGeometry args={[1.5, 0.012, run * 0.98]} />
+              <meshStandardMaterial map={runner} color="#6d1724" roughness={0.9} />
             </mesh>
-            {/* burgundy runner with brass stair rods */}
-            <mesh position={[0, (i + 1) * rise + 0.008, -5 - i * run - run / 2]}>
-              <boxGeometry args={[2.6, 0.016, run]} />
-              <meshStandardMaterial color="#6d1724" roughness={0.9} />
-            </mesh>
-            <mesh position={[0, (i + 1) * rise + 0.02, -5 - i * run - 0.06]} rotation={[0, 0, Math.PI / 2]}>
-              <cylinderGeometry args={[0.012, 0.012, 2.7, 6]} />
-              <meshStandardMaterial color="#d8b878" metalness={1} roughness={0.25} />
-            </mesh>
+            {/* brass stair rods at the back of each tread */}
+            {[-1, 1].map((sd) => (
+              <mesh key={sd} position={[sd * 0.9, h + 0.012, zc]} rotation={[0, 0, 0]}>
+                <cylinderGeometry args={[0.008, 0.008, 1.0, 6]} />
+                <meshStandardMaterial color="#d8b878" metalness={1} roughness={0.25} />
+              </mesh>
+            ))}
+            {/* balusters on the outer edge of each tread, reaching the rail */}
+            {[-1, 1].map((sd) => {
+              const top = rail.yAt(zc);
+              const len = top - h;
+              return (
+                <mesh key={`b${sd}`} position={[sd * balusterX, h + len / 2, zc]} castShadow={high}>
+                  <cylinderGeometry args={[0.035, 0.05, len, 8]} />
+                  <meshStandardMaterial color="#c9a66b" metalness={1} roughness={0.3} />
+                </mesh>
+              );
+            })}
           </group>
         );
       })}
-      <instancedMesh ref={balRef} args={[undefined, undefined, mats.length]} castShadow={high}>
-        <cylinderGeometry args={[0.03, 0.045, 0.9, 8]} />
-        <meshStandardMaterial color="#c9a66b" metalness={1} roughness={0.3} />
-      </instancedMesh>
-      {/* hand rails following the pitch */}
-      {[-1, 1].map((s) => (
-        <mesh key={s} position={[s * 4.0, 2.0 + 0.95, -9]} rotation={[Math.atan2(4, 8), 0, 0]}>
-          <boxGeometry args={[0.12, 0.08, Math.hypot(8, 4) + 0.3]} />
+      {/* handrails follow the exact slope of the steps */}
+      {[-1, 1].map((sd) => (
+        <mesh
+          key={`rail${sd}`}
+          position={[sd * balusterX, rail.yAt((zBottom + zTop) / 2) + 0.0, (zBottom + zTop) / 2]}
+          rotation={[-railAng, 0, 0]}
+        >
+          <boxGeometry args={[0.1, 0.09, railLen]} />
           <meshStandardMaterial map={walnut()} color="#6a3d26" roughness={0.3} />
         </mesh>
       ))}
-      {/* newel posts with lamp globes */}
-      {[-1, 1].map((s) => (
-        <group key={`n${s}`} position={[s * 5.0, 0, -4.6]}>
-          <mesh position={[0, 0.7, 0]}>
-            <boxGeometry args={[0.4, 1.4, 0.4]} />
-            <meshStandardMaterial map={marb} color="#e7dcc8" roughness={0.3} />
-          </mesh>
-          <mesh position={[0, 2.0, 0]}>
-            <cylinderGeometry args={[0.05, 0.08, 1.2, 10]} />
-            <meshStandardMaterial color="#c9a66b" metalness={1} roughness={0.3} />
-          </mesh>
-          <mesh position={[0, 2.75, 0]}>
-            <sphereGeometry args={[0.2, 20, 16]} />
-            <meshBasicMaterial color="#ffe0b0" toneMapped={false} />
-          </mesh>
-          <Halo position={[0, 2.75, 0]} scale={2.2} opacity={0.7} />
-          <pointLight position={[0, 2.75, 0.4]} intensity={6} distance={8} color="#ffc27a" />
-        </group>
-      ))}
       {/* landing */}
-      <mesh position={[0, 2, -15.6]} receiveShadow>
-        <boxGeometry args={[18, 4, 7.2]} />
+      <mesh position={[0, 2, -16.1]} receiveShadow>
+        <boxGeometry args={[18, 4, 6.2]} />
         <meshStandardMaterial map={marb} color="#e9e0cf" roughness={0.3} />
       </mesh>
-      <mesh position={[0, 4.01, -15.2]} rotation={[-Math.PI / 2, 0, 0]}>
-        <planeGeometry args={[3, 6.4]} />
+      <mesh position={[0, 4.01, -15.6]} rotation={[-Math.PI / 2, 0, 0]}>
+        <planeGeometry args={[3, 5.4]} />
         <meshStandardMaterial color="#6d1724" roughness={0.9} />
       </mesh>
+      {/* newel posts with lamp globes */}
+      {[-1, 1].map((sd) => (
+        <group key={`n${sd}`} position={[sd * (width / 2 + 0.55), 0, zBottom + 0.5]}>
+          <mesh position={[0, 0.7, 0]}>
+            <boxGeometry args={[0.36, 1.4, 0.36]} />
+            <meshStandardMaterial map={marb} color="#e7dcc8" roughness={0.3} />
+          </mesh>
+          <mesh position={[0, 1.9, 0]}>
+            <cylinderGeometry args={[0.05, 0.08, 1.0, 10]} />
+            <meshStandardMaterial color="#c9a66b" metalness={1} roughness={0.3} />
+          </mesh>
+          <mesh position={[0, 2.5, 0]}>
+            <sphereGeometry args={[0.18, 20, 16]} />
+            <meshBasicMaterial color="#ffe0b0" toneMapped={false} />
+          </mesh>
+          <Halo position={[0, 2.5, 0]} scale={2.0} opacity={0.6} />
+          <pointLight position={[0, 2.5, 0.4]} intensity={5} distance={8} color="#ffc27a" />
+        </group>
+      ))}
     </group>
   );
 }
@@ -230,22 +240,21 @@ export default function GrandEntrance() {
       <Staircase high={high} />
 
       {/* the ballroom doors at the top of the stairs */}
-      <GrandDoor position={[0, 4, -19.75]} width={4.4} height={6.4} label="La Grande Salle de Bal" onSelect={() => go('ballroom')} />
+      <GrandDoor position={[0, 4, -19.75]} width={4.4} height={6.4} label="The Grand Ballroom" onSelect={() => go('ballroom')} />
       <Curtain position={[-3.8, 8.0, -19.5]} width={2.4} height={8} gather={1} />
       <Curtain position={[3.8, 8.0, -19.5]} width={2.4} height={8} gather={1} />
-      <Plaque position={[0, 12.0, -19.2]} fr="La Grande Salle de Bal" en="The Grand Ballroom · Awards" onSelect={() => go('ballroom')} distanceFactor={14} />
 
       {/* Whispering Walls — left */}
-      <GrandDoor position={[-11.9, 0, -4]} rotation={[0, Math.PI / 2, 0]} label="Les Murs qui Murmurent" onSelect={() => go('whispers')} />
+      <GrandDoor position={[-11.9, 0, -4]} rotation={[0, Math.PI / 2, 0]} label="The Whispering Walls" onSelect={() => go('whispers')} />
       <Curtain position={[-11.6, 5.5, -6.3]} rotation={[0, Math.PI / 2, 0]} width={1.6} height={6} />
       <Curtain position={[-11.6, 5.5, -1.7]} rotation={[0, Math.PI / 2, 0]} width={1.6} height={6} />
-      <Plaque position={[-11.2, 6.0, -4]} fr="Les Murs qui Murmurent" en="The Whispering Walls" onSelect={() => go('whispers')} distanceFactor={11} />
+      <Plaque position={[-11.2, 6.0, -4]} fr="The Whispering Walls" en="The Whispering Walls" onSelect={() => go('whispers')} distanceFactor={11} />
 
       {/* Memory Atelier — right */}
-      <GrandDoor position={[11.9, 0, -4]} rotation={[0, -Math.PI / 2, 0]} label="L'Atelier des Souvenirs" onSelect={() => go('atelier')} />
+      <GrandDoor position={[11.9, 0, -4]} rotation={[0, -Math.PI / 2, 0]} label="The Memory Atelier" onSelect={() => go('atelier')} />
       <Curtain position={[11.6, 5.5, -6.3]} rotation={[0, -Math.PI / 2, 0]} width={1.6} height={6} />
       <Curtain position={[11.6, 5.5, -1.7]} rotation={[0, -Math.PI / 2, 0]} width={1.6} height={6} />
-      <Plaque position={[11.2, 6.0, -4]} fr="L'Atelier des Souvenirs" en="Memories & Yearbook" onSelect={() => go('atelier')} distanceFactor={11} />
+      <Plaque position={[11.2, 6.0, -4]} fr="The Memory Atelier" en="Memories & Yearbook" onSelect={() => go('atelier')} distanceFactor={11} />
 
       {/* guestbook lectern */}
       <group
@@ -258,7 +267,7 @@ export default function GrandEntrance() {
       >
         <GuestLectern />
       </group>
-      <Plaque position={[-4.6, 2.35, 1.6]} fr="La Liste des Invités" en="Register · Your Pass" onSelect={() => go('guestlist')} distanceFactor={7} />
+      <Plaque position={[-4.6, 2.35, 1.6]} fr="The Guest List" en="Register · Your Pass" onSelect={() => go('guestlist')} distanceFactor={7} />
 
       {/* music console with gramophone */}
       <group position={[4.8, 0, 1.8]} rotation={[0, -0.55, 0]}>
@@ -283,7 +292,7 @@ export default function GrandEntrance() {
           <Gramophone spin={0.4} />
         </group>
       </group>
-      <Plaque position={[4.8, 2.45, 1.8]} fr="Le Salon de Musique" en="The Jukebox · Requests" onSelect={() => go('jukebox')} distanceFactor={7} />
+      <Plaque position={[4.8, 2.45, 1.8]} fr="The Music Salon" en="The Jukebox · Requests" onSelect={() => go('jukebox')} distanceFactor={7} />
 
       {/* colonnade */}
       {[7, 1, -9].flatMap((z) => [-1, 1].map((s) => <Column key={`${s}${z}`} position={[s * 9.4, 0, z]} height={9.5} marbleMap={columnMarble} />))}

@@ -39,7 +39,7 @@ export function Projector() {
 
   return (
     <>
-      <PageHeader title="Projector" sub="Contrôle du projecteur">
+      <PageHeader title="Projector" sub="Projector control">
         <a className="btn" href="/projector" target="_blank" rel="noopener noreferrer">
           Open projector ↗
         </a>

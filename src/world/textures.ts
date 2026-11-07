@@ -3,6 +3,7 @@
 // zero image downloads and a consistent palette.
 import * as THREE from 'three';
 
+
 const cache = new Map<string, THREE.Texture>();
 
 function rng(seed: number) {
@@ -50,10 +51,12 @@ function grain(ctx: CanvasRenderingContext2D, w: number, h: number, amt: number,
 /** Wet Parisian granite setts. Colour, roughness and a normal map from one layout. */
 export function cobblestones() {
   return memo('cobbles', () => {
-    const S = 1024;
-    const [c, x] = canvas(S, S);
-    const [rc, rx] = canvas(S, S);
-    const [hc, hx] = canvas(S, S);
+    const P = 1024; // full-resolution textures on every device
+    const S = 1024; // logical drawing units
+    const [c, x] = canvas(P, P);
+    const [rc, rx] = canvas(P, P);
+    const [hc, hx] = canvas(P, P);
+    for (const ctx of [x, rx, hx]) ctx.scale(P / S, P / S);
     const r = rng(7);
     x.fillStyle = '#121317';
     x.fillRect(0, 0, S, S);
@@ -129,7 +132,7 @@ export function cobblestones() {
         ctx.restore();
       }
     }
-    grain(x, S, S, 10, r);
+    grain(x, P, P, 10, r);
     // 1 tile = 3 m square on the 9 × 140 m street plane, so stones keep their proportions
     const map = toTex(c, { repeat: [3, 46.7] });
     const rough = toTex(rc, { repeat: [3, 46.7], srgb: false });
@@ -188,7 +191,9 @@ export function limestone() {
 export function marble(tone: 'ivory' | 'rosso' | 'nero' = 'ivory', checker = false) {
   return memo(`marble-${tone}-${checker}`, () => {
     const S = 1024;
-    const [c, x] = canvas(S, S);
+    const P = 1024;
+    const [c, x] = canvas(P, P);
+    x.scale(P / S, P / S);
     const r = rng(tone === 'ivory' ? 3 : tone === 'rosso' ? 5 : 9);
     const base = { ivory: '#e8dfcf', rosso: '#5a1d24', nero: '#17161a' }[tone];
     const vein = { ivory: 'rgba(120,100,80,', rosso: 'rgba(230,190,160,', nero: 'rgba(200,170,120,' }[tone];
@@ -245,7 +250,7 @@ export function marble(tone: 'ivory' | 'rosso' | 'nero' = 'ivory', checker = fal
       x.fillRect(0, 0, S, S);
       drawVeins(0, 0, S, S);
     }
-    grain(x, S, S, 8, r);
+    grain(x, P, P, 8, r);
     return toTex(c);
   });
 }
@@ -532,17 +537,18 @@ export function normalFromHeight(src: HTMLCanvasElement, strength = 2) {
   const sd = src.getContext('2d')!.getImageData(0, 0, w, h).data;
   const [c, x] = canvas(w, h);
   const out = x.createImageData(w, h);
-  const hgt = (i: number, j: number) => sd[(((j + h) % h) * w + ((i + w) % w)) * 4] / 255;
+  const o = out.data;
+  const H = (i: number, j: number) => sd[((((j + h) % h) * w + ((i + w) % w)) << 2)] / 255;
   for (let j = 0; j < h; j++)
     for (let i = 0; i < w; i++) {
-      const dx = (hgt(i + 1, j) - hgt(i - 1, j)) * strength;
-      const dy = (hgt(i, j + 1) - hgt(i, j - 1)) * strength;
-      const n = new THREE.Vector3(-dx, -dy, 1).normalize();
-      const k = (j * w + i) * 4;
-      out.data[k] = (n.x * 0.5 + 0.5) * 255;
-      out.data[k + 1] = (n.y * 0.5 + 0.5) * 255;
-      out.data[k + 2] = (n.z * 0.5 + 0.5) * 255;
-      out.data[k + 3] = 255;
+      const dx = (H(i + 1, j) - H(i - 1, j)) * strength;
+      const dy = (H(i, j + 1) - H(i, j - 1)) * strength;
+      const inv = 1 / Math.sqrt(dx * dx + dy * dy + 1);
+      const k = (j * w + i) << 2;
+      o[k] = (-dx * inv * 0.5 + 0.5) * 255;
+      o[k + 1] = (-dy * inv * 0.5 + 0.5) * 255;
+      o[k + 2] = (inv * 0.5 + 0.5) * 255;
+      o[k + 3] = 255;
     }
   x.putImageData(out, 0, 0);
   return c;

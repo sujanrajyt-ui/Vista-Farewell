@@ -31,17 +31,17 @@ export interface Destination {
 /** The public map of the evening, in the order a guest experiences it. */
 export function destinations(registered: boolean): Destination[] {
   return [
-    { key: 'home', loc: 'street', title: 'Home', fr: 'Rue de Minuit', note: 'The street where the invitation waits', num: 'I' },
-    { key: 'entrance', loc: 'entrance', title: 'Grand Entrance', fr: 'Le Grand Vestibule', note: 'Every door opens from here', num: 'II' },
+    { key: 'home', loc: 'street', title: 'Home', fr: 'Midnight Street', note: 'The street where the invitation waits', num: 'I' },
+    { key: 'entrance', loc: 'entrance', title: 'Grand Entrance', fr: 'The Grand Vestibule', note: 'Every door opens from here', num: 'II' },
     registered
-      ? { key: 'pass', href: '/pass', title: 'My Invitation', fr: 'Arrivée à Paris', note: 'Your QR pass — show it at the door', num: 'III' }
-      : { key: 'guestlist', loc: 'guestlist', title: 'The Guest List', fr: 'La Liste des Invités', note: 'Register in a minute · get your QR pass', num: 'III' },
-    { key: 'whispers', loc: 'whispers', title: 'The Whispering Walls', fr: 'Les Murs qui Murmurent', note: 'Leave an anonymous letter · read others', num: 'IV' },
-    { key: 'ballroom', loc: 'ballroom', title: 'The Grand Ball', fr: 'La Grande Salle de Bal', note: 'Vote in the Grand Ball Awards', num: 'V' },
+      ? { key: 'pass', href: '/pass', title: 'My Invitation', fr: 'Arrival in Paris', note: 'Your QR pass — show it at the door', num: 'III' }
+      : { key: 'guestlist', loc: 'guestlist', title: 'The Guest List', fr: 'The Guest List', note: 'Register in a minute · get your QR pass', num: 'III' },
+    { key: 'whispers', loc: 'whispers', title: 'The Whispering Walls', fr: 'The Whispering Walls', note: 'Leave an anonymous letter · read others', num: 'IV' },
+    { key: 'ballroom', loc: 'ballroom', title: 'The Grand Ball', fr: 'The Grand Ballroom', note: 'Vote in the Grand Ball Awards', num: 'V' },
     { key: 'fragments', href: '/atelier?view=gallery', title: 'Fragments of Forever', fr: 'Fragments', note: 'The photo gallery · share a memory', num: 'VI' },
-    { key: 'atelier', href: '/atelier?view=yearbook', title: 'The Memory Atelier', fr: "L'Atelier", note: 'The digital yearbook', num: 'VII' },
-    { key: 'jukebox', loc: 'jukebox', title: 'The Parisian Jukebox', fr: 'Le Salon de Musique', note: 'Request and vote for songs', num: 'VIII' },
-    { key: 'waltz', href: '/projector', title: 'The Final Waltz', fr: 'La Dernière Valse', note: 'On the main screen at the end of the night', num: 'IX' },
+    { key: 'atelier', href: '/atelier?view=yearbook', title: 'The Memory Atelier', fr: "The Atelier", note: 'The digital yearbook', num: 'VII' },
+    { key: 'jukebox', loc: 'jukebox', title: 'The Parisian Jukebox', fr: 'The Music Salon', note: 'Request and vote for songs', num: 'VIII' },
+    { key: 'waltz', href: '/projector', title: 'The Final Waltz', fr: 'The Final Waltz', note: 'On the main screen at the end of the night', num: 'IX' },
   ];
 }
 
@@ -89,7 +89,7 @@ export function TopBar({ scene, onMenu, go }: { scene: Location; onMenu: () => v
               <Monogram className="h-10 w-10" />
               <span className="hidden leading-none sm:block">
                 <span className="block font-display text-[13px] tracking-[0.28em] text-ivory">THE LAST WALTZ</span>
-                <span className="mt-1 block font-script text-lg text-champagne">Une Nuit à Paris</span>
+                <span className="mt-1 block font-script text-lg text-champagne">A Night in Paris</span>
               </span>
             </span>
           )}

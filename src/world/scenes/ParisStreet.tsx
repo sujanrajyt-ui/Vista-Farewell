@@ -3,6 +3,7 @@ import { useFrame } from '@react-three/fiber';
 import { useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { Haussmann } from '../parts/Haussmann';
+import { MergeStatic } from '../parts/MergeStatic';
 import { EiffelTower } from '../parts/EiffelTower';
 import { Candle, Halo, NightSky, Petals, Rain } from '../parts/Atmosphere';
 import { INVITE_POS, Invitation3D, useFontsReady } from '../parts/Invitation3D';
@@ -185,10 +186,10 @@ function MorrisColumn({ position }: { position: [number, number, number] }) {
     if (!fonts) return null;
     const t = textTexture(
       [
-        { text: 'LE DERNIER BAL', font: '600 64px "Playfair Display"', color: '#f3ebdd', y: 120, letterSpacing: 6 },
+        { text: 'THE LAST BALL', font: '600 64px "Playfair Display"', color: '#f3ebdd', y: 120, letterSpacing: 6 },
         { text: 'The Last Waltz', font: '96px "Pinyon Script"', color: '#e4c48a', y: 240 },
-        { text: 'CE SOIR · MINUIT', font: '500 30px "DM Sans"', color: '#f3ebdd', y: 360, letterSpacing: 10 },
-        { text: 'SALLE DE BAL · RUE DES ADIEUX', font: 'italic 34px "Cormorant Garamond"', color: '#d9c9b0', y: 430 },
+        { text: 'TONIGHT · MIDNIGHT', font: '500 30px "DM Sans"', color: '#f3ebdd', y: 360, letterSpacing: 10 },
+        { text: 'GRAND BALLROOM · FAREWELL STREET', font: 'italic 34px "Cormorant Garamond"', color: '#d9c9b0', y: 430 },
       ],
       1024,
       512,
@@ -273,8 +274,8 @@ function Cafe() {
       fonts
         ? textTexture(
             [
-              { text: 'Café des Adieux', font: '120px "Pinyon Script"', color: '#e9c98e', y: 130 },
-              { text: 'DEPUIS TOUJOURS · JUSQU’À CE SOIR', font: '500 26px "DM Sans"', color: '#c9a66b', y: 230, letterSpacing: 8 },
+              { text: 'Farewell Café', font: '120px "Pinyon Script"', color: '#e9c98e', y: 130 },
+              { text: 'ALWAYS · UNTIL TONIGHT', font: '500 26px "DM Sans"', color: '#c9a66b', y: 230, letterSpacing: 8 },
             ],
             1024,
             280,
@@ -525,6 +526,7 @@ export default function ParisStreet() {
         ]}
       />
       {/* sidewalks & granite kerbs */}
+      <MergeStatic>
       {[-1, 1].map((s) => (
         <group key={s}>
           <mesh position={[s * 5.75, 0.08, -45]} receiveShadow>
@@ -537,6 +539,7 @@ export default function ParisStreet() {
           </mesh>
         </group>
       ))}
+      </MergeStatic>
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.005, -95]}>
         <planeGeometry args={[220, 50]} />
         <meshStandardMaterial map={cob} color="#5d5a56" roughness={0.3} metalness={0.45} />
@@ -555,14 +558,16 @@ export default function ParisStreet() {
       <Cafe />
       <MorrisColumn position={[-5.6, 0.16, -10.5]} />
 
-      {LAMPS.map((p, i) => (
-        <group key={i}>
-          <StreetLamp position={p} light={i < 4 || (high && i < 6)} />
-          {high && i < 6 && <LightCone position={p} opacity={i < 2 ? 0.035 : 0.05} />}
-        </group>
-      ))}
+      <MergeStatic>
+        {LAMPS.map((p, i) => (
+          <StreetLamp key={i} position={p} light={i < (high ? 6 : 2)} />
+        ))}
+      </MergeStatic>
+      {high && LAMPS.slice(0, 6).map((p, i) => <LightCone key={i} position={p} opacity={i < 2 ? 0.035 : 0.05} />)}
 
-      <DistantCity />
+      <MergeStatic>
+        <DistantCity />
+      </MergeStatic>
       <group position={[-16, -3, -430]} scale={0.36} rotation={[0, 0.42, 0]}>
         <EiffelTower sparkle />
       </group>

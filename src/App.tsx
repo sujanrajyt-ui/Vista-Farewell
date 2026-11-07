@@ -9,7 +9,7 @@ const Pass = lazy(() => import('./routes/Pass'));
 function Loading() {
   return (
     <div className="fixed inset-0 grid place-items-center bg-midnight">
-      <p className="font-script text-4xl text-champagne/80">Une Nuit à Paris…</p>
+      <p className="font-script text-4xl text-champagne/80">A Night in Paris…</p>
     </div>
   );
 }

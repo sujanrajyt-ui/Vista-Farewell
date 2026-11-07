@@ -27,7 +27,7 @@ export function Yearbook() {
 
   return (
     <>
-      <PageHeader title="Yearbook" sub="L’annuaire">
+      <PageHeader title="Yearbook" sub="The yearbook">
         <button className="btn" onClick={() => void list.reload()}>
           Refresh
         </button>

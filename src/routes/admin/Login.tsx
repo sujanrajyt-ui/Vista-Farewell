@@ -27,7 +27,7 @@ export function Login() {
         style={{ boxShadow: 'inset 0 0 0 6px #111522, inset 0 0 0 7px rgba(201,166,107,0.35)' }}
       >
         <p className="text-center font-script text-2xl text-champagne">The Last Waltz</p>
-        <h1 className="mt-1 text-center font-display text-3xl text-ivory">Salle de Contrôle</h1>
+        <h1 className="mt-1 text-center font-display text-3xl text-ivory">Control Room</h1>
         <div className="mx-auto my-5 h-px w-24 bg-champagne/50" />
         <p className="mb-6 text-center font-serif text-lg italic text-ivory/60">Organizers only</p>
 

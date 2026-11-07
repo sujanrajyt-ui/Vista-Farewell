@@ -2,6 +2,8 @@ import { useFrame } from '@react-three/fiber';
 import { useMemo } from 'react';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { useEffect, useState } from 'react';
 
 // The illuminated Eiffel Tower.
 // Geometry follows the real profile: four splayed legs (exponential curve) that
@@ -197,7 +199,7 @@ function friezeTexture() {
   return t;
 }
 
-export function EiffelTower({ sparkle = true }: { sparkle?: boolean }) {
+function ProceduralTower({ sparkle = true }: { sparkle?: boolean }) {
   const geo = useMemo(buildTower, []);
   const mat = useMemo(
     () =>
@@ -378,4 +380,60 @@ export function EiffelTower({ sparkle = true }: { sparkle?: boolean }) {
       <points geometry={sparkGeo} material={sparkMat} frustumCulled={false} />
     </group>
   );
+}
+
+/** Loads a licensed glTF/GLB of the tower from /public/models/eiffel.glb if present.
+ * The model is normalised to the tower's real height (300 units, base at y = 0), so
+ * every camera pose and the street placement keep working. Falls back to the procedural tower. */
+const GLB_URL = '/models/eiffel.glb';
+function useGlbTower() {
+  const [obj, setObj] = useState<THREE.Object3D | null>(null);
+  useEffect(() => {
+    let alive = true;
+    fetch(GLB_URL, { method: 'HEAD' })
+      .then((r) => {
+        if (!r.ok) return;
+        new GLTFLoader().load(
+          GLB_URL,
+          (gltf) => {
+            if (!alive) return;
+            const root = gltf.scene;
+            const box = new THREE.Box3().setFromObject(root);
+            const size = box.getSize(new THREE.Vector3());
+            const k = 300 / size.y;
+            root.scale.setScalar(k);
+            root.updateMatrixWorld(true);
+            const b = new THREE.Box3().setFromObject(root);
+            root.position.set(-(b.max.x + b.min.x) / 2, -b.min.y, -(b.max.z + b.min.z) / 2);
+            // the model is lit by the night: a warm self-glow keeps the ironwork readable
+            root.traverse((o) => {
+              const m = o as THREE.Mesh;
+              if (m.isMesh) {
+                const mats = Array.isArray(m.material) ? m.material : [m.material];
+                mats.forEach((mat) => {
+                  const std = mat as THREE.MeshStandardMaterial;
+                  // keep the authored night lighting; only stop fog from swallowing the distant tower
+                  std.fog = false;
+                  std.needsUpdate = true;
+                });
+              }
+            });
+            setObj(root);
+          },
+          undefined,
+          () => setObj(null),
+        );
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, []);
+  return obj;
+}
+
+export function EiffelTower({ sparkle = true }: { sparkle?: boolean }) {
+  const glb = useGlbTower();
+  if (glb) return <primitive object={glb} />;
+  return <ProceduralTower sparkle={sparkle} />;
 }

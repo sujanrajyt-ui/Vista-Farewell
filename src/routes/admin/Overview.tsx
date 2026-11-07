@@ -20,7 +20,7 @@ export function Overview({ stats }: Props) {
 
   return (
     <>
-      <PageHeader title="Overview" sub="Aperçu de la soirée" />
+      <PageHeader title="Overview" sub="Overview of the evening" />
       {stats.error && <ErrorBox message={stats.error} onRetry={stats.reload} />}
       {stats.loading && !s && <Spinner />}
       {s && (

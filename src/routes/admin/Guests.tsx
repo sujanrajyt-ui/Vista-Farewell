@@ -126,7 +126,7 @@ export function Guests() {
 
   return (
     <>
-      <PageHeader title="Guests" sub="La liste des invités">
+      <PageHeader title="Guests" sub="Guest list">
         <button className="btn" onClick={() => void exportCsv()} disabled={exporting}>
           {exporting ? 'Exporting…' : 'Export CSV'}
         </button>

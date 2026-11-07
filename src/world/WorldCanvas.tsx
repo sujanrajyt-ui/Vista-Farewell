@@ -6,16 +6,9 @@ import * as THREE from 'three';
 import { rig } from './rig';
 import { store, useStore, type Location } from '../lib/store';
 
-// Scenes are code-split; the travel director preloads the next one while the veil falls.
-export const sceneLoaders: Record<Location, () => Promise<{ default: React.ComponentType }>> = {
-  street: () => import('./scenes/ParisStreet'),
-  entrance: () => import('./scenes/GrandEntrance'),
-  guestlist: () => import('./scenes/GrandEntrance'),
-  whispers: () => import('./scenes/WhisperRoom'),
-  ballroom: () => import('./scenes/Ballroom'),
-  atelier: () => import('./scenes/Atelier'),
-  jukebox: () => import('./scenes/MusicSalon'),
-};
+import { gfx, sceneLoaders } from './registry';
+export { gfx, sceneLoaders };
+
 const Lazy: Record<string, React.LazyExoticComponent<React.ComponentType>> = {};
 function lazyScene(loc: Location) {
   const key = loc === 'guestlist' ? 'entrance' : loc;
@@ -25,19 +18,21 @@ function lazyScene(loc: Location) {
 
 function CameraRig() {
   const { camera, size } = useThree();
-  const look = useRef(new THREE.Vector3().copy(rig.target));
+  const look = useRef(new THREE.Vector3(rig.target.x, rig.target.y, rig.target.z));
   const p = useRef(new THREE.Vector2());
   const tilt = useRef(new THREE.Vector2());
 
   useEffect(() => {
     const onMove = (e: PointerEvent) => {
       if (e.pointerType !== 'mouse') return;
-      rig.pointer.set((e.clientX / window.innerWidth) * 2 - 1, -(e.clientY / window.innerHeight) * 2 + 1);
+      rig.pointer.x = (e.clientX / window.innerWidth) * 2 - 1;
+      rig.pointer.y = -(e.clientY / window.innerHeight) * 2 + 1;
     };
     const onTilt = (e: DeviceOrientationEvent) => {
       if (e.gamma == null || e.beta == null) return;
       tilt.current.set(THREE.MathUtils.clamp(e.gamma / 30, -1, 1), THREE.MathUtils.clamp((e.beta - 45) / 30, -1, 1));
-      rig.pointer.copy(tilt.current);
+      rig.pointer.x = tilt.current.x;
+      rig.pointer.y = tilt.current.y;
     };
     window.addEventListener('pointermove', onMove);
     window.addEventListener('deviceorientation', onTilt);
@@ -52,7 +47,7 @@ function CameraRig() {
     const k = 1 - Math.pow(0.0025, dt);
     const reduced = store.get().reducedMotion;
     const amt = reduced ? 0 : rig.parallax;
-    p.current.lerp(rig.pointer, 1 - Math.pow(0.02, dt));
+    p.current.lerp(rig.pointer as THREE.Vector2, 1 - Math.pow(0.02, dt));
     const narrow = size.width < size.height;
     const goal = new THREE.Vector3(
       rig.pos.x + p.current.x * 0.32 * amt,
@@ -60,7 +55,7 @@ function CameraRig() {
       rig.pos.z,
     );
     cam.position.lerp(goal, k);
-    look.current.lerp(rig.target, k);
+    look.current.lerp(rig.target as THREE.Vector3, k);
     cam.lookAt(look.current);
     // Portrait screens get a wider lens so compositions survive on phones.
     const fov = narrow ? rig.fov * 1.35 : rig.fov;
@@ -93,11 +88,15 @@ export default function WorldCanvas() {
     <Canvas
       className="!fixed inset-0"
       frameloop={small && panelOpen ? 'demand' : 'always'}
-      dpr={high ? [1, 1.75] : [0.8, 1.2]}
-      gl={{ antialias: high, powerPreference: 'high-performance', stencil: false }}
+      dpr={high ? [1.5, 2] : [1.25, 1.75]}
+      gl={{ antialias: true, powerPreference: 'high-performance', stencil: false }}
       shadows={high}
       camera={{ position: [0, 1.7, 8], fov: 42, near: 0.1, far: 900 }}
-      onCreated={({ gl }) => {
+      onCreated={({ gl, scene, camera }) => {
+        gfx.gl = gl;
+        gfx.scene = scene;
+        gfx.camera = camera;
+        if (import.meta.env.DEV) (window as any).__lw = gfx;
         gl.toneMapping = THREE.ACESFilmicToneMapping;
         gl.toneMappingExposure = 1.05;
       }}

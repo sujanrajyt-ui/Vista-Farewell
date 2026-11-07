@@ -25,7 +25,7 @@ export function Jukebox() {
 
   return (
     <>
-      <PageHeader title="Jukebox" sub="La musique des invités" />
+      <PageHeader title="Jukebox" sub="Guest requests" />
       {list.error && <ErrorBox message={list.error} onRetry={list.reload} />}
       {list.loading && !list.data && <Spinner />}
       {list.data && list.data.length === 0 && <Empty>No songs requested yet.</Empty>}

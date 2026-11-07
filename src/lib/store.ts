@@ -13,13 +13,13 @@ export const LOCATION_PATHS: Record<Location, string> = {
 };
 
 export const LOCATION_NAMES: Record<Location, { fr: string; en: string }> = {
-  street: { fr: 'Rue de Minuit', en: 'The Street at Midnight' },
-  entrance: { fr: 'Le Grand Vestibule', en: 'The Grand Entrance' },
-  guestlist: { fr: 'La Liste des Invités', en: 'The Guest List' },
-  whispers: { fr: 'Les Murs qui Murmurent', en: 'The Whispering Walls' },
-  ballroom: { fr: 'La Grande Salle de Bal', en: 'The Grand Ballroom' },
-  atelier: { fr: "L'Atelier des Souvenirs", en: 'The Memory Atelier' },
-  jukebox: { fr: 'Le Salon de Musique', en: 'The Parisian Jukebox' },
+  street: { fr: 'Midnight Street', en: 'The Street at Midnight' },
+  entrance: { fr: 'The Grand Vestibule', en: 'The Grand Entrance' },
+  guestlist: { fr: 'The Guest List', en: 'The Guest List' },
+  whispers: { fr: 'The Whispering Walls', en: 'The Whispering Walls' },
+  ballroom: { fr: 'The Grand Ballroom', en: 'The Grand Ballroom' },
+  atelier: { fr: "The Memory Atelier", en: 'The Memory Atelier' },
+  jukebox: { fr: 'The Music Salon', en: 'The Parisian Jukebox' },
 };
 
 export function locationFromPath(path: string): Location {
@@ -51,6 +51,10 @@ interface State {
 const prefersReduced =
   typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 const isSmall = typeof window !== 'undefined' && Math.min(window.innerWidth, window.innerHeight) < 600;
+/** Phones, low-memory or low-core devices start on the light preset (users can still switch). */
+const isWeak =
+  typeof navigator !== 'undefined' &&
+  (((navigator as any).deviceMemory ?? 8) <= 4 || (navigator.hardwareConcurrency ?? 8) <= 4);
 const savedPrefs = (() => {
   try {
     return JSON.parse(localStorage.getItem('lw:prefs') || '{}');
@@ -76,7 +80,7 @@ let state: State = {
   introDone: false,
   sound: savedPrefs.sound ?? false,
   reducedMotion: savedPrefs.reducedMotion ?? !!prefersReduced,
-  quality: savedPrefs.quality ?? (isSmall ? 'low' : 'high'),
+  quality: savedPrefs.quality ?? (isSmall || isWeak ? 'low' : 'high'),
   lite: savedPrefs.lite ?? (typeof window !== 'undefined' ? !webglAvailable() : false),
   hoverLabel: null,
   focus: null,

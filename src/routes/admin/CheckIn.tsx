@@ -158,7 +158,7 @@ export function CheckIn() {
 
   return (
     <>
-      <PageHeader title="Check-in" sub="Arrivée des invités">
+      <PageHeader title="Check-in" sub="Guest check-in">
         {cam === 'on' ? (
           <button className="btn" onClick={() => void stopScanner()}>
             Stop camera
@@ -257,7 +257,7 @@ function ResultCard({ scan }: { scan: Scan }) {
           className="mb-4 inline-block rounded-sm border-[3px] border-double border-champagne px-5 py-1 font-script text-5xl text-champagne"
           style={{ textShadow: '0 0 18px rgba(201,166,107,0.5)' }}
         >
-          Bienvenue
+          Welcome
         </motion.div>
       )}
       {scan.status === 'duplicate' && <p className={`mb-3 text-sm font-semibold uppercase tracking-[0.25em] ${tone.text}`}>Already checked in</p>}
