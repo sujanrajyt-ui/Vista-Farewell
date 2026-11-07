@@ -7,7 +7,7 @@ import { MergeStatic } from '../parts/MergeStatic';
 import { EiffelTower } from '../parts/EiffelTower';
 import { Candle, Halo, NightSky, Petals, Rain } from '../parts/Atmosphere';
 import { INVITE_POS, Invitation3D, useFontsReady } from '../parts/Invitation3D';
-import { awning, cobbleNormal, cobbleRoughness, cobblestones, limestone, marble, textTexture } from '../textures';
+import { awning, cobbleNormal, cobbleRoughness, cobblestones, glow, limestone, marble, textTexture } from '../textures';
 import { useStore } from '../../lib/store';
 
 // ─── Lamp layout (shared by geometry, lights, rain lighting, light cones) ─────
@@ -396,6 +396,17 @@ function DistantCity() {
     g.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
     return { boxes, lights: g };
   }, []);
+  const baseLamps = useMemo(() => {
+    const pts: number[] = [];
+    for (let i = 0; i < 46; i++) {
+      const a = (i / 46) * Math.PI * 2;
+      const r = 34 + (i % 3) * 9;
+      pts.push(-16 + Math.cos(a) * r, 1.2, -430 + Math.sin(a) * r * 0.8);
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
+    return g;
+  }, []);
   return (
     <group>
       {boxes.map((b, i) => (
@@ -411,6 +422,19 @@ function DistantCity() {
         <planeGeometry args={[900, 70]} />
         <meshStandardMaterial color="#05070c" roughness={0.05} metalness={0.9} />
       </mesh>
+      {/* the far bank: solid ground all the way to the tower (fades into the haze), so the tower
+          never floats over empty sky when the camera flies in high */}
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0, -430]}>
+        <planeGeometry args={[1600, 580]} />
+        <meshStandardMaterial color="#17111b" roughness={1} />
+      </mesh>
+      {/* Champ de Mars: a warm glow and lamps around the tower's feet */}
+      <sprite position={[-16, 4, -426]} scale={[110, 22, 1]}>
+        <spriteMaterial map={glow('255,180,110')} transparent depthWrite={false} blending={THREE.AdditiveBlending} opacity={0.4} fog={false} />
+      </sprite>
+      <points geometry={baseLamps}>
+        <pointsMaterial color="#ffc887" size={1.6} sizeAttenuation transparent opacity={0.9} fog={false} />
+      </points>
       {/* stone parapet along the Seine with its own lamps */}
       <mesh position={[0, 0.5, -74]}>
         <boxGeometry args={[400, 1.0, 1.0]} />
