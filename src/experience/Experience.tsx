@@ -8,12 +8,18 @@ import { rainAmbience } from '../lib/audio';
 import { HoverLabel, MenuDrawer, TabBar, TopBar } from './Chrome';
 import { ErrorBoundary } from '../components/ui';
 import { BackgroundMusic } from './BackgroundMusic';
+import { needsRegistration } from '../lib/gate';
 
 const WorldCanvas = lazy(() => import('../world/WorldCanvas'));
 
 // First paint: place the camera for whatever URL we landed on (runs once, before render).
 {
-  const first = locationFromPath(window.location.pathname);
+  let first = locationFromPath(window.location.pathname);
+  // deep link into a room without registering: start at Register instead
+  if (needsRegistration(first)) {
+    first = 'guestlist';
+    window.history.replaceState(null, '', LOCATION_PATHS.guestlist);
+  }
   store.set({ scene: first, invitationOpen: first !== 'street' ? true : store.get().invitationOpen });
   if (first === 'street') playIntro();
   else rigSet(POSES[first].rest);
@@ -43,6 +49,10 @@ export default function Experience() {
   // URL is the source of truth for back/forward.
   useEffect(() => {
     const target = locationFromPath(loc.pathname);
+    if (needsRegistration(target)) {
+      nav(LOCATION_PATHS.guestlist, { replace: true });
+      return;
+    }
     if (target !== store.get().scene) travel(target);
   }, [loc.pathname]);
 
@@ -61,8 +71,9 @@ export default function Experience() {
     rainAmbience(scene === 'street');
   }, [scene, sound]);
 
-  const go = (l: Location) => {
+  const go = (to: Location) => {
     setMenuOpen(false);
+    const l = needsRegistration(to) ? 'guestlist' : to;
     if (l === store.get().scene) return;
     store.set({ invitationOpen: true });
     nav(LOCATION_PATHS[l]);

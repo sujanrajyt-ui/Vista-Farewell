@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { LOCATION_NAMES, store, useStore, type Location } from '../lib/store';
 import { guestToken } from '../lib/api';
+import { needsRegistration } from '../lib/gate';
 
 export function Monogram({ className = '' }: { className?: string }) {
   return (
@@ -70,7 +71,8 @@ export function TopBar({ scene, onMenu, go }: { scene: Location; onMenu: () => v
   const sound = useStore((s) => s.sound);
   const [settings, setSettings] = useState(false);
   const atHome = scene === 'street';
-  const parent: Location | null = atHome ? null : scene === 'entrance' ? 'street' : 'entrance';
+  // unregistered guests on Register go back to the street (the hall is behind registration)
+  const parent: Location | null = atHome ? null : scene === 'entrance' || (scene === 'guestlist' && needsRegistration('entrance')) ? 'street' : 'entrance';
   return (
     <>
       <header className="pointer-events-none fixed inset-x-0 top-0 z-50 flex items-start justify-between gap-3 px-3 pt-3 sm:px-6 sm:pt-5">

@@ -2,6 +2,8 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { useEffect, useState } from 'react';
 import { store, useStore, type Location } from '../../lib/store';
 import { skipIntro } from '../travel';
+import { needsRegistration } from '../../lib/gate';
+import { Link } from 'react-router-dom';
 
 const ease = [0.22, 1, 0.36, 1] as const;
 const openInvite = () => !store.get().invitationOpen && store.set({ invitationOpen: true, introDone: true });
@@ -83,12 +85,20 @@ export default function Opening({ go }: { go: (l: Location) => void }) {
             </motion.p>
             <motion.div variants={{ hide: { opacity: 0, scaleX: 0 }, show: { opacity: 1, scaleX: 1, transition: { duration: 1, ease } } }} className="my-4 h-px w-40 bg-gradient-to-r from-transparent via-champagne to-transparent" />
             <motion.div variants={{ hide: { opacity: 0, y: 10 }, show: { opacity: 1, y: 0, transition: { duration: 0.9, ease } } }} className="pointer-events-auto flex w-full max-w-xs flex-col items-stretch gap-3 sm:max-w-none sm:flex-row sm:items-center sm:justify-center sm:gap-6">
-              <button className="plate min-h-[50px] !text-[12px]" onClick={() => go('entrance')} autoFocus>
-                Enter the Ballroom
-              </button>
-              <button className="plate-ghost min-h-[44px] justify-center !text-[12px]" onClick={() => go('guestlist')}>
-                Reply to the invitation
-              </button>
+              {needsRegistration('entrance') ? (
+                <button className="plate min-h-[50px] !text-[12px]" onClick={() => go('guestlist')} autoFocus>
+                  Register to enter
+                </button>
+              ) : (
+                <>
+                  <button className="plate min-h-[50px] !text-[12px]" onClick={() => go('entrance')} autoFocus>
+                    Enter the Ballroom
+                  </button>
+                  <Link to="/pass" className="plate-ghost min-h-[44px] justify-center !text-[12px]">
+                    My invitation
+                  </Link>
+                </>
+              )}
             </motion.div>
           </motion.div>
         )}

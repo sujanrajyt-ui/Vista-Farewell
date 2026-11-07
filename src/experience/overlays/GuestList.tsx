@@ -143,7 +143,8 @@ function Form() {
     try {
       await api.register({ ...v, full_name: v.full_name.trim(), email: v.email.trim(), student_id: v.student_id.trim(), department: v.department.trim(), batch: v.batch.trim(), dietary: v.dietary.trim(), photo });
       setDone(true);
-      window.setTimeout(() => nav('/pass'), 1400);
+      // straight on into the ballroom; the QR pass lives under My Invitation
+      window.setTimeout(() => nav('/entrance'), 1800);
     } catch (err) {
       setError(friendly(err));
       setBusy(false);
@@ -155,7 +156,8 @@ function Form() {
       <div className="py-6 text-center" role="status">
         <Seal />
         <p className="mt-4 font-display text-2xl italic text-ink">Welcome. You’re on the list.</p>
-        <p className="mt-2 font-serif text-[17px] text-ink/70">Preparing your invitation…</p>
+        <p className="mt-2 font-serif text-[17px] text-ink/70">The ballroom doors are opening…</p>
+        <p className="mt-1 text-[13px] text-ink/55">Your QR pass is saved under My Invitation in the menu.</p>
       </div>
     );
 
@@ -205,7 +207,7 @@ function Form() {
 
       <div className="space-y-3 pt-1">
         <Button type="submit" busy={busy} className="w-full">
-          Add me to the guest list
+          Register
         </Button>
         <p className="flex gap-2 text-[12px] leading-snug text-ink/60">
           <svg viewBox="0 0 24 24" className="mt-0.5 h-4 w-4 shrink-0" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden>
