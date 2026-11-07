@@ -414,6 +414,12 @@ function useGlbTower() {
                   const std = mat as THREE.MeshStandardMaterial;
                   // keep the authored night lighting; only stop fog from swallowing the distant tower
                   std.fog = false;
+                  // the lit export is near-white; warm it to sodium gold and cap the glow so the lattice shows
+                  std.color.set('#d49a5c');
+                  if (std.emissive) {
+                    std.emissive.set('#ff9a3c');
+                    std.emissiveIntensity = Math.min(std.emissiveIntensity, 0.45);
+                  }
                   std.needsUpdate = true;
                 });
               }
