@@ -1,0 +1,288 @@
+// The ballroom doorway at the top of the vestibule stairs: an arched stone surround with a
+// gilt bead and keystone, carved walnut leaves on brass hinges left a little ajar, a brass
+// plaque in the tympanum, and a glimpse of the lit ballroom beyond. The leaves swing wide
+// when a guest goes through (store.doorsOpen).
+import { useFrame } from '@react-three/fiber';
+import { useMemo, useRef } from 'react';
+import * as THREE from 'three';
+import { walnut, velvet, glow } from '../textures';
+import { mats } from './Gallery';
+import { useStore } from '../../lib/store';
+
+function arch(w: number, h: number) {
+  const s = new THREE.Shape();
+  const r = w / 2;
+  s.moveTo(-r, 0);
+  s.lineTo(r, 0);
+  s.lineTo(r, h);
+  s.absarc(0, h, r, 0, Math.PI, false);
+  s.lineTo(-r, 0);
+  return s;
+}
+
+/** Raised, bevelled panel with a gilt bead: carved joinery for the door leaves. */
+function panelGeo(w: number, h: number) {
+  const s = new THREE.Shape();
+  s.moveTo(-w / 2, -h / 2);
+  s.lineTo(w / 2, -h / 2);
+  s.lineTo(w / 2, h / 2);
+  s.lineTo(-w / 2, h / 2);
+  s.closePath();
+  return new THREE.ExtrudeGeometry(s, { depth: 0.02, bevelEnabled: true, bevelThickness: 0.035, bevelSize: 0.06, bevelSegments: 2 });
+}
+function beadGeo(w: number, h: number, t = 0.022) {
+  const s = new THREE.Shape();
+  s.moveTo(-w / 2 - t, -h / 2 - t);
+  s.lineTo(w / 2 + t, -h / 2 - t);
+  s.lineTo(w / 2 + t, h / 2 + t);
+  s.lineTo(-w / 2 - t, h / 2 + t);
+  s.closePath();
+  const hole = new THREE.Path();
+  hole.moveTo(-w / 2, -h / 2);
+  hole.lineTo(-w / 2, h / 2);
+  hole.lineTo(w / 2, h / 2);
+  hole.lineTo(w / 2, -h / 2);
+  hole.closePath();
+  s.holes.push(hole);
+  return new THREE.ExtrudeGeometry(s, { depth: 0.015, bevelEnabled: true, bevelThickness: 0.01, bevelSize: 0.008, bevelSegments: 1 });
+}
+
+function plateTexture() {
+  const c = document.createElement('canvas');
+  c.width = 1024;
+  c.height = 300;
+  const x = c.getContext('2d')!;
+  const g = x.createLinearGradient(0, 0, 0, 300);
+  g.addColorStop(0, '#e6c88a');
+  g.addColorStop(0.5, '#b4853f');
+  g.addColorStop(1, '#dcb977');
+  x.fillStyle = g;
+  x.fillRect(0, 0, 1024, 300);
+  x.strokeStyle = 'rgba(70,40,10,.65)';
+  x.lineWidth = 5;
+  x.strokeRect(14, 14, 996, 272);
+  x.lineWidth = 2;
+  x.strokeRect(26, 26, 972, 248);
+  x.textAlign = 'center';
+  x.fillStyle = '#3a220a';
+  x.font = '600 86px "Playfair Display", serif';
+  (x as any).letterSpacing = '14px';
+  x.fillText('THE GRAND BALLROOM', 519, 140);
+  (x as any).letterSpacing = '8px';
+  x.font = 'italic 56px "Cormorant Garamond", serif';
+  x.fillText('Prom in Paris', 516, 224);
+  (x as any).letterSpacing = '0px';
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 8;
+  return t;
+}
+
+/** Herringbone parquet for the glimpse of the ballroom floor. */
+function parquet() {
+  const c = document.createElement('canvas');
+  c.width = 256;
+  c.height = 256;
+  const x = c.getContext('2d')!;
+  x.fillStyle = '#4a2a18';
+  x.fillRect(0, 0, 256, 256);
+  for (let i = -8; i < 16; i++)
+    for (let j = 0; j < 16; j++) {
+      x.save();
+      x.translate(i * 32 + (j % 2) * 16, j * 16);
+      x.rotate(j % 2 ? -Math.PI / 4 : Math.PI / 4);
+      const l = 30 + ((i * 7 + j * 13) % 5) * 6;
+      x.fillStyle = `rgb(${90 + l}, ${52 + l * 0.5}, ${28 + l * 0.2})`;
+      x.fillRect(0, 0, 44, 10);
+      x.restore();
+    }
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.repeat.set(3, 4);
+  return t;
+}
+
+const OPEN_W = 3.8; // clear opening
+const LEAF_H = 4.6; // height to the springing of the arch
+const AJAR = 0.16; // radians: slightly open, a promise of what's inside
+
+export function BallroomDoorway({ position, onSelect }: { position: [number, number, number]; onSelect: () => void }) {
+  const m = mats();
+  const open = useStore((s) => s.doorsOpen);
+  const left = useRef<THREE.Group>(null!);
+  const right = useRef<THREE.Group>(null!);
+  const spill = useRef<THREE.PointLight>(null!);
+  const hover = useRef(false);
+  const wood = useMemo(() => new THREE.MeshStandardMaterial({ map: walnut(), color: '#4a2818', roughness: 0.4 }), []);
+  const woodDeep = useMemo(() => new THREE.MeshStandardMaterial({ map: walnut(), color: '#3a1e10', roughness: 0.45 }), []);
+  const stone = useMemo(() => new THREE.MeshStandardMaterial({ color: '#e3d7c0', roughness: 0.7 }), []);
+  const plate = useMemo(() => plateTexture(), []);
+  const floor = useMemo(() => parquet(), []);
+  const geo = useMemo(() => {
+    const r = OPEN_W / 2;
+    // stone archivolt: a band round the opening, and a gilt bead inside it
+    const ring = (inner: number, width: number) => {
+      const o = arch((inner + width) * 2, LEAF_H);
+      o.holes.push(new THREE.Path(arch(inner * 2, LEAF_H).getPoints(32)));
+      return new THREE.ExtrudeGeometry(o, { depth: 0.12, bevelEnabled: true, bevelThickness: 0.06, bevelSize: 0.05, bevelSegments: 3, curveSegments: 32 });
+    };
+    const tympanum = new THREE.ShapeGeometry(
+      (() => {
+        const s = new THREE.Shape();
+        s.moveTo(-r, LEAF_H);
+        s.lineTo(r, LEAF_H);
+        s.absarc(0, LEAF_H, r, 0, Math.PI, false);
+        return s;
+      })(),
+      32,
+    );
+    return {
+      archivolt: ring(r + 0.05, 0.42),
+      bead: ring(r, 0.07),
+      tympanum,
+      panelTall: panelGeo(1.25, 1.9),
+      panelLow: panelGeo(1.25, 1.1),
+      beadTall: beadGeo(1.25, 1.9),
+      beadLow: beadGeo(1.25, 1.1),
+    };
+  }, []);
+
+  useFrame((_, dt) => {
+    const k = 1 - Math.pow(0.12, dt); // slow, weighty swing
+    const target = open ? 1.25 : hover.current ? AJAR + 0.1 : AJAR;
+    left.current.rotation.y += (target - left.current.rotation.y) * k;
+    right.current.rotation.y += (-target - right.current.rotation.y) * k;
+    const lt = open ? 22 : 5;
+    spill.current.intensity += (lt - spill.current.intensity) * k;
+  });
+
+  const leaf = (side: 1 | -1) => {
+    const lw = OPEN_W / 2 - 0.01;
+    const cx = (side * -lw) / 2; // leaf hangs from its hinge toward the centre
+    return (
+      <group>
+        <mesh position={[cx, LEAF_H / 2, 0]} material={wood} castShadow>
+          <boxGeometry args={[lw, LEAF_H, 0.12]} />
+        </mesh>
+        {[
+          [LEAF_H * 0.68, geo.panelTall, geo.beadTall],
+          [LEAF_H * 0.24, geo.panelLow, geo.beadLow],
+        ].map(([y, p, b], i) => (
+          <group key={i} position={[cx, y as number, 0.06]}>
+            <mesh geometry={p as THREE.BufferGeometry} material={woodDeep} />
+            <mesh geometry={b as THREE.BufferGeometry} material={m.gilt} position={[0, 0, 0.01]} />
+            {/* carved medallion */}
+            <mesh position={[0, 0, 0.07]} material={m.gilt} scale={[1, 1, 0.4]}>
+              <sphereGeometry args={[0.07, 14, 10]} />
+            </mesh>
+            <mesh position={[0, 0, 0.06]} material={m.gilt}>
+              <torusGeometry args={[0.15, 0.012, 6, 28]} />
+            </mesh>
+          </group>
+        ))}
+        {/* brass hinges on the hinge edge */}
+        {[0.5, 2.3, 4.1].map((y) => (
+          <mesh key={y} position={[side * -0.02, y, 0.07]} material={m.brass}>
+            <cylinderGeometry args={[0.035, 0.035, 0.26, 12]} />
+          </mesh>
+        ))}
+        {/* tall brass pull with an escutcheon on the meeting edge */}
+        <mesh position={[cx * 2 + side * 0.14, 2.2, 0.1]} material={m.giltDark}>
+          <boxGeometry args={[0.1, 0.5, 0.02]} />
+        </mesh>
+        <mesh position={[cx * 2 + side * 0.14, 2.2, 0.17]} material={m.brass}>
+          <cylinderGeometry args={[0.022, 0.022, 0.62, 12]} />
+        </mesh>
+        {[-1, 1].map((e) => (
+          <mesh key={e} position={[cx * 2 + side * 0.14, 2.2 + e * 0.3, 0.13]} rotation={[Math.PI / 2, 0, 0]} material={m.brass}>
+            <cylinderGeometry args={[0.016, 0.016, 0.08, 8]} />
+          </mesh>
+        ))}
+      </group>
+    );
+  };
+
+  return (
+    <group
+      position={position}
+      onClick={(e) => {
+        e.stopPropagation();
+        document.body.style.cursor = '';
+        onSelect();
+      }}
+      onPointerOver={(e) => {
+        e.stopPropagation();
+        hover.current = true;
+        document.body.style.cursor = 'pointer';
+      }}
+      onPointerOut={() => {
+        hover.current = false;
+        document.body.style.cursor = '';
+      }}
+    >
+      {/* surround */}
+      <mesh geometry={geo.archivolt} material={stone} position={[0, 0, 0.02]} />
+      <mesh geometry={geo.bead} material={m.gilt} position={[0, 0, 0.06]} />
+      <mesh position={[0, LEAF_H + OPEN_W / 2 + 0.28, 0.2]} material={m.gilt}>
+        <boxGeometry args={[0.42, 0.62, 0.22]} />
+      </mesh>
+      {/* tympanum: dark walnut with the brass plaque */}
+      <mesh geometry={geo.tympanum} material={woodDeep} position={[0, 0, -0.02]} />
+      <mesh position={[0, LEAF_H + 0.72, 0.01]}>
+        <planeGeometry args={[2.6, 0.76]} />
+        <meshStandardMaterial map={plate} metalness={0.55} roughness={0.32} />
+      </mesh>
+      <mesh position={[0, LEAF_H + 0.06, 0.02]} material={m.gilt}>
+        <boxGeometry args={[OPEN_W, 0.12, 0.14]} />
+      </mesh>
+      {/* the leaves on their hinges */}
+      <group ref={left} position={[-OPEN_W / 2, 0, 0]} rotation={[0, AJAR, 0]}>
+        {leaf(-1)}
+      </group>
+      <group ref={right} position={[OPEN_W / 2, 0, 0]} rotation={[0, -AJAR, 0]}>
+        {leaf(1)}
+      </group>
+
+      {/* ── the glimpse beyond: parquet, velvet, chandelier light ── */}
+      <group position={[0, 0, -0.3]}>
+        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.01, -4]}>
+          <planeGeometry args={[8, 8]} />
+          <meshStandardMaterial map={floor} roughness={0.35} />
+        </mesh>
+        {[-1, 1].map((s) => (
+          <mesh key={s} position={[s * 4, 3.5, -4]} rotation={[0, -s * (Math.PI / 2), 0]}>
+            <planeGeometry args={[8, 7]} />
+            <meshStandardMaterial color="#e6d6b8" roughness={0.8} />
+          </mesh>
+        ))}
+        <mesh position={[0, 3.5, -8]}>
+          <planeGeometry args={[8, 7]} />
+          <meshStandardMaterial map={velvet('#6d1724')} color="#a33a48" roughness={0.9} />
+        </mesh>
+        <mesh position={[0, 7, -4]} rotation={[Math.PI / 2, 0, 0]}>
+          <planeGeometry args={[8, 8]} />
+          <meshStandardMaterial color="#d8c6a4" roughness={0.9} />
+        </mesh>
+        {/* far chandelier: a glow and a ring of candle lights */}
+        <sprite position={[0, 5.4, -5]} scale={3.2}>
+          <spriteMaterial map={glow('255,205,140')} transparent opacity={0.75} depthWrite={false} blending={THREE.AdditiveBlending} toneMapped={false} />
+        </sprite>
+        {Array.from({ length: 10 }, (_, i) => {
+          const a = (i / 10) * Math.PI * 2;
+          return (
+            <mesh key={i} position={[Math.cos(a) * 0.9, 5.2, -5 + Math.sin(a) * 0.9]}>
+              <sphereGeometry args={[0.04, 8, 6]} />
+              <meshBasicMaterial color="#ffe2b0" toneMapped={false} />
+            </mesh>
+          );
+        })}
+        <pointLight position={[0, 5, -4.5]} intensity={18} distance={10} decay={1.6} color="#ffc887" />
+      </group>
+      {/* light spilling through the gap onto the landing and stairs */}
+      <pointLight ref={spill} position={[0, 2.2, 1.0]} intensity={5} distance={10} decay={1.8} color="#ffbf7a" />
+    </group>
+  );
+}
+
+export const DOORWAY = { OPEN_W, LEAF_H, top: LEAF_H + OPEN_W / 2 + 0.6 };

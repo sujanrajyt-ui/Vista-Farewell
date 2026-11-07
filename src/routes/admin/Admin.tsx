@@ -11,11 +11,10 @@ import { CheckIn } from './CheckIn';
 import { Guests } from './Guests';
 import { Whispers } from './Whispers';
 import { Awards } from './Awards';
-import { Photos } from './Photos';
-import { Yearbook } from './Yearbook';
 import { Announcements } from './Announcements';
 import { Projector } from './Projector';
 import { BackgroundMusic } from './BackgroundMusic';
+import { Photos } from './Photos';
 import './admin.css';
 import { liveMode } from '../../lib/api';
 
@@ -71,8 +70,7 @@ function Shell({ session }: { session: Session }) {
     { to: 'guests', label: 'Guests', fr: 'Guests' },
     { to: 'whispers', label: 'Whispers', fr: 'Whispers', badge: s?.pendingWhispers },
     { to: 'awards', label: 'Awards', fr: 'Awards' },
-    { to: 'photos', label: 'Photos', fr: 'Photos', badge: s?.pendingPhotos },
-    { to: 'yearbook', label: 'Yearbook', fr: 'Yearbook', badge: s?.pendingYearbook },
+    { to: 'photos', label: 'Gallery photos', fr: 'Vestibule frames' },
     { to: 'music', label: 'Site music', fr: 'Music' },
     { to: 'announcements', label: 'Announcements', fr: 'Announcements' },
     { to: 'projector', label: 'Projector', fr: 'Projector' },
@@ -142,7 +140,6 @@ function Shell({ session }: { session: Session }) {
           <Route path="whispers" element={<Whispers />} />
           <Route path="awards" element={<Awards />} />
           <Route path="photos" element={<Photos />} />
-          <Route path="yearbook" element={<Yearbook />} />
           <Route path="music" element={<BackgroundMusic />} />
           <Route path="announcements" element={<Announcements />} />
           <Route path="projector" element={<Projector />} />

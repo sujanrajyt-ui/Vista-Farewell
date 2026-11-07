@@ -124,3 +124,24 @@ export function rainAmbience(on: boolean) {
     },
   };
 }
+
+/** A camera shutter: two tiny clicks a hair apart (only when sound is on). */
+export function shutter() {
+  if (!store.get().sound) return;
+  const c = ac();
+  const t = c.currentTime;
+  [0, 0.06].forEach((dt, i) => {
+    const buf = c.createBuffer(1, Math.floor(c.sampleRate * 0.03), c.sampleRate);
+    const d = buf.getChannelData(0);
+    for (let k = 0; k < d.length; k++) d[k] = (Math.random() * 2 - 1) * Math.pow(1 - k / d.length, 3);
+    const s = c.createBufferSource();
+    s.buffer = buf;
+    const f = c.createBiquadFilter();
+    f.type = 'highpass';
+    f.frequency.value = 2400;
+    const g = c.createGain();
+    g.gain.value = i ? 0.05 : 0.08;
+    s.connect(f).connect(g).connect(c.destination);
+    s.start(t + dt);
+  });
+}

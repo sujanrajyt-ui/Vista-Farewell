@@ -47,26 +47,33 @@ export const POSES: Record<Location, { rest: Pose; arrival: Pose; intro?: Pose }
     arrival: { pos: [0, 2.4, 12], target: [0, 2, -30], fov: 42 },
   },
   entrance: {
-    rest: { pos: [0, 2.6, 13.5], target: [0, 3.6, -8], fov: 46 },
-    arrival: { pos: [0, 2.0, 20], target: [0, 3.0, -8], fov: 50 },
+    // phones: closer and higher, so the gold FAREWELL lettering reads, the landing gallery
+    // walls show on both sides and the notice board sits at the right edge.
+    get rest(): Pose {
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+      if (w < h) return { pos: [0, 3.0, 8], target: [0, 7.6, -20], fov: 76, fit: false };
+      return { pos: [0, 2.7, 13.5], target: [0, 7.2, -8], fov: 50 };
+    },
+    arrival: { pos: [0, 2.2, 16], target: [0, 4.4, -8], fov: 54 },
   },
   guestlist: {
     rest: { pos: [-3.2, 2.1, 5.2], target: [-4.6, 1.15, 1.6], fov: 40 },
     arrival: { pos: [-1.5, 2.6, 9], target: [-4.6, 1.2, 1.6], fov: 44 },
   },
   whispers: {
-    // looks slightly right so the wall sits in the space left of the 2D panel
-    rest: { pos: [0.6, 2.0, 5.4], target: [1.5, 2.55, -5], fov: 50 },
-    arrival: { pos: [0, 1.9, 10], target: [0, 2.2, -5], fov: 54 },
+    // the Whisper Wall opens from the notice board by the stairs, in the same hall
+    rest: { pos: [4.3, 2.0, -9.0], target: [4.95, 1.85, -13], fov: 52, fit: false },
+    arrival: { pos: [3.6, 2.4, -6.0], target: [4.95, 1.85, -13], fov: 54, fit: false },
   },
   ballroom: {
     get rest(): Pose {
       const w = typeof window !== 'undefined' ? window.innerWidth : 1440;
       const h = typeof window !== 'undefined' ? window.innerHeight : 900;
-      // phone upright: a tight lens on the stage, portraits in the top part of the screen above the voting deck
-      if (w < h) return { pos: [0, 3.0, -2.3], target: [0, 0.9, -16], fov: 50, fit: false };
+      // phone upright: the whole stage, the great chandelier and the dance floor; voting folds away below
+      if (w < h) return { pos: [0, 3.2, 12.5], target: [0, 5.4, -16], fov: 66, fit: false };
       // desktop: the stage sits left of the voting panel
-      return { pos: [1.4, 3.6, 7.5], target: [2.6, 3.4, -16], fov: 44 };
+      return { pos: [1.4, 4.2, 14], target: [2.4, 5.0, -14], fov: 52 };
     },
     arrival: { pos: [0, 3.0, 22], target: [0, 3.0, -14], fov: 52 },
   },
@@ -82,8 +89,8 @@ export const POSES: Record<Location, { rest: Pose; arrival: Pose; intro?: Pose }
 
 /** Where the camera pushes toward when leaving the entrance for a destination. */
 export const ENTRANCE_PORTALS: Partial<Record<Location, Pose>> = {
-  ballroom: { pos: [0, 5.6, -11.5], target: [0, 6.8, -16], fov: 46 },
-  whispers: { pos: [-9.2, 2.2, -4], target: [-13, 2.2, -4], fov: 46 },
+  ballroom: { pos: [0, 6.1, -17.8], target: [0, 6.0, -27], fov: 50 },
+  whispers: { pos: [4.3, 2.0, -9.0], target: [4.95, 1.85, -13], fov: 52 },
   atelier: { pos: [9.2, 2.2, -4], target: [13, 2.2, -4], fov: 46 },
   guestlist: { pos: [-3.2, 2.1, 5.2], target: [-4.6, 1.15, 1.6], fov: 40 },
   jukebox: { pos: [3.9, 1.7, 4.4], target: [4.8, 1.1, 1.8], fov: 40 },

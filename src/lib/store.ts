@@ -6,7 +6,7 @@ export const LOCATION_PATHS: Record<Location, string> = {
   street: '/',
   entrance: '/entrance',
   guestlist: '/guest-list',
-  whispers: '/whispering-walls',
+  whispers: '/whisper-wall',
   ballroom: '/grand-ballroom',
   atelier: '/atelier',
   jukebox: '/jukebox',
@@ -16,14 +16,17 @@ export const LOCATION_NAMES: Record<Location, { fr: string; en: string }> = {
   street: { fr: 'Farewell Street', en: 'Farewell Street' },
   entrance: { fr: 'The Grand Vestibule', en: 'The Grand Entrance' },
   guestlist: { fr: 'Register', en: 'Register' },
-  whispers: { fr: 'The Whispering Walls', en: 'The Whispering Walls' },
+  whispers: { fr: 'The Whisper Wall', en: 'The Whisper Wall' },
   ballroom: { fr: 'The Grand Ballroom', en: 'The Grand Ballroom' },
   atelier: { fr: "The Memory Atelier", en: 'The Memory Atelier' },
   jukebox: { fr: 'The Music Salon', en: 'The Parisian Jukebox' },
 };
 
 export function locationFromPath(path: string): Location {
-  const hit = (Object.keys(LOCATION_PATHS) as Location[]).find((k) => LOCATION_PATHS[k] === path);
+  const clean = path.replace(/\/+$/, '') || '/';
+  const hit = (Object.keys(LOCATION_PATHS) as Location[]).find((k) => LOCATION_PATHS[k] === clean);
+  // older links to the wall keep working
+  if (!hit && ['/whispering-walls', '/whispers'].includes(clean)) return 'whispers';
   return hit ?? 'street';
 }
 
@@ -46,6 +49,12 @@ interface State {
   focus: string | null;
   /** a 2D task panel is open (forms etc.) — 3D can throttle on phones */
   panelOpen: boolean;
+  /** The full-screen Whisper Wall covers the world: stop rendering 3D behind it */
+  wallOpen: boolean;
+  /** the ballroom doors swing open as a guest goes through */
+  doorsOpen: boolean;
+  /** the street has drawn its first frame (the tower loader can fade away) */
+  streetReady: boolean;
 }
 
 const prefersReduced =
@@ -85,6 +94,9 @@ let state: State = {
   hoverLabel: null,
   focus: null,
   panelOpen: false,
+  wallOpen: false,
+  doorsOpen: false,
+  streetReady: false,
 };
 
 const listeners = new Set<() => void>();

@@ -395,9 +395,8 @@ let glbPromise: Promise<THREE.Object3D | null> | null = null;
 /** Fetches and normalises the tower once per page load (started early, shared by all mounts). */
 function loadGlb(): Promise<THREE.Object3D | null> {
   if (glbPromise) return glbPromise;
-  glbPromise = fetch(GLB_URL, { method: 'HEAD' })
-    .then(async (r) => {
-      if (!r.ok) return null;
+  glbPromise = Promise.resolve()
+    .then(async () => {
       // the model is meshopt-compressed (13 MB -> 3.6 MB); the decoder unpacks it on the GPU-friendly path
       const gltf = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(GLB_URL);
       const root = gltf.scene;
@@ -466,8 +465,13 @@ function GoldenTower({ obj }: { obj: THREE.Object3D }) {
 
 export function EiffelTower({ sparkle = true }: { sparkle?: boolean }) {
   const glb = useGlbTower();
-  // Never show the old procedural tower while the real model is loading.
-  if (glb.status === 'loading') return null;
+  // The golden lattice tower stands from the first frame; the detailed model replaces it the
+  // moment it has downloaded (the files are preloaded from index.html, so that is usually at once).
   if (glb.status === 'ready') return <GoldenTower obj={glb.obj} />;
   return <ProceduralTower sparkle={sparkle} />;
+}
+
+/** Start fetching the model as soon as the 3D engine loads, before the street scene mounts. */
+export function preloadTower() {
+  void loadGlb();
 }

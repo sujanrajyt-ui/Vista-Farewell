@@ -35,6 +35,8 @@ export default function Ballroom({ go }: { go: (l: Location) => void }) {
   const active = useAwards((s) => s.active);
   const registered = !!guestToken.get();
   const upright = useMedia('(orientation: portrait) and (max-width: 639px)');
+  // on phones the ballroom owns the screen; the ballot is a compact bar until opened
+  const [open, setOpen] = useState(false);
 
   useEffect(() => {
     awards.load();
@@ -62,12 +64,21 @@ export default function Ballroom({ go }: { go: (l: Location) => void }) {
   return (
     <section
       aria-label="The Grand Ball Awards"
-      className="paper pointer-events-auto fixed inset-x-0 bottom-14 z-40 flex h-[57dvh] flex-col rounded-t-2xl sm:bottom-6 sm:left-auto sm:right-6 sm:top-24 sm:h-auto sm:w-[460px] sm:rounded-sm"
+      className={`paper pointer-events-auto fixed inset-x-0 bottom-14 z-40 flex flex-col rounded-t-2xl shadow-[0_-10px_40px_rgba(0,0,0,.45)] transition-[height] duration-300 sm:bottom-6 sm:left-auto sm:right-6 sm:top-24 sm:h-auto sm:w-[380px] sm:rounded-sm ${open ? 'h-[58dvh]' : 'h-auto'}`}
     >
-      <div className="mx-auto mt-2 h-1 w-10 shrink-0 rounded-full bg-ink/20 sm:hidden" aria-hidden />
-      <header className="shrink-0 px-5 pt-2 sm:px-7 sm:pt-6">
-        <p className="font-sans text-[10px] uppercase tracking-[0.3em] text-burgundy">V · The Grand Ball Awards</p>
-      </header>
+      <button
+        className="flex w-full shrink-0 items-center gap-3 px-5 pb-3 pt-2 text-left sm:pointer-events-none sm:px-6 sm:pt-5"
+        onClick={() => setOpen((o) => !o)}
+        aria-expanded={open}
+      >
+        <span className="min-w-0 flex-1">
+          <span className="mx-auto mb-1.5 block h-1 w-10 rounded-full bg-ink/20 sm:hidden" aria-hidden />
+          <span className="block font-sans text-[10px] uppercase tracking-[0.3em] text-burgundy">The Grand Ball Awards</span>
+          {!open && poll && <span className="mt-0.5 block truncate font-display text-[19px] italic text-ink sm:hidden">{poll.title}</span>}
+        </span>
+        <span className="rounded-full bg-burgundy px-4 py-2 text-[11px] uppercase tracking-[0.2em] text-ivory sm:hidden">{open ? 'Close' : poll?.status === 'open' ? 'Vote' : 'Open'}</span>
+      </button>
+      <div className={`${open ? 'flex' : 'hidden'} min-h-0 flex-1 flex-col sm:flex`}>
       {error ? (
         <div className="p-5">
           <Notice tone="error">{friendly(error)}</Notice>
@@ -84,6 +95,7 @@ export default function Ballroom({ go }: { go: (l: Location) => void }) {
       ) : (
         <AwardDeck polls={polls} index={idx} registered={registered} go={go} />
       )}
+      </div>
     </section>
   );
 }

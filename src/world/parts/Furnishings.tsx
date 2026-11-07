@@ -62,6 +62,7 @@ export function GrandDoor({
   height = 4.6,
   label,
   onSelect,
+  fanlight = true,
 }: {
   position: [number, number, number];
   rotation?: [number, number, number];
@@ -69,6 +70,8 @@ export function GrandDoor({
   height?: number;
   label: string;
   onSelect: () => void;
+  /** the glowing half-moon above the doors (off where lettering hangs above them) */
+  fanlight?: boolean;
 }) {
   const l = useRef<THREE.Group>(null!);
   const r = useRef<THREE.Group>(null!);
@@ -172,14 +175,18 @@ export function GrandDoor({
         <group position={[-width / 4, 0, 0]}>{leaf(1)}</group>
       </group>
       {/* fanlight above the doors */}
-      <mesh position={[0, height + 0.85, 0.02]}>
-        <sphereGeometry args={[width / 2 + 0.05, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2]} />
-        <meshBasicMaterial color="#ffd49a" toneMapped={false} transparent opacity={0.85} side={THREE.DoubleSide} />
-      </mesh>
-      <mesh position={[0, height + 0.85, 0.05]}>
-        <torusGeometry args={[width / 2 + 0.05, 0.05, 8, 40, Math.PI]} />
-        <meshStandardMaterial color="#c9a66b" metalness={1} roughness={0.25} />
-      </mesh>
+      {fanlight && (
+        <>
+          <mesh position={[0, height + 0.85, 0.02]}>
+            <sphereGeometry args={[width / 2 + 0.05, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2]} />
+            <meshBasicMaterial color="#ffd49a" toneMapped={false} transparent opacity={0.85} side={THREE.DoubleSide} />
+          </mesh>
+          <mesh position={[0, height + 0.85, 0.05]}>
+            <torusGeometry args={[width / 2 + 0.05, 0.05, 8, 40, Math.PI]} />
+            <meshStandardMaterial color="#c9a66b" metalness={1} roughness={0.25} />
+          </mesh>
+        </>
+      )}
       {/* architrave & pediment */}
       <mesh position={[0, height + 0.25, 0.05]}>
         <boxGeometry args={[width + 0.8, 0.5, 0.3]} />

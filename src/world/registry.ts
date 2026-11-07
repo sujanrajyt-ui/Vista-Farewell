@@ -11,7 +11,8 @@ export const sceneLoaders: Record<Location, () => Promise<{ default: React.Compo
   street: () => import('./scenes/ParisStreet'),
   entrance: () => import('./scenes/GrandEntrance'),
   guestlist: () => import('./scenes/GrandEntrance'),
-  whispers: () => import('./scenes/WhisperRoom'),
+  // the Whisper Wall is a 2D wall opened from the vestibule's notice board
+  whispers: () => import('./scenes/GrandEntrance'),
   ballroom: () => import('./scenes/Ballroom'),
   atelier: () => import('./scenes/Atelier'),
   jukebox: () => import('./scenes/MusicSalon'),

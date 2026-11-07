@@ -1,6 +1,6 @@
 import { useState, type KeyboardEvent } from 'react';
 import { WHISPER_CATEGORIES } from '../../lib/api';
-import { deleteWhisper, listWhispers, updateWhisper, whisperVoiceUrl, type AdminWhisper, type ModStatus } from '../../lib/adminApi';
+import { clearWhisperReports, deleteWhisper, listWhispers, updateWhisper, whisperReports, whisperVoiceUrl, type AdminWhisper, type ModStatus, type WhisperView } from '../../lib/adminApi';
 import { ConfirmDialog, Empty, ErrorBox, PageHeader, Spinner, Tabs, Toggle, fmtTime, useLoad, useToast, type ConfirmState } from './ui';
 
 const DANGER_FLAGS = new Set(['phone_number', 'email_address', 'possible_threat']);
@@ -13,7 +13,7 @@ const toLocalInput = (iso: string | null) => {
 };
 
 export function Whispers() {
-  const [tab, setTab] = useState<ModStatus>('pending');
+  const [tab, setTab] = useState<WhisperView>('pending');
   const [confirm, setConfirm] = useState<ConfirmState | null>(null);
   const list = useLoad(() => listWhispers(tab), [tab], ['whispers']);
   const toast = useToast();
@@ -40,10 +40,15 @@ export function Whispers() {
           { id: 'pending', label: 'Pending' },
           { id: 'approved', label: 'Approved' },
           { id: 'rejected', label: 'Rejected' },
+          { id: 'featured', label: 'Featured' },
+          { id: 'reported', label: 'Reported' },
         ]}
       />
       {list.error && <ErrorBox message={list.error} onRetry={list.reload} />}
       {list.loading && !list.data && <Spinner />}
+      {tab === 'reported' && (
+        <p className="mb-3 text-sm text-ivory/60">Visitors can report a note once. Three reports take it off the wall (back to Pending) until you decide. You see the reasons, never who reported.</p>
+      )}
       {list.data && list.data.length === 0 && <Empty>No {tab} whispers.</Empty>}
       <ul className="space-y-3">
         {list.data?.map((w) => (
@@ -52,6 +57,12 @@ export function Whispers() {
             w={w}
             onStatus={(s) => run(() => updateWhisper(w.id, { status: s }), s === 'approved' ? 'Approved' : s === 'rejected' ? 'Rejected' : 'Moved to pending')}
             onPatch={(p, msg) => run(() => updateWhisper(w.id, p), msg)}
+            onKeep={() =>
+              run(async () => {
+                await clearWhisperReports(w.id);
+                if (w.status !== 'approved') await updateWhisper(w.id, { status: 'approved' });
+              }, 'Reports dismissed; the note stays on the wall')
+            }
             onDelete={() =>
               setConfirm({
                 title: 'Delete whisper',
@@ -73,16 +84,19 @@ function WhisperCard({
   w,
   onStatus,
   onPatch,
+  onKeep,
   onDelete,
 }: {
   w: AdminWhisper;
   onStatus: (s: ModStatus) => void;
   onPatch: (p: Partial<Pick<AdminWhisper, 'featured' | 'on_projector' | 'reveal_at'>>, msg: string) => void;
+  onKeep: () => void;
   onDelete: () => void;
 }) {
   const cat = WHISPER_CATEGORIES.find((c) => c.id === w.category);
   const [reveal, setReveal] = useState(toLocalInput(w.reveal_at));
   const [audio, setAudio] = useState<{ url?: string; error?: string; loading?: boolean }>({});
+  const [reasons, setReasons] = useState<{ reason: string | null; created_at: string }[] | null>(null);
 
   function onKey(e: KeyboardEvent<HTMLElement>) {
     if (e.target !== e.currentTarget || e.ctrlKey || e.metaKey || e.altKey) return;
@@ -116,6 +130,7 @@ function WhisperCard({
           </span>
         ))}
         {w.featured && <span className="text-champagne">★ featured</span>}
+        {w.report_count > 0 && <span className="rounded-sm bg-red-800/70 px-2 py-0.5 font-semibold text-red-50">⚑ {w.report_count} report{w.report_count > 1 ? 's' : ''}</span>}
         {w.on_projector && <span className="text-champagne">▣ on projector</span>}
         <span className="ml-auto text-ivory/40">{fmtTime(w.created_at)}</span>
       </div>
@@ -149,8 +164,18 @@ function WhisperCard({
         )}
         {w.status !== 'pending' && (
           <button className="btn" onClick={() => onStatus('pending')}>
-            Back to pending
+            {w.status === 'approved' ? 'Hide from wall' : 'Back to pending'}
           </button>
+        )}
+        {w.report_count > 0 && (
+          <>
+            <button className="btn" onClick={() => void whisperReports(w.id).then(setReasons).catch(() => setReasons([]))}>
+              Read reports
+            </button>
+            <button className="btn" onClick={onKeep}>
+              Dismiss reports{w.status !== 'approved' ? ' & approve' : ''}
+            </button>
+          </>
         )}
         <Toggle checked={w.featured} onChange={(v) => onPatch({ featured: v }, v ? 'Featured' : 'Unfeatured')} label="Feature" />
         <Toggle checked={w.on_projector} onChange={(v) => onPatch({ on_projector: v }, v ? 'Shown on projector' : 'Removed from projector')} label="Projector" />
@@ -158,6 +183,17 @@ function WhisperCard({
           Delete
         </button>
       </div>
+
+      {reasons && (
+        <ul className="mt-3 space-y-1 rounded-sm border border-ivory/10 bg-black/30 p-3 text-sm text-ivory/80">
+          {reasons.length === 0 && <li>No reasons were given.</li>}
+          {reasons.map((r, i) => (
+            <li key={i}>
+              <span className="text-ivory/40">{fmtTime(r.created_at)}</span> · {r.reason || 'No reason given'}
+            </li>
+          ))}
+        </ul>
+      )}
 
       <div className="mt-3 flex flex-wrap items-end gap-2">
         <div>

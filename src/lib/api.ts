@@ -4,13 +4,14 @@ import { backendConfigured, supabase } from './supabase';
 export type WhisperCategory = 'love_letters' | 'never_sent' | 'behind_the_mask' | 'someone_special' | 'campus_tea' | 'last_postcard';
 export type MemoryCategory = 'first_year' | 'classroom' | 'fests' | 'trips' | 'friendships' | 'behind_the_scenes' | 'farewell_night';
 
-export const WHISPER_CATEGORIES: { id: WhisperCategory; fr: string; en: string; hint: string; seal: string }[] = [
-  { id: 'love_letters', fr: "Love Letters", en: 'Love Letters', hint: 'Secret crushes and unsaid admiration', seal: '#8B2332' },
-  { id: 'never_sent', fr: 'Never Sent', en: 'Letters Never Sent', hint: 'Apologies, regrets, unfinished conversations', seal: '#3b3550' },
-  { id: 'behind_the_mask', fr: 'Behind the Mask', en: 'Behind the Mask', hint: 'Funny secrets and embarrassing memories', seal: '#1f3a2c' },
-  { id: 'someone_special', fr: 'To Someone Special', en: 'To Someone Special', hint: 'Appreciation and gratitude', seal: '#7B4249' },
-  { id: 'campus_tea', fr: 'Campus Tea', en: 'The Campus Tea', hint: 'Harmless stories and funny incidents', seal: '#8a5a1c' },
-  { id: 'last_postcard', fr: 'The Last Postcard', en: 'The Last Postcard', hint: 'A final message to everyone', seal: '#1d3b78' },
+/** The six kinds of note on the wall. Ids are the stored enum values; labels and paper colours are what guests see. */
+export const WHISPER_CATEGORIES: { id: WhisperCategory; fr: string; en: string; hint: string; seal: string; paper: string; ink: string }[] = [
+  { id: 'love_letters', fr: 'Secret Crush', en: 'Secret Crush', hint: 'Someone I secretly liked.', seal: '#8B2332', paper: '#f6cdd3', ink: '#5a1a26' },
+  { id: 'never_sent', fr: 'Never Sent', en: 'Never Sent', hint: 'Something I wish I had said.', seal: '#3b4f78', paper: '#cfe0ee', ink: '#22344f' },
+  { id: 'behind_the_mask', fr: 'Confessions', en: 'Confessions', hint: 'Something nobody knows about me.', seal: '#5b4a7a', paper: '#ddd2ee', ink: '#3a2c55' },
+  { id: 'campus_tea', fr: 'Campus Tea', en: 'Campus Tea', hint: 'A funny or unexpected college incident.', seal: '#8a6a1c', paper: '#f7e9a6', ink: '#4f3d0e' },
+  { id: 'someone_special', fr: 'Appreciation', en: 'Appreciation', hint: 'Someone who made my college life special.', seal: '#3f6a3f', paper: '#d3e4c6', ink: '#24401f' },
+  { id: 'last_postcard', fr: 'Final Goodbye', en: 'Final Goodbye', hint: 'One last message before we leave.', seal: '#7a5a3a', paper: '#f4ecdc', ink: '#3d2b1d' },
 ];
 
 export const MEMORY_CATEGORIES: { id: MemoryCategory; label: string; order: number }[] = [
@@ -23,6 +24,7 @@ export const MEMORY_CATEGORIES: { id: MemoryCategory; label: string; order: numb
   { id: 'farewell_night', label: 'Farewell Night', order: 7 },
 ];
 
+export type ReactionKind = 'heart' | 'tear' | 'laugh' | 'eyes' | 'hug';
 export interface Whisper {
   id: string;
   category: WhisperCategory;
@@ -30,7 +32,7 @@ export interface Whisper {
   voice_path: string | null;
   voice_seconds: number | null;
   featured: boolean;
-  reactions: Record<'heart' | 'candle' | 'laugh' | 'tear', number>;
+  reactions: Partial<Record<ReactionKind | 'candle', number>>;
   created_at: string;
   /** optional: who the letter is written to */
   to_name: string | null;
@@ -264,7 +266,8 @@ export const api = {
     if (error) throw new Error(error.message);
     return data as Whisper[];
   },
-  react: (id: string, kind: 'heart' | 'candle' | 'laugh' | 'tear') => rpc<Whisper['reactions']>('react_whisper', { p_whisper_id: id, p_kind: kind }),
+  react: (id: string, kind: ReactionKind) => rpc<Whisper['reactions']>('react_whisper', { p_whisper_id: id, p_kind: kind }),
+  reportWhisper: (id: string, reason?: string) => rpc<{ reported: boolean; already?: boolean }>('report_whisper', { p_whisper_id: id, p_reason: reason ?? null }),
   async voiceUrl(path: string) {
     const urls = await signedUrls('whisper-voice', [path], 600);
     return urls[path];

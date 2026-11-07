@@ -1,7 +1,7 @@
 // Organizer-only data functions. Every call relies on RLS / organizer RPCs server-side;
 // nothing here is trusted by the database.
 import { supabase } from './supabase';
-import type { EventState, MemoryCategory, Nominee, Poll, Song, WhisperCategory } from './api';
+import { downscale, type EventState, type MemoryCategory, type Nominee, type Poll, type Song, type WhisperCategory } from './api';
 
 export type ModStatus = 'pending' | 'approved' | 'rejected';
 export type ProjectorMode = EventState['projector_mode'];
@@ -153,22 +153,29 @@ export interface AdminWhisper {
   on_projector: boolean;
   reveal_at: string | null;
   auto_flags: string[];
+  /** how many visitors reported it (who reported is never stored) */
+  report_count: number;
   created_at: string;
   moderated_at: string | null;
   to_name: string | null;
 }
-const WHISPER_COLS = 'id, category, body, voice_path, voice_seconds, status, featured, on_projector, reveal_at, auto_flags, created_at, moderated_at, to_name';
+const WHISPER_COLS = 'id, category, body, voice_path, voice_seconds, status, featured, on_projector, reveal_at, auto_flags, created_at, moderated_at, to_name, report_count';
 
-export async function listWhispers(status: ModStatus): Promise<AdminWhisper[]> {
-  const { data, error } = await supabase
-    .from('whispers')
-    .select(WHISPER_COLS)
-    .eq('status', status)
-    .order('created_at', { ascending: status === 'pending' })
-    .limit(300);
+export type WhisperView = ModStatus | 'featured' | 'reported';
+
+export async function listWhispers(view: WhisperView): Promise<AdminWhisper[]> {
+  let q = supabase.from('whispers').select(WHISPER_COLS);
+  if (view === 'featured') q = q.eq('status', 'approved').eq('featured', true).order('created_at', { ascending: false });
+  else if (view === 'reported') q = q.gt('report_count', 0).order('report_count', { ascending: false }).order('created_at', { ascending: false });
+  else q = q.eq('status', view).order('created_at', { ascending: view === 'pending' });
+  const { data, error } = await q.limit(300);
   fail(error);
   return data as AdminWhisper[];
 }
+
+/** Report reasons for one note: never who sent them. */
+export const whisperReports = (id: string) => rpc<{ reason: string | null; created_at: string }[]>('admin_whisper_reports', { p_whisper_id: id });
+export const clearWhisperReports = (id: string) => rpc<void>('admin_clear_reports', { p_whisper_id: id });
 
 export async function updateWhisper(id: string, patch: Partial<Pick<AdminWhisper, 'status' | 'featured' | 'on_projector' | 'reveal_at'>>) {
   const body: Record<string, unknown> = { ...patch };
@@ -280,6 +287,23 @@ export async function deletePhoto(p: Pick<AdminPhoto, 'id' | 'storage_path'>) {
   if (!data?.length) throw new Error('Nothing was deleted (no permission?)');
   await removeObjects('memories', p.storage_path);
   await removeObjects('memories', p.storage_path.replace(/\.(jpg|jpeg|png|webp)$/, '_t.jpg'));
+}
+
+/** Organizer upload for the vestibule gallery: approved immediately, 1400 px + 420 px thumbnail. */
+export async function addGalleryPhoto(file: File, caption: string) {
+  const id = crypto.randomUUID();
+  const path = `gallery/${id}.jpg`;
+  const [full, thumb] = await Promise.all([downscale(file), downscale(file, 640, 0.8)]);
+  for (const [name, blob] of [[path, full], [`gallery/${id}_t.jpg`, thumb]] as const) {
+    const { error } = await supabase.storage.from('memories').upload(name, blob, { contentType: 'image/jpeg', upsert: false });
+    if (error) throw new Error(error.message);
+  }
+  const { error } = await supabase.from('photos').insert({ storage_path: path, caption: caption.trim() || null, status: 'approved' });
+  if (error) {
+    await removeObjects('memories', path);
+    await removeObjects('memories', `gallery/${id}_t.jpg`);
+    throw new Error(error.message);
+  }
 }
 
 // ─── Yearbook ────────────────────────────────────────────────────────────────

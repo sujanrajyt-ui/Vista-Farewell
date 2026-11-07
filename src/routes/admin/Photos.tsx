@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { MEMORY_CATEGORIES } from '../../lib/api';
-import { deletePhoto, listPhotos, updatePhoto, type AdminPhoto, type ModStatus } from '../../lib/adminApi';
+import { addGalleryPhoto, deletePhoto, listPhotos, updatePhoto, type AdminPhoto, type ModStatus } from '../../lib/adminApi';
 import { ConfirmDialog, Empty, ErrorBox, PageHeader, Spinner, Tabs, fmtTime, useLoad, useToast, type ConfirmState } from './ui';
 
 export function Photos() {
@@ -21,7 +21,8 @@ export function Photos() {
 
   return (
     <>
-      <PageHeader title="Photos" sub="Les souvenirs" />
+      <PageHeader title="Gallery photos" sub="Framed on the vestibule walls" />
+      <GalleryUpload onDone={() => void list.reload()} />
       <Tabs
         value={tab}
         onChange={setTab}
@@ -82,5 +83,48 @@ export function Photos() {
       </ul>
       <ConfirmDialog state={confirm} onClose={() => setConfirm(null)} />
     </>
+  );
+}
+
+/** Add real batch photographs to the gold frames in the Grand Vestibule. */
+function GalleryUpload({ onDone }: { onDone: () => void }) {
+  const [files, setFiles] = useState<File[]>([]);
+  const [caption, setCaption] = useState('');
+  const [busy, setBusy] = useState<string | null>(null);
+  const toast = useToast();
+  async function upload() {
+    try {
+      for (let i = 0; i < files.length; i++) {
+        setBusy(`Uploading ${i + 1} of ${files.length}…`);
+        await addGalleryPhoto(files[i], caption);
+      }
+      toast.ok(files.length > 1 ? `${files.length} photos added to the gallery` : 'Photo added to the gallery');
+      setFiles([]);
+      setCaption('');
+      onDone();
+    } catch (e) {
+      toast.err(e);
+    } finally {
+      setBusy(null);
+    }
+  }
+  return (
+    <section className="mb-6 rounded-sm border border-champagne/25 bg-charcoal/60 p-4">
+      <h2 className="font-display text-lg">Add to the vestibule gallery</h2>
+      <p className="mt-1 text-sm text-ivory/60">Real photographs of the batch hang in the gold frames on the entrance walls (newest and featured first). Until there are some, the frames show Parisian artwork. Uploads here are approved straight away.</p>
+      <div className="mt-3 flex flex-wrap items-end gap-3">
+        <label className="block">
+          <span className="label">Photos (JPG, PNG or WebP)</span>
+          <input type="file" accept="image/jpeg,image/png,image/webp" multiple className="input" onChange={(e) => setFiles(Array.from(e.target.files ?? []))} />
+        </label>
+        <label className="block min-w-[200px] flex-1">
+          <span className="label">Caption (optional)</span>
+          <input className="input" value={caption} maxLength={200} onChange={(e) => setCaption(e.target.value)} placeholder="e.g. Fresher's day, 2022" />
+        </label>
+        <button className="btn-solid" disabled={!files.length || !!busy} onClick={() => void upload()}>
+          {busy ?? `Add ${files.length || ''} photo${files.length === 1 ? '' : 's'}`}
+        </button>
+      </div>
+    </section>
   );
 }

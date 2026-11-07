@@ -57,12 +57,12 @@ export default function Opening({ go }: { go: (l: Location) => void }) {
             animate={{ opacity: 1, y: 0, transition: { duration: 1.4, delay: 0.8, ease } }}
             exit={{ opacity: 0, y: -8, transition: { duration: 0.5 } }}
           >
-            <p className="font-sans text-[11px] uppercase tracking-[0.32em] text-champagne">Paris · our farewell</p>
+            <p className="font-sans text-[11px] uppercase tracking-[0.32em] text-champagne">The Last Waltz · Prom in Paris</p>
             <h1 className="mt-3 font-serif text-[2.15rem] font-normal italic leading-[1.02] tracking-[-0.01em] text-ivory sm:text-[3.1rem]">
-              It is raining softly on the Farewell Street.
+              Tonight, Paris is dressed for our prom.
             </h1>
             <p className="mt-4 max-w-[26rem] font-serif text-[18px] leading-snug text-ivory/85 sm:text-[19px]">
-              An invitation sealed in burgundy wax waits on the marble table. It bears your name.
+              Your invitation waits on the marble table, sealed in burgundy wax. It bears your name.
             </p>
             <div className="pointer-events-auto mt-6 flex flex-wrap items-center gap-x-5 gap-y-3">
               <button className="plate min-h-[48px] !px-6 !text-[12px]" onClick={openInvite}>
@@ -87,7 +87,7 @@ export default function Opening({ go }: { go: (l: Location) => void }) {
             variants={{ show: { transition: { staggerChildren: 0.16 } } }}
           >
             <motion.p variants={{ hide: { opacity: 0, y: 10 }, show: { opacity: 1, y: 0, transition: { duration: 1, ease } } }} className="font-serif text-[19px] italic text-ivory sm:text-2xl" style={{ textShadow: '0 2px 18px rgba(0,0,0,.8)' }}>
-              A night in Paris. A thousand memories. One last dance.
+              A night of elegance. A lifetime of memories.
             </motion.p>
             <motion.div variants={{ hide: { opacity: 0, scaleX: 0 }, show: { opacity: 1, scaleX: 1, transition: { duration: 1, ease } } }} className="my-4 h-px w-40 bg-gradient-to-r from-transparent via-champagne to-transparent" />
             <motion.div variants={{ hide: { opacity: 0, y: 10 }, show: { opacity: 1, y: 0, transition: { duration: 0.9, ease } } }} className="pointer-events-auto flex w-full max-w-xs flex-col items-stretch gap-3 sm:max-w-none sm:flex-row sm:items-center sm:justify-center sm:gap-6">

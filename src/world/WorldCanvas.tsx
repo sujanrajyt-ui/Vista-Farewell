@@ -7,11 +7,16 @@ import { rig } from './rig';
 import { store, useStore, type Location } from '../lib/store';
 
 import { gfx, sceneLoaders } from './registry';
+import { preloadTower } from './parts/EiffelTower';
+
+// The tower is the first thing a guest should see: fetch it (and the street) the moment the engine loads.
+preloadTower();
+if (typeof window !== 'undefined' && window.location.pathname === '/') void sceneLoaders.street();
 export { gfx, sceneLoaders };
 
 const Lazy: Record<string, React.LazyExoticComponent<React.ComponentType>> = {};
 function lazyScene(loc: Location) {
-  const key = loc === 'guestlist' ? 'entrance' : loc;
+  const key = loc === 'guestlist' || loc === 'whispers' ? 'entrance' : loc;
   if (!Lazy[key]) Lazy[key] = lazy(sceneLoaders[loc]);
   return Lazy[key];
 }
@@ -162,7 +167,7 @@ function SceneSwitch() {
   const Scene = lazyScene(scene);
   return (
     <Suspense fallback={null}>
-      <Scene key={scene === 'guestlist' ? 'entrance' : scene} />
+      <Scene key={scene === 'guestlist' || scene === 'whispers' ? 'entrance' : scene} />
     </Suspense>
   );
 }
@@ -170,6 +175,7 @@ function SceneSwitch() {
 export default function WorldCanvas() {
   const quality = useStore((s) => s.quality);
   const panelOpen = useStore((s) => s.panelOpen);
+  const wallOpen = useStore((s) => s.wallOpen);
   // On phones, freeze the world while a form is open so typing stays instant.
   const small = typeof window !== 'undefined' && window.innerWidth < 640;
   const [degraded, setDegraded] = useState(false);
@@ -179,7 +185,7 @@ export default function WorldCanvas() {
       className="!fixed inset-0"
       // the canvas owns its gestures: the browser must not steal swipes for scrolling or zoom
       style={{ touchAction: 'none' }}
-      frameloop={small && panelOpen ? 'demand' : 'always'}
+      frameloop={(small && panelOpen) || wallOpen ? 'demand' : 'always'}
       dpr={high ? [1.5, 2] : [1.25, 1.75]}
       gl={{ antialias: true, powerPreference: 'high-performance', stencil: false }}
       shadows={high}

@@ -5,6 +5,8 @@ import * as THREE from 'three';
 import { Haussmann } from '../parts/Haussmann';
 import { MergeStatic } from '../parts/MergeStatic';
 import { EiffelTower } from '../parts/EiffelTower';
+import { RedCarpet } from '../parts/RedCarpet';
+import { store } from '../../lib/store';
 import { Candle, Halo, NightSky, Petals, Rain } from '../parts/Atmosphere';
 import { INVITE_POS, Invitation3D, useFontsReady } from '../parts/Invitation3D';
 import { awning, cobbleNormal, cobbleRoughness, cobblestones, glow, limestone, marble, textTexture } from '../textures';
@@ -523,6 +525,11 @@ function KeyLight({ enabled }: { enabled: boolean }) {
 }
 
 export default function ParisStreet() {
+  // tell the shell the street is on screen, so the gold tower loader hands over to it
+  useEffect(() => {
+    let r = requestAnimationFrame(() => (r = requestAnimationFrame(() => store.set({ streetReady: true }))));
+    return () => cancelAnimationFrame(r);
+  }, []);
   const high = useStore((s) => s.quality) === 'high';
   const cob = useMemo(() => cobblestones(), []);
   const rough = useMemo(() => cobbleRoughness(), []);
@@ -557,7 +564,7 @@ export default function ParisStreet() {
       <fogExp2 attach="fog" args={['#2e2238', 0.02]} />
       <NightSky />
       {/* cool midnight fill vs. warm practicals */}
-      <hemisphereLight args={['#7a6496', '#3a2420', 1.0]} />
+      <hemisphereLight args={['#9a7aa8', '#4a2a24', 1.25]} />
       <directionalLight position={[60, 80, -120]} color="#c8b0e8" intensity={0.55} />
       <KeyLight enabled={high} />
 
@@ -643,14 +650,17 @@ export default function ParisStreet() {
       </group>
 
       <SkyFarewell />
+      {/* the red-carpet arrival: from the invitation down the middle of the street toward the tower */}
+      <RedCarpet from={13} to={-24} head={INVITE_POS[2]} x={0.3} />
       <InvitationTable position={[INVITE_POS[0], 0, INVITE_POS[2]]} />
       <Invitation3D position={INVITE_POS} />
 
       {/* three rain layers: far (fine, dense, faint), mid, near (sparse, long, fast) */}
-      <Rain count={high ? 2600 : 1200} area={[18, 16, 40]} center={[0, 0, -22]} speed={13} length={0.35} opacity={0.05} lamps={LAMPS} />
-      <Rain count={high ? 1300 : 600} area={[14, 10, 14]} center={[0, 0, -2]} speed={16} length={0.55} opacity={0.065} lamps={LAMPS} />
-      <Rain count={high ? 160 : 80} area={[6, 6, 3]} center={[0.6, 0, 6.2]} speed={20} length={0.9} opacity={0.05} lamps={LAMPS} />
-      <Petals count={high ? 40 : 20} area={[10, 6, 14]} center={[0, 0.3, 1]} />
+      {/* prom night, not a storm: the last of an evening shower, caught in the lamplight */}
+      <Rain count={high ? 520 : 260} area={[18, 16, 40]} center={[0, 0, -22]} speed={12} length={0.3} opacity={0.032} lamps={LAMPS} />
+      <Petals count={high ? 34 : 18} area={[10, 6, 14]} center={[0, 0.3, 1]} />
+      {/* a few drifting flecks of gold, like confetti from the party ahead */}
+      <Petals count={high ? 22 : 12} area={[9, 5, 12]} center={[0, 1.2, 0]} color="#e8c27a" />
     </>
   );
 }

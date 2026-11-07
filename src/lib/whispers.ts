@@ -32,7 +32,7 @@ export const whispers = {
   async load() {
     whispers.set({ loading: true, error: null });
     try {
-      const list = await api.whispers(s.filter, 80, 0, s.search);
+      const list = await api.whispers(s.filter, 400, 0, s.search);
       whispers.set({ list, loading: false });
     } catch (e: any) {
       whispers.set({ loading: false, error: e?.message ?? 'error' });

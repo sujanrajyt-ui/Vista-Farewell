@@ -171,7 +171,7 @@ function cardTexture() {
   x.arc(540, 380, 7, 0, Math.PI * 2);
   x.fillStyle = '#b38a4a';
   x.fill();
-  center('A Night in Paris', '86px "Pinyon Script", cursive', '#2a1d1a', 470);
+  center('Prom in Paris', '86px "Pinyon Script", cursive', '#2a1d1a', 470);
   center('THE FINAL BALL OF OUR YEAR', '500 22px "DM Sans", sans-serif', '#8a6a48', 600, 8);
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;

@@ -115,11 +115,11 @@ function Ambient({ subtitle }: { subtitle?: string }) {
   const site = (import.meta.env.VITE_SITE_URL as string) || location.origin;
   return (
     <div className="flex h-full flex-col items-center justify-center text-center">
-      <p className="font-sans text-sm uppercase tracking-[0.5em] text-champagne">A Night in Paris</p>
+      <p className="font-sans text-sm uppercase tracking-[0.5em] text-champagne">Prom in Paris</p>
       <h1 className="mt-4 font-display text-[8vw] font-normal leading-none tracking-[0.08em]" style={{ textShadow: '0 10px 60px rgba(0,0,0,.7)' }}>
         THE LAST WALTZ
       </h1>
-      <p className="mt-6 font-serif text-[2.2vw] italic text-ivory/85">{subtitle ?? 'A night in Paris. A thousand memories. One last dance.'}</p>
+      <p className="mt-6 font-serif text-[2.2vw] italic text-ivory/85">{subtitle ?? 'A night of elegance. A lifetime of memories.'}</p>
       <p className="mt-10 font-sans text-[1vw] uppercase tracking-[0.3em] text-ivory/60">{site.replace(/^https?:\/\//, '')}</p>
     </div>
   );
@@ -137,7 +137,7 @@ function WhisperWall() {
     const t = setInterval(() => setI((x) => x + 1), 9000);
     return () => clearInterval(t);
   }, []);
-  if (!pool.length) return <Ambient subtitle="The Whispering Walls are listening…" />;
+  if (!pool.length) return <Ambient subtitle="The Whisper Wall is listening…" />;
   const w = pool[i % pool.length];
   const cat = WHISPER_CATEGORIES.find((c) => c.id === w.category)!;
   return (
@@ -267,7 +267,7 @@ function FinalWaltz({ musicUrl, audioOk }: { musicUrl: string | null; audioOk: b
   useEffect(() => {
     if (audioOk && musicUrl && audio.current) audio.current.play().catch(() => {});
   }, [audioOk, musicUrl]);
-  const lines = ['WE CAME HERE AS STRANGERS.', 'WE LEAVE AS MEMORIES.', 'THE LAST WALTZ.', 'UNE NUIT À PARIS.'];
+  const lines = ['WE CAME HERE AS STRANGERS.', 'WE LEAVE AS MEMORIES.', 'THE LAST WALTZ.', 'PROM IN PARIS.'];
   return (
     <div className="absolute inset-0">
       {musicUrl && <audio ref={audio} src={musicUrl} loop={false} preload="auto" />}

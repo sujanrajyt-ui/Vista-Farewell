@@ -18,7 +18,8 @@ function veil(to: number, duration: number) {
   });
 }
 
-const sameRoom = (a: Location, b: Location) => ['entrance', 'guestlist'].includes(a) && ['entrance', 'guestlist'].includes(b);
+const HALL: Location[] = ['entrance', 'guestlist', 'whispers'];
+const sameRoom = (a: Location, b: Location) => HALL.includes(a) && HALL.includes(b);
 let busy = false;
 
 export async function travel(to: Location) {
@@ -37,8 +38,13 @@ export async function travel(to: Location) {
     }
     const loading = sceneLoaders[to]();
     if (!reduced) {
-      const portal = from === 'entrance' || from === 'guestlist' ? ENTRANCE_PORTALS[to] : null;
-      if (portal) rigTo(portal, 1.3, 'power2.in');
+      const portal = HALL.includes(from) ? ENTRANCE_PORTALS[to] : null;
+      if (portal && to === 'ballroom') {
+        // up the stairs while the doors swing open, then through them
+        store.set({ doorsOpen: true });
+        rigTo(portal, 2.6, 'power2.inOut');
+        await new Promise((r) => setTimeout(r, 1700));
+      } else if (portal) rigTo(portal, 1.3, 'power2.in');
       else {
         const d = [rig.target.x - rig.pos.x, rig.target.y - rig.pos.y, rig.target.z - rig.pos.z];
         const k = 3 / (Math.hypot(d[0], d[1], d[2]) || 1);

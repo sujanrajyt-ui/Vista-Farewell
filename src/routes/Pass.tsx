@@ -122,7 +122,7 @@ export default function Pass() {
                   <span className="font-display text-[22px] italic leading-none text-[#f1d3c8]/90">W</span>
                 </div>
                 <h1 className="font-display text-[22px] uppercase leading-none tracking-[0.16em] text-ink sm:text-[26px] sm:tracking-[0.18em]">The Last Waltz</h1>
-                <p className="mt-1 font-script text-[30px] leading-tight text-burgundy">A Night in Paris</p>
+                <p className="mt-1 font-script text-[30px] leading-tight text-burgundy">Prom in Paris</p>
                 <div className="mx-auto my-3 h-px w-16 bg-champagne" aria-hidden />
                 <p className="font-sans text-[10px] uppercase tracking-[0.3em] text-ink/55">Invitation for</p>
                 <h2 className="mt-1 font-serif text-[34px] font-medium leading-tight text-ink">{pass.full_name}</h2>
@@ -317,7 +317,7 @@ async function drawAndDownload(pass: PassT, qrUrl: string) {
   (g as any).letterSpacing = '0px';
   g.fillStyle = '#8B2332';
   g.font = '84px "Pinyon Script", cursive';
-  g.fillText('A Night in Paris', mid, top + 225);
+  g.fillText('Prom in Paris', mid, top + 225);
   g.fillStyle = '#C9A66B';
   g.fillRect(mid - 70, top + 262, 140, 3);
 

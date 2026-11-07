@@ -1,64 +1,150 @@
+// THE GRAND VESTIBULE: the Gallery of a Thousand Goodbyes.
+// A cream-limestone hôtel particulier hall dressed for one night: gilt lettering on the
+// farewell wall above the ballroom doors, gallery walls of framed photographs and
+// Parisian artwork, mirrors, sconces, roses, and the Whisper Wall's notice board by
+// the stairs. Every number and photograph shown here comes from the database.
 import { MeshReflectorMaterial } from '@react-three/drei';
-import { useLayoutEffect, useMemo, useRef } from 'react';
+import { useThree } from '@react-three/fiber';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
-import { Chandelier, Column, Candle, Halo, Petals } from '../parts/Atmosphere';
+import { Candle, Halo, Petals } from '../parts/Atmosphere';
+import { CrystalChandelier } from '../parts/CrystalChandelier';
+import { BallroomDoorway, DOORWAY } from '../parts/BallroomDoorway';
 import { Curtain, GrandDoor, Plaque } from '../parts/Furnishings';
+import { CandleCluster, FarewellLettering, Frame, Inscription, Mirror, NewelLamp, PanelMoulding, Pilaster, RoseArrangement, Sconce, WhisperBoard, mats, type BoardNote, type FrameContent } from '../parts/Gallery';
+import { MergeStatic } from '../parts/MergeStatic';
+import { useFontsReady } from '../parts/Invitation3D';
 import { marble, parchment, walnut } from '../textures';
-import { navRef, useStore } from '../../lib/store';
+import { navRef, store, useStore } from '../../lib/store';
+import { api } from '../../lib/api';
+import { canvas, coffers, creamStone, rng, tex, useWarmEnvironment } from '../hall';
 
-/** Ivory boiserie — painted panelling with gilt mouldings, generated once. */
-function boiserie() {
-  const c = document.createElement('canvas');
-  c.width = 512;
-  c.height = 512;
-  const x = c.getContext('2d')!;
-  x.fillStyle = '#d9cdb7';
-  x.fillRect(0, 0, 512, 512);
-  const g = x.createLinearGradient(0, 0, 0, 512);
-  g.addColorStop(0, 'rgba(0,0,0,0.25)');
-  g.addColorStop(0.5, 'rgba(0,0,0,0)');
-  g.addColorStop(1, 'rgba(0,0,0,0.2)');
-  x.fillStyle = g;
-  x.fillRect(0, 0, 512, 512);
-  const panel = (px: number, py: number, w: number, h: number) => {
-    x.strokeStyle = 'rgba(160,120,60,0.9)';
-    x.lineWidth = 3;
-    x.strokeRect(px, py, w, h);
-    x.strokeStyle = 'rgba(255,240,210,0.5)';
-    x.lineWidth = 1;
-    x.strokeRect(px + 3, py + 3, w - 6, h - 6);
-    // rounded inner corners
-    x.strokeStyle = 'rgba(160,120,60,0.7)';
-    x.lineWidth = 1.5;
-    for (const [cx, cy] of [
-      [px + 14, py + 14],
-      [px + w - 14, py + 14],
-      [px + 14, py + h - 14],
-      [px + w - 14, py + h - 14],
-    ])
-      x.strokeRect(cx - 5, cy - 5, 10, 10);
-  };
-  panel(40, 40, 432, 280);
-  panel(40, 360, 432, 120);
-  const t = new THREE.CanvasTexture(c);
-  t.colorSpace = THREE.SRGBColorSpace;
-  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+const HW = 6.8; // half width of the hall
+const ZF = 17; // front wall
+const ZB = -19.95; // farewell wall
+const CEIL = 17;
+const LANDING = -13; // front edge of the landing (4 m up)
+
+/* ───────────── surfaces ───────────── */
+
+/** Cream marble floor with cabochon inlays, a rosso border, a central allée to the stairs
+ * and a compass-rose medallion. The canvas spans the whole floor (13.6 m × 30 m). */
+function vestibuleFloor() {
+  const W = 1024;
+  const L = 30;
+  const scale = W / (HW * 2); // px per metre
+  const H = Math.round(L * scale);
+  const [c, x] = canvas(W, H);
+  const r = rng(4);
+  // marble field: tile the veined ivory marble
+  const ivory = (marble('ivory') as THREE.CanvasTexture).image as HTMLCanvasElement;
+  for (let y = 0; y < H; y += 300) for (let px = 0; px < W; px += 300) x.drawImage(ivory, px, y, 300, 300);
+  x.fillStyle = 'rgba(240,230,210,0.25)';
+  x.fillRect(0, 0, W, H);
+  // big slabs set on the diagonal with small dark cabochons where they meet
+  const tile = 1.15 * scale;
+  x.strokeStyle = 'rgba(110,90,65,0.35)';
+  x.lineWidth = 1.2;
+  x.save();
+  x.translate(W / 2, 0);
+  x.rotate(Math.PI / 4);
+  for (let i = -60; i < 60; i++) {
+    x.beginPath();
+    x.moveTo(i * tile, -3000);
+    x.lineTo(i * tile, 3000);
+    x.stroke();
+    x.beginPath();
+    x.moveTo(-3000, i * tile);
+    x.lineTo(3000, i * tile);
+    x.stroke();
+  }
+  for (let i = -60; i < 60; i++)
+    for (let j = -60; j < 60; j++) {
+      const cx = i * tile;
+      const cy = j * tile;
+      x.fillStyle = (i + j) % 2 ? '#2a2224' : '#5a1d24';
+      x.fillRect(cx - 7, cy - 7, 14, 14);
+    }
+  x.restore();
+  // the allée: a cream band with rosso and brass lines, leading the eye to the stairs
+  const allee = 3.4 * scale;
+  const ax = W / 2 - allee / 2;
+  x.fillStyle = 'rgba(236,226,206,0.92)';
+  x.fillRect(ax, 0, allee, H);
+  for (let y = 0; y < H; y += 0.85 * scale) {
+    x.strokeStyle = 'rgba(120,95,70,0.25)';
+    x.beginPath();
+    x.moveTo(ax, y);
+    x.lineTo(ax + allee, y);
+    x.stroke();
+  }
+  for (const [off, col, w] of [
+    [0, '#5a1d24', 10],
+    [14, '#c9a66b', 3],
+  ] as const) {
+    x.fillStyle = col;
+    x.fillRect(ax - off - w, 0, w, H);
+    x.fillRect(ax + allee + off, 0, w, H);
+  }
+  // perimeter border in rosso with a brass fillet
+  const b = 0.42 * scale;
+  x.fillStyle = '#5a1d24';
+  x.fillRect(0, 0, b, H);
+  x.fillRect(W - b, 0, b, H);
+  x.fillStyle = '#c9a66b';
+  x.fillRect(b, 0, 3, H);
+  x.fillRect(W - b - 3, 0, 3, H);
+  // compass-rose medallion (world z = 1.5 → canvas y from the far end at z = -13)
+  const my = (1.5 - -13) * scale;
+  const mx = W / 2;
+  const R = 1.55 * scale;
+  x.fillStyle = '#5a1d24';
+  x.beginPath();
+  x.arc(mx, my, R, 0, Math.PI * 2);
+  x.fill();
+  x.fillStyle = '#efe5d2';
+  x.beginPath();
+  x.arc(mx, my, R - 12, 0, Math.PI * 2);
+  x.fill();
+  x.strokeStyle = '#c9a66b';
+  x.lineWidth = 3;
+  x.beginPath();
+  x.arc(mx, my, R - 18, 0, Math.PI * 2);
+  x.stroke();
+  for (let k = 0; k < 16; k++) {
+    const a = (k / 16) * Math.PI * 2;
+    const long = k % 2 === 0;
+    const len = long ? R - 22 : (R - 22) * 0.62;
+    x.fillStyle = k % 4 === 0 ? '#3a2a24' : long ? '#b08850' : '#7a2a32';
+    x.beginPath();
+    x.moveTo(mx + Math.cos(a) * len, my + Math.sin(a) * len);
+    x.lineTo(mx + Math.cos(a + 0.2) * 22, my + Math.sin(a + 0.2) * 22);
+    x.lineTo(mx, my);
+    x.lineTo(mx + Math.cos(a - 0.2) * 22, my + Math.sin(a - 0.2) * 22);
+    x.fill();
+  }
+  x.fillStyle = '#c9a66b';
+  x.beginPath();
+  x.arc(mx, my, 14, 0, Math.PI * 2);
+  x.fill();
+  const t = tex(c);
+  t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;
   return t;
 }
 
-/** Central grand staircase: solid marble steps (no gaps), a carpet runner, brass rods,
- * balusters that stand on each step and meet a rail computed from the same slope. */
+/* ───────────── the staircase (unchanged geometry, now inside a narrower hall) ───────────── */
+
 function Staircase({ high }: { high: boolean }) {
   const steps = 16;
   const rise = 0.25;
   const run = 0.5;
   const width = 5.6;
-  const zTop = -13; // the top step meets the landing here
+  const zTop = LANDING;
   const zBottom = -5;
   const rail = useMemo(() => {
-    const dz = zBottom - zTop; // positive run, 8 m
+    const dz = zBottom - zTop;
     const slope = (steps * rise) / dz;
-    const yAt = (z: number) => (zBottom - z) * slope + 1.0; // height rises as z decreases
+    const yAt = (z: number) => (zBottom - z) * slope + 1.0;
     return { slope, yAt };
   }, []);
   const marb = useMemo(() => marble('ivory'), []);
@@ -66,7 +152,16 @@ function Staircase({ high }: { high: boolean }) {
   const balusterX = width / 2 - 0.25;
   const railLen = Math.hypot(steps * run, steps * rise) + 0.2;
   const railAng = Math.atan2(steps * rise, steps * run);
-    return (
+  const stringer = useMemo(() => {
+    const shape = new THREE.Shape();
+    const len = zBottom - zTop;
+    shape.moveTo(0, 0);
+    shape.lineTo(len, 0);
+    shape.lineTo(len, steps * rise);
+    shape.closePath();
+    return new THREE.ExtrudeGeometry(shape, { depth: 0.22, bevelEnabled: false });
+  }, []);
+  return (
     <group>
       {Array.from({ length: steps }).map((_, i) => {
         const h = (i + 1) * rise;
@@ -77,19 +172,16 @@ function Staircase({ high }: { high: boolean }) {
               <boxGeometry args={[width, h, run]} />
               <meshStandardMaterial map={marb} color="#efe6d6" roughness={0.3} />
             </mesh>
-            {/* carpet runner on the tread */}
             <mesh position={[0, h + 0.006, zc]}>
-              <boxGeometry args={[1.5, 0.012, run * 0.98]} />
+              <boxGeometry args={[1.6, 0.012, run * 0.98]} />
               <meshStandardMaterial map={runner} color="#6d1724" roughness={0.9} />
             </mesh>
-            {/* brass stair rods at the back of each tread */}
             {[-1, 1].map((sd) => (
-              <mesh key={sd} position={[sd * 0.9, h + 0.012, zc]} rotation={[0, 0, 0]}>
-                <cylinderGeometry args={[0.008, 0.008, 1.0, 6]} />
+              <mesh key={sd} position={[sd * 0.86, h + 0.014, zc - run * 0.44]} rotation={[0, 0, Math.PI / 2]}>
+                <cylinderGeometry args={[0.01, 0.01, 0.12, 6]} />
                 <meshStandardMaterial color="#d8b878" metalness={1} roughness={0.25} />
               </mesh>
             ))}
-            {/* balusters on the outer edge of each tread, reaching the rail */}
             {[-1, 1].map((sd) => {
               const top = rail.yAt(zc);
               const len = top - h;
@@ -103,46 +195,24 @@ function Staircase({ high }: { high: boolean }) {
           </group>
         );
       })}
-      {/* solid stone side panels (stringers) so the staircase has closed sides */}
-      {[-1, 1].map((sd) => {
-        const run = zBottom - zTop; // 8 m of run
-        const shape = new THREE.Shape();
-        shape.moveTo(0, 0);
-        shape.lineTo(run, 0);
-        shape.lineTo(run, steps * rise);
-        shape.closePath();
-        const geo = new THREE.ExtrudeGeometry(shape, { depth: 0.22, bevelEnabled: false });
-        return (
-          <mesh
-            key={`str${sd}`}
-            geometry={geo}
-            position={[sd > 0 ? width / 2 : -width / 2 - 0.22, 0, zBottom]}
-            rotation={[0, Math.PI / 2, 0]}
-            castShadow={high}
-            receiveShadow
-          >
-            <meshStandardMaterial map={marb} color="#e4d9c4" roughness={0.35} />
-          </mesh>
-        );
-      })}
-      {/* handrails follow the exact slope of the steps */}
       {[-1, 1].map((sd) => (
-        <mesh
-          key={`rail${sd}`}
-          position={[sd * balusterX, rail.yAt((zBottom + zTop) / 2) + 0.0, (zBottom + zTop) / 2]}
-          rotation={[railAng, 0, 0]}
-        >
+        <mesh key={`str${sd}`} geometry={stringer} position={[sd > 0 ? width / 2 : -width / 2 - 0.22, 0, zBottom]} rotation={[0, Math.PI / 2, 0]} castShadow={high} receiveShadow>
+          <meshStandardMaterial map={marb} color="#e4d9c4" roughness={0.35} />
+        </mesh>
+      ))}
+      {[-1, 1].map((sd) => (
+        <mesh key={`rail${sd}`} position={[sd * balusterX, rail.yAt((zBottom + zTop) / 2), (zBottom + zTop) / 2]} rotation={[railAng, 0, 0]}>
           <boxGeometry args={[0.13, 0.13, railLen]} />
           <meshStandardMaterial map={walnut()} color="#9a6a40" roughness={0.3} emissive="#2a1606" emissiveIntensity={0.3} />
         </mesh>
       ))}
-      {/* landing */}
-      <mesh position={[0, 2, -16.1]} receiveShadow>
-        <boxGeometry args={[18, 4, 6.2]} />
+      {/* landing: a stone platform the full width of the hall */}
+      <mesh position={[0, 2, (LANDING + ZB) / 2]} receiveShadow>
+        <boxGeometry args={[HW * 2, 4, LANDING - ZB]} />
         <meshStandardMaterial map={marb} color="#e9e0cf" roughness={0.3} />
       </mesh>
-      <mesh position={[0, 4.01, -15.6]} rotation={[-Math.PI / 2, 0, 0]}>
-        <planeGeometry args={[3, 5.4]} />
+      <mesh position={[0, 4.01, (LANDING + ZB) / 2 + 0.4]} rotation={[-Math.PI / 2, 0, 0]}>
+        <planeGeometry args={[3.2, LANDING - ZB - 0.8]} />
         <meshStandardMaterial color="#6d1724" roughness={0.9} />
       </mesh>
       {/* newel posts with lamp globes */}
@@ -152,16 +222,75 @@ function Staircase({ high }: { high: boolean }) {
             <boxGeometry args={[0.36, 1.4, 0.36]} />
             <meshStandardMaterial map={marb} color="#e7dcc8" roughness={0.3} />
           </mesh>
-          <mesh position={[0, 1.9, 0]}>
-            <cylinderGeometry args={[0.05, 0.08, 1.0, 10]} />
-            <meshStandardMaterial color="#c9a66b" metalness={1} roughness={0.3} />
+          {/* moulded cap on the post, then the bronze candelabrum */}
+          <mesh position={[0, 1.43, 0]}>
+            <boxGeometry args={[0.44, 0.06, 0.44]} />
+            <meshStandardMaterial map={marb} color="#e2d6c0" roughness={0.3} />
           </mesh>
-          <mesh position={[0, 2.5, 0]}>
-            <sphereGeometry args={[0.18, 20, 16]} />
-            <meshBasicMaterial color="#ffe0b0" toneMapped={false} />
+          <NewelLamp position={[0, 1.46, 0]} />
+        </group>
+      ))}
+    </group>
+  );
+}
+
+/** Stone balustrade along the landing's edge, either side of the stairs. */
+function LandingBalustrade() {
+  const ref = useRef<THREE.InstancedMesh>(null!);
+  const marb = useMemo(() => marble('ivory'), []);
+  const xs = useMemo(() => {
+    const out: number[] = [];
+    for (let x = 3.35; x <= HW - 0.25; x += 0.3) out.push(x, -x);
+    return out;
+  }, []);
+  const geo = useMemo(
+    () =>
+      new THREE.LatheGeometry(
+        [
+          [0, 0],
+          [0.07, 0],
+          [0.07, 0.06],
+          [0.05, 0.1],
+          [0.09, 0.3],
+          [0.05, 0.5],
+          [0.045, 0.62],
+          [0.07, 0.66],
+          [0.07, 0.72],
+          [0, 0.72],
+        ].map(([a, b]) => new THREE.Vector2(a, b)),
+        12,
+      ),
+    [],
+  );
+  useLayoutEffect(() => {
+    const o = new THREE.Object3D();
+    xs.forEach((x, i) => {
+      o.position.set(x, 4.12, LANDING - 0.2);
+      o.updateMatrix();
+      ref.current.setMatrixAt(i, o.matrix);
+    });
+    ref.current.instanceMatrix.needsUpdate = true;
+  }, [xs]);
+  return (
+    <group>
+      <instancedMesh ref={ref} args={[geo, undefined, xs.length]}>
+        <meshStandardMaterial map={marb} color="#efe6d6" roughness={0.35} />
+      </instancedMesh>
+      {[-1, 1].map((s) => (
+        <group key={s}>
+          <mesh position={[s * (3.2 + (HW - 3.2) / 2), 4.06, LANDING - 0.2]}>
+            <boxGeometry args={[HW - 3.2, 0.12, 0.26]} />
+            <meshStandardMaterial map={marb} color="#e2d7c2" roughness={0.35} />
           </mesh>
-          <Halo position={[0, 2.5, 0]} scale={2.0} opacity={0.6} />
-          <pointLight position={[0, 2.5, 0.4]} intensity={5} distance={8} color="#ffc27a" />
+          <mesh position={[s * (3.2 + (HW - 3.2) / 2), 4.9, LANDING - 0.2]}>
+            <boxGeometry args={[HW - 3.2, 0.12, 0.3]} />
+            <meshStandardMaterial map={marb} color="#e2d7c2" roughness={0.35} />
+          </mesh>
+          {/* end pedestal by the stair head */}
+          <mesh position={[s * 3.1, 4.5, LANDING - 0.2]}>
+            <boxGeometry args={[0.34, 1.0, 0.34]} />
+            <meshStandardMaterial map={marb} color="#e7dcc8" roughness={0.3} />
+          </mesh>
         </group>
       ))}
     </group>
@@ -180,7 +309,6 @@ function GuestLectern() {
         <boxGeometry args={[0.8, 0.05, 0.6]} />
         <meshStandardMaterial map={walnut()} color="#5a3220" roughness={0.3} />
       </mesh>
-      {/* open guestbook */}
       <group position={[0, 1.2, 0.05]} rotation={[-0.35, 0, 0]}>
         {[-1, 1].map((s) => (
           <mesh key={s} position={[s * 0.17, 0.012, 0]} rotation={[0, 0, s * -0.06]}>
@@ -188,11 +316,10 @@ function GuestLectern() {
             <meshStandardMaterial map={pages} roughness={0.85} />
           </mesh>
         ))}
-        <mesh position={[0, 0.0, 0]}>
+        <mesh>
           <boxGeometry args={[0.72, 0.012, 0.5]} />
           <meshStandardMaterial color="#5e1420" roughness={0.6} />
         </mesh>
-        {/* quill */}
         <mesh position={[0.22, 0.05, 0.05]} rotation={[0.2, 0.5, 1.2]}>
           <coneGeometry args={[0.02, 0.36, 6]} />
           <meshStandardMaterial color="#f3ebdd" roughness={0.8} />
@@ -203,80 +330,316 @@ function GuestLectern() {
   );
 }
 
+/** Walnut console with a marble top, against the right wall under the mirror. */
+function Console({ position }: { position: [number, number, number] }) {
+  const m = mats();
+  const marb = useMemo(() => marble('rosso'), []);
+  return (
+    <group position={position} rotation={[0, -Math.PI / 2, 0]}>
+      <mesh position={[0, 0.92, 0]}>
+        <boxGeometry args={[1.9, 0.06, 0.5]} />
+        <meshStandardMaterial map={marb} roughness={0.25} />
+      </mesh>
+      <mesh position={[0, 0.8, 0.02]} material={m.gilt}>
+        <boxGeometry args={[1.8, 0.18, 0.44]} />
+      </mesh>
+      {[-0.8, 0.8].map((x) => (
+        <mesh key={x} position={[x, 0.4, 0.12]} rotation={[0.12, 0, 0]} material={m.gilt}>
+          <cylinderGeometry args={[0.03, 0.05, 0.8, 8]} />
+        </mesh>
+      ))}
+    </group>
+  );
+}
+
+/* ───────────── the hall ───────────── */
+
+interface GalleryPhoto {
+  url: string;
+}
+
+// Frame slots in the order guests see them: landing first, then along the stairs, then near the door.
+const SLOTS: { pos: [number, number, number]; side: -1 | 1; maxW: number; maxH: number; art: string; velvet?: boolean }[] = [
+  { pos: [-HW + 0.06, 8.7, -16.4], side: -1, maxW: 2.9, maxH: 3.4, art: 'nocturne', velvet: true },
+  { pos: [HW - 0.06, 8.7, -16.4], side: 1, maxW: 2.9, maxH: 3.4, art: 'programme', velvet: true },
+  { pos: [-HW + 0.06, 6.1, -8.8], side: -1, maxW: 3.4, maxH: 3.0, art: 'bridge' },
+  { pos: [HW - 0.06, 6.1, -8.8], side: 1, maxW: 3.4, maxH: 3.0, art: 'rooftops' },
+  { pos: [-HW + 0.06, 5.0, 4.15], side: -1, maxW: 2.9, maxH: 3.4, art: 'rosesBurgundy' },
+  { pos: [HW - 0.06, 5.0, 4.15], side: 1, maxW: 3.4, maxH: 3.0, art: 'plan' },
+  { pos: [-HW + 0.06, 5.1, -0.85], side: -1, maxW: 1.5, maxH: 1.9, art: 'waltzScore' },
+  { pos: [-HW + 0.06, 5.1, -3.0], side: -1, maxW: 1.5, maxH: 1.9, art: 'rosesIvory' },
+];
+
+// Bays between pilasters on each side wall (z from → to, floor height).
+const BAYS: { z0: number; z1: number; floor: number }[] = [
+  { z0: 13, z1: 7.5, floor: 0 },
+  { z0: 7.5, z1: 0.8, floor: 0 },
+  { z0: 0.8, z1: -4.6, floor: 0 },
+  { z0: -4.6, z1: LANDING, floor: 0 },
+  { z0: LANDING, z1: ZB, floor: 4 },
+];
+
 export default function GrandEntrance() {
   const high = useStore((s) => s.quality) === 'high';
-  const floor = useMemo(() => {
-    const t = marble('ivory', true).clone();
-    t.repeat.set(7, 9);
-    t.needsUpdate = true;
-    return t;
+  // web fonts only style a few canvas textures; never hold the room back for them
+  const fontsLoaded = useFontsReady();
+  const [fontWait, setFontWait] = useState(true);
+  useEffect(() => {
+    const t = window.setTimeout(() => setFontWait(false), 900);
+    return () => clearTimeout(t);
   }, []);
-  const walls = useMemo(() => {
-    const t = boiserie();
-    t.repeat.set(6, 2);
-    return t;
-  }, []);
+  const fontsReady = fontsLoaded || !fontWait;
+  const [boardNotes, setBoardNotes] = useState<BoardNote[] | null>(null);
+  const [photos, setPhotos] = useState<GalleryPhoto[]>([]);
   const go = navRef.go;
-  const columnMarble = marble('ivory');
+  useWarmEnvironment();
+  // back in the hall: the doors settle to ajar again
+  useEffect(() => {
+    store.set({ doorsOpen: false });
+  }, []);
+
+  useEffect(() => {
+    let alive = true;
+    // the newest approved whispers, pinned to the board as they were written
+    api
+      .whispers(null, 12, 0)
+      .then((list) => alive && setBoardNotes(list.map((w) => ({ id: w.id, body: w.body, to_name: w.to_name, category: w.category }))))
+      .catch(() => alive && setBoardNotes([]));
+    // real batch photographs for the frames: featured first, then the newest
+    api
+      .photos()
+      .then((list) => {
+        if (!alive) return;
+        const sorted = [...list].sort((a, b) => Number(b.featured) - Number(a.featured) || b.created_at.localeCompare(a.created_at));
+        setPhotos(sorted.slice(0, SLOTS.length).map((p) => ({ url: (high ? p.url : p.thumb) ?? p.url })));
+      })
+      .catch(() => alive && setPhotos([]));
+    return () => {
+      alive = false;
+    };
+  }, [high]);
+
+  const floor = useMemo(() => vestibuleFloor(), []);
+  const stone = useMemo(() => creamStone(), []);
+  const ceiling = useMemo(() => coffers([(HW * 2) / 4, (ZF - ZB) / 4]), []);
+  const wallMats = useMemo(() => {
+    const side = stone.clone();
+    side.wrapS = side.wrapT = THREE.RepeatWrapping;
+    side.repeat.set((ZF - ZB) / 3.2, CEIL / 3.2);
+    side.needsUpdate = true;
+    const end = stone.clone();
+    end.wrapS = end.wrapT = THREE.RepeatWrapping;
+    end.repeat.set((HW * 2) / 3.2, CEIL / 3.2);
+    end.needsUpdate = true;
+    const holed = stone.clone();
+    holed.wrapS = holed.wrapT = THREE.RepeatWrapping;
+    holed.repeat.set(1 / 3.2, 1 / 3.2); // ShapeGeometry UVs are in metres
+    holed.needsUpdate = true;
+    return {
+      endHoled: new THREE.MeshStandardMaterial({ map: holed, roughness: 0.82 }),
+      side: new THREE.MeshStandardMaterial({ map: side, roughness: 0.82 }),
+      end: new THREE.MeshStandardMaterial({ map: end, roughness: 0.82 }),
+    };
+  }, [stone]);
+  const endWallGeo = useMemo(() => {
+    const s = new THREE.Shape();
+    s.moveTo(-HW, 0);
+    s.lineTo(HW, 0);
+    s.lineTo(HW, CEIL);
+    s.lineTo(-HW, CEIL);
+    s.closePath();
+    const r = DOORWAY.OPEN_W / 2 + 0.06;
+    const hole = new THREE.Path();
+    hole.moveTo(-r, 4);
+    hole.lineTo(-r, 4 + DOORWAY.LEAF_H);
+    hole.absarc(0, 4 + DOORWAY.LEAF_H, r, Math.PI, 0, true);
+    hole.lineTo(r, 4);
+    hole.closePath();
+    s.holes.push(hole);
+    return new THREE.ShapeGeometry(s, 32);
+  }, []);
+  const skirting = useMemo(() => new THREE.MeshStandardMaterial({ map: marble('rosso'), roughness: 0.3 }), []);
+  const m = mats();
+
+  const frameContent = (i: number): FrameContent => (photos[i] ? { kind: 'photo', url: photos[i].url } : { kind: 'art', name: SLOTS[i].art });
 
   return (
     <>
-      <color attach="background" args={['#1c1216']} />
-      <fog attach="fog" args={['#2a1a1e', 22, 65]} />
-      <hemisphereLight args={['#ffd2b8', '#3a1a20', 0.7]} />
-      <ambientLight intensity={0.08} />
+      <color attach="background" args={['#1c1210']} />
+      <fog attach="fog" args={['#2b1c18', 42, 110]} />
+      <hemisphereLight args={['#ffe2c4', '#3a2420', 0.26]} />
+      <ambientLight intensity={0.05} />
 
-      {/* polished checkerboard marble */}
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0, -4]} receiveShadow>
-        <planeGeometry args={[28, 36]} />
+      {/* ── floor ── */}
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0, (ZF + LANDING) / 2]} receiveShadow>
+        <planeGeometry args={[HW * 2, ZF - LANDING]} />
         {high ? (
-          <MeshReflectorMaterial map={floor} blur={[400, 120]} resolution={512} mixBlur={1} mixStrength={2.2} roughness={0.35} metalness={0.2} mirror={0.6} color="#ffffff" depthScale={0.2} />
+          <MeshReflectorMaterial map={floor} blur={[300, 100]} resolution={512} mixBlur={1} mixStrength={1.4} roughness={0.42} metalness={0.1} mirror={0.45} color="#ffffff" depthScale={0.15} />
         ) : (
-          <meshStandardMaterial map={floor} roughness={0.2} metalness={0.1} />
+          <meshStandardMaterial map={floor} roughness={0.22} metalness={0.05} />
         )}
       </mesh>
-      {/* walls */}
-      {[-1, 1].map((s) => (
-        <mesh key={s} position={[s * 12, 7, -4]} rotation={[0, -s * Math.PI / 2, 0]} receiveShadow>
-          <planeGeometry args={[36, 14]} />
-          <meshStandardMaterial map={walls} roughness={0.7} />
+
+      {/* ── static architecture, batched into a handful of draw calls ── */}
+      <MergeStatic>
+        {/* walls */}
+        {[-1, 1].map((s) => (
+          <mesh key={s} position={[s * HW, CEIL / 2, (ZF + ZB) / 2]} rotation={[0, -s * (Math.PI / 2), 0]} material={wallMats.side} receiveShadow>
+            <planeGeometry args={[ZF - ZB, CEIL]} />
+          </mesh>
+        ))}
+        {/* the farewell wall, with the arched opening to the ballroom cut through it */}
+        <mesh position={[0, 0, ZB]} material={wallMats.endHoled} geometry={endWallGeo} />
+        <mesh position={[0, CEIL / 2, ZF]} rotation={[0, Math.PI, 0]} material={wallMats.end}>
+          <planeGeometry args={[HW * 2, CEIL]} />
         </mesh>
-      ))}
-      <mesh position={[0, 7, -19.95]}>
-        <planeGeometry args={[24, 14]} />
-        <meshStandardMaterial map={walls} roughness={0.7} />
-      </mesh>
-      {/* coffered ceiling hint */}
-      <mesh position={[0, 14, -4]} rotation={[Math.PI / 2, 0, 0]}>
-        <planeGeometry args={[24, 36]} />
-        <meshStandardMaterial color="#2a1a14" roughness={0.9} />
-      </mesh>
-      {/* gilt cornice */}
-      {[-1, 1].map((s) => (
-        <mesh key={`c${s}`} position={[s * 11.85, 12.8, -4]}>
-          <boxGeometry args={[0.35, 0.45, 36]} />
-          <meshStandardMaterial color="#c9a66b" metalness={1} roughness={0.35} />
+        {/* ceiling */}
+        <mesh position={[0, CEIL, (ZF + ZB) / 2]} rotation={[Math.PI / 2, 0, 0]}>
+          <planeGeometry args={[HW * 2, ZF - ZB]} />
+          <meshStandardMaterial map={ceiling} roughness={0.85} />
         </mesh>
-      ))}
+        {/* skirting and chair rail along both side walls, and on the landing */}
+        {[-1, 1].map((s) => (
+          <group key={`sk${s}`}>
+            <mesh position={[s * (HW - 0.04), 0.16, (ZF + LANDING) / 2]} material={skirting}>
+              <boxGeometry args={[0.08, 0.32, ZF - LANDING]} />
+            </mesh>
+            <mesh position={[s * (HW - 0.04), 4.16, (LANDING + ZB) / 2]} material={skirting}>
+              <boxGeometry args={[0.08, 0.32, LANDING - ZB]} />
+            </mesh>
+            <mesh position={[s * (HW - 0.04), 1.05, (ZF + LANDING) / 2]} material={m.paint}>
+              <boxGeometry args={[0.08, 0.08, ZF - LANDING]} />
+            </mesh>
+          </group>
+        ))}
+        {/* cornice: three projecting courses and a gilt bead, all the way round */}
+        {[-1, 1].map((s) => (
+          <group key={`co${s}`}>
+            <mesh position={[s * (HW - 0.12), CEIL - 0.85, (ZF + ZB) / 2]} material={m.paint}>
+              <boxGeometry args={[0.24, 0.3, ZF - ZB]} />
+            </mesh>
+            <mesh position={[s * (HW - 0.12), CEIL - 0.68, (ZF + ZB) / 2]} material={m.gilt}>
+              <boxGeometry args={[0.28, 0.05, ZF - ZB]} />
+            </mesh>
+            <mesh position={[s * (HW - 0.25), CEIL - 0.32, (ZF + ZB) / 2]} material={m.paint}>
+              <boxGeometry args={[0.5, 0.64, ZF - ZB]} />
+            </mesh>
+          </group>
+        ))}
+        <mesh position={[0, CEIL - 0.85, ZB + 0.12]} material={m.paint}>
+          <boxGeometry args={[HW * 2, 0.3, 0.24]} />
+        </mesh>
+        <mesh position={[0, CEIL - 0.68, ZB + 0.14]} material={m.gilt}>
+          <boxGeometry args={[HW * 2, 0.05, 0.28]} />
+        </mesh>
+        <mesh position={[0, CEIL - 0.32, ZB + 0.25]} material={m.paint}>
+          <boxGeometry args={[HW * 2, 0.64, 0.5]} />
+        </mesh>
+        {/* ceiling beams over the coffers */}
+        {[-2.3, 2.3].map((x) => (
+          <mesh key={`bx${x}`} position={[x, CEIL - 0.2, (ZF + ZB) / 2]} material={m.paint}>
+            <boxGeometry args={[0.36, 0.4, ZF - ZB]} />
+          </mesh>
+        ))}
+        {[13, 9, 5, 1, -7, -11, -15].map((z) => (
+          <mesh key={`bz${z}`} position={[0, CEIL - 0.2, z]} material={m.paint}>
+            <boxGeometry args={[HW * 2, 0.4, 0.36]} />
+          </mesh>
+        ))}
+        {/* pilasters dividing the gallery bays */}
+        {[-1, 1].flatMap((s) =>
+          [13, 7.5, 0.8, -4.6, LANDING].map((z) => <Pilaster key={`p${s}${z}`} position={[s * (HW - 0.01), 0, z]} rotationY={-s * (Math.PI / 2)} height={CEIL - 0.95} />),
+        )}
+        {/* moulded panels in every bay */}
+        {[-1, 1].flatMap((s) =>
+          BAYS.map((b, i) => {
+            const len = Math.abs(b.z0 - b.z1) - 1.3;
+            const zc = (b.z0 + b.z1) / 2;
+            const lowerH = b.floor ? 8.6 : 7.4;
+            return (
+              <group key={`bay${s}${i}`}>
+                <PanelMoulding position={[s * (HW - 0.02), b.floor + 1.5 + lowerH / 2, zc]} rotationY={-s * (Math.PI / 2)} width={len} height={lowerH} />
+                {!b.floor && <PanelMoulding position={[s * (HW - 0.02), (9.5 + CEIL - 1.4) / 2, zc]} rotationY={-s * (Math.PI / 2)} width={len} height={CEIL - 1.4 - 9.5} />}
+              </group>
+            );
+          }),
+        )}
+        {/* the farewell wall: door surround with pilasters and an entablature */}
+        {[-1, 1].map((s) => (
+          <Pilaster key={`dp${s}`} position={[s * 2.95, 4, ZB + 0.01]} rotationY={0} height={6.2} width={0.6} />
+        ))}
+        {/* a moulded panel on the landing's face left of the stairs (the Whisper Wall hangs on the right) */}
+        <PanelMoulding position={[-(3.1 + (HW - 3.1) / 2), 2.0, LANDING + 0.01]} rotationY={0} width={HW - 3.1 - 0.6} height={2.9} />
+      </MergeStatic>
 
       <Staircase high={high} />
+      <LandingBalustrade />
 
-      {/* the ballroom doors at the top of the stairs */}
-      <GrandDoor position={[0, 4, -19.75]} width={4.4} height={6.4} label="The Grand Ballroom" onSelect={() => go('ballroom')} />
-      <Curtain position={[-3.8, 8.0, -19.5]} width={2.4} height={8} gather={1} />
-      <Curtain position={[3.8, 8.0, -19.5]} width={2.4} height={8} gather={1} />
+      {/* ── the farewell wall ── */}
+      <BallroomDoorway position={[0, 4, ZB]} onSelect={() => go('ballroom')} />
+      <Curtain position={[-3.75, 7.25, ZB + 0.35]} width={1.3} height={6.5} gather={1} />
+      <Curtain position={[3.75, 7.25, ZB + 0.35]} width={1.3} height={6.5} gather={1} />
+      {<FarewellLettering position={[0, 0, ZB]} top={CEIL - 1.28} />}
+      <pointLight position={[0, CEIL - 3.4, ZB + 3.2]} intensity={18} distance={9} color="#ffd29a" />
+      {/* niches with roses either side of the doors (the doors stay the one focal point) */}
+      {[-1, 1].map((s) => (
+        <group key={`ni${s}`}>
+          <Mirror position={[s * 5.55, 5.0, ZB + 0.06]} width={1.5} height={4.2} niche />
+          <mesh position={[s * 5.55, 6.3, ZB + 0.22]} material={m.gilt}>
+            <boxGeometry args={[1.2, 0.06, 0.34]} />
+          </mesh>
+          <RoseArrangement position={[s * 5.55, 6.33, ZB + 0.25]} base="urn" radius={0.36} count={24} ivory={s < 0 ? 0.3 : 0.5} cascade={-s} seed={11 + s} />
+        </group>
+      ))}
+      {[-1, 1].map((s) => (
+        <Sconce key={`ms${s}`} position={[s * 5.55, 10.4, ZB + 0.06]} light={high} delay={0.5} />
+      ))}
 
-      {/* Whispering Walls — left */}
-      <GrandDoor position={[-11.9, 0, -4]} rotation={[0, Math.PI / 2, 0]} label="The Whispering Walls" onSelect={() => go('whispers')} />
-      <Curtain position={[-11.6, 5.5, -6.3]} rotation={[0, Math.PI / 2, 0]} width={1.6} height={6} />
-      <Curtain position={[-11.6, 5.5, -1.7]} rotation={[0, Math.PI / 2, 0]} width={1.6} height={6} />
-      <Plaque position={[-11.2, 6.0, -4]} fr="The Whispering Walls" en="The Whispering Walls" onSelect={() => go('whispers')} distanceFactor={11} />
+      {/* ── the gallery walls ── */}
+      {SLOTS.map((slot, i) => (
+          <Frame
+            key={i}
+            position={slot.pos}
+            rotationY={-slot.side * (Math.PI / 2)}
+            maxW={slot.maxW}
+            maxH={slot.maxH}
+            content={frameContent(i)}
+            delay={0.7 + i * 0.25}
+            velvetBack={slot.velvet}
+          />
+        ))}
+      {/* sconces on the pilasters; only a few carry real light */}
+      {[-1, 1].flatMap((s) =>
+        [0.8, -4.6, LANDING].map((z, i) => <Sconce key={`sc${s}${z}`} position={[s * (HW - 0.32), z === LANDING ? 10.6 : 5.6, z]} rotationY={-s * (Math.PI / 2)} light={high && i === 2} delay={0.3 + i * 0.3} />),
+      )}
+      {/* sconces climbing with the staircase, either side of the stair paintings */}
+      {[-1, 1].flatMap((s) =>
+        [
+          [-6.3, 4.9],
+          [-11.3, 6.2],
+        ].map(([z, y], i) => <Sconce key={`ss${s}${z}`} position={[s * (HW - 0.06), y, z]} rotationY={-s * (Math.PI / 2)} light={high && i === 0} delay={0.6 + i * 0.3} />),
+      )}
+      {/* the right wall's console and mirror, opposite the two small paintings */}
+      <Console position={[HW - 0.3, 0, -1.9]} />
+      <Mirror position={[HW - 0.05, 1.3, -1.9]} rotationY={-Math.PI / 2} width={1.4} height={3.2} />
+      <RoseArrangement position={[HW - 0.35, 0.95, -1.4]} base="bowl" radius={0.32} count={20} ivory={0.5} cascade={-1} seed={7} />
+      <CandleCluster position={[HW - 0.32, 0.95, -2.55]} light={high} />
 
-      {/* Memory Atelier — right */}
-      <GrandDoor position={[11.9, 0, -4]} rotation={[0, -Math.PI / 2, 0]} label="The Memory Atelier" onSelect={() => go('atelier')} />
-      <Curtain position={[11.6, 5.5, -6.3]} rotation={[0, -Math.PI / 2, 0]} width={1.6} height={6} />
-      <Curtain position={[11.6, 5.5, -1.7]} rotation={[0, -Math.PI / 2, 0]} width={1.6} height={6} />
-      <Plaque position={[11.2, 6.0, -4]} fr="The Memory Atelier" en="Memories & Yearbook" onSelect={() => go('atelier')} distanceFactor={11} />
+      {/* engraved inscriptions */}
+      {fontsReady && (
+        <>
+          <Inscription position={[-(3.1 + (HW - 3.1) / 2), 2.0, LANDING + 0.05]} width={HW - 3.1 - 0.9} height={1.0} lines={['We were young here.']} />
+          <Inscription position={[HW - 0.05, 12.9, -1.9]} rotationY={-Math.PI / 2} width={4.0} height={1.3} lines={['A thousand memories.', 'One last dance.']} />
+          <Inscription position={[-HW + 0.05, 12.9, -8.8]} rotationY={Math.PI / 2} width={6.4} height={0.9} lines={['Some chapters never really end.']} />
+          <Inscription position={[HW - 0.05, 12.9, -8.8]} rotationY={-Math.PI / 2} width={6.4} height={0.9} lines={['Tonight, we meet for one last time.']} />
+        </>
+      )}
+
+      {/* ── flowers: one grand arrangement at the foot of the stairs, a pair by the doors ── */}
+      <RoseArrangement position={[-4.6, 0, -3.4]} base="tall" radius={0.62} count={46} ivory={0.35} cascade={1} seed={3} />
+
+      {/* ── THE WHISPER WALL: mounted on the landing wall right of the stairs, at eye height ── */}
+      {fontsReady && <WhisperBoard position={[3.1 + (HW - 3.1) / 2, 1.85, LANDING + 0.02]} notes={boardNotes} onOpen={() => go('whispers')} />}
 
       {/* guestbook lectern */}
       <group
@@ -291,27 +654,12 @@ export default function GrandEntrance() {
       </group>
       <Plaque position={[-4.6, 2.35, 1.6]} fr="Register" en="Get your invitation pass" onSelect={() => go('guestlist')} distanceFactor={7} />
 
-      {/* colonnade */}
-      {[7, 1, -9].flatMap((z) => [-1, 1].map((s) => <Column key={`${s}${z}`} position={[s * 9.4, 0, z]} height={9.5} marbleMap={columnMarble} />))}
-      {[-1, 1].map((s) => (
-        <Column key={`l${s}`} position={[s * 7.4, 4, -16]} height={6.5} marbleMap={columnMarble} />
-      ))}
-
-      <Chandelier position={[0, 10.5, -3]} scale={1.1} lightIntensity={60} />
-      <Chandelier position={[0, 10.5, 9]} scale={1.0} lightIntensity={25} tiers={2} />
-      {/* wall sconces */}
-      {[-1, 1].flatMap((s) =>
-        [4, -12].map((z) => (
-          <group key={`${s}${z}`} position={[s * 11.8, 5, z]}>
-            <Halo position={[-s * 0.2, 0, 0]} scale={1.8} opacity={0.8} />
-            <mesh position={[-s * 0.2, 0, 0]}>
-              <sphereGeometry args={[0.09, 10, 10]} />
-              <meshBasicMaterial color="#ffd9a0" toneMapped={false} />
-            </mesh>
-          </group>
-        )),
-      )}
-      <Petals count={24} area={[10, 6, 10]} center={[0, 0.5, 2]} color="#a3283a" />
+      {/* one extraordinary chandelier, hung from a ceiling rose */}
+      <mesh position={[0, CEIL - 0.05, -7]} material={m.paint}>
+        <cylinderGeometry args={[0.9, 1.1, 0.1, 40]} />
+      </mesh>
+      <CrystalChandelier position={[0, 0, -7]} ceiling={CEIL - 0.1} drop={1.1} scale={1.35} lightIntensity={30} />
+      <Petals count={10} area={[8, 5, 8]} center={[0, 0.5, 2]} color="#7f1526" />
     </>
   );
 }

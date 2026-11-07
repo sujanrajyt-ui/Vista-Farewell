@@ -1,12 +1,17 @@
 import { MeshReflectorMaterial } from '@react-three/drei';
 import { useFrame, useThree } from '@react-three/fiber';
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import gsap from 'gsap';
-import { Chandelier, Column, Halo, Petals } from '../parts/Atmosphere';
+import { Candle, Column, Halo, Petals } from '../parts/Atmosphere';
+import { Frame, Mirror, PanelMoulding, RoseArrangement, Sconce, getFonts, letterLine, mats } from '../parts/Gallery';
+import { MergeStatic } from '../parts/MergeStatic';
+import { coffers, creamStone, rng, tex, useWarmEnvironment } from '../hall';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { CrystalChandelier } from '../parts/CrystalChandelier';
 import { Curtain } from '../parts/Furnishings';
 import { useFontsReady } from '../parts/Invitation3D';
-import { marble, walnut } from '../textures';
+import { glow, marble, walnut } from '../textures';
 import { useStore } from '../../lib/store';
 import { useAwards } from '../../lib/awards';
 import type { Nominee } from '../../lib/api';
@@ -14,34 +19,6 @@ import { chime } from '../../lib/audio';
 
 const STAGE_Z = -16;
 const STAGE_H = 1.2;
-
-/** Herringbone parquet for the central dance floor. */
-function parquet() {
-  const c = document.createElement('canvas');
-  c.width = c.height = 512;
-  const x = c.getContext('2d')!;
-  x.fillStyle = '#4a2a18';
-  x.fillRect(0, 0, 512, 512);
-  for (let row = -2; row < 20; row++)
-    for (let col = -2; col < 20; col++) {
-      const px = col * 32;
-      const py = row * 32 + (col % 2) * 16;
-      const tone = 70 + Math.random() * 40;
-      x.save();
-      x.translate(px, py);
-      x.rotate(col % 2 ? Math.PI / 4 : -Math.PI / 4);
-      x.fillStyle = `rgb(${tone + 40},${tone},${tone * 0.55})`;
-      x.fillRect(0, 0, 44, 14);
-      x.strokeStyle = 'rgba(20,10,5,0.6)';
-      x.strokeRect(0, 0, 44, 14);
-      x.restore();
-    }
-  const t = new THREE.CanvasTexture(c);
-  t.colorSpace = THREE.SRGBColorSpace;
-  t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  t.repeat.set(5, 5);
-  return t;
-}
 
 /** A gilt-framed portrait on an easel. Shows the nominee photo when available, otherwise an engraved monogram. */
 function Portrait({ n, position, highlight, winner }: { n: Nominee; position: [number, number, number]; highlight: boolean; winner: boolean }) {
@@ -250,6 +227,206 @@ function GoldToken({ targetX }: { targetX: number | null }) {
   );
 }
 
+/* ───────────── the room ───────────── */
+
+const HALF = 15; // half width
+const FRONT = 20;
+const BACK = -21;
+const CEIL = 14;
+
+/** Dark walnut herringbone with a cream marble border and brass fillets: 1024 px = 4 m. */
+function herringbone() {
+  const c = document.createElement('canvas');
+  c.width = c.height = 1024;
+  const x = c.getContext('2d')!;
+  x.fillStyle = '#3a2112';
+  x.fillRect(0, 0, 1024, 1024);
+  const r = rng(7);
+  const L = 128;
+  const W = 32;
+  for (let row = -4; row < 40; row++)
+    for (let col = -4; col < 40; col++) {
+      for (const flip of [0, 1]) {
+        const px = col * W * 2 + flip * W;
+        const py = row * W * 2 - col * W * 2 + flip * W;
+        x.save();
+        x.translate(px, py);
+        x.rotate(flip ? -Math.PI / 4 : Math.PI / 4);
+        const tone = 0.8 + r() * 0.35;
+        const base = [92, 56, 32].map((v) => Math.round(v * tone));
+        const g = x.createLinearGradient(0, 0, L, 0);
+        g.addColorStop(0, `rgb(${base[0] + 8},${base[1] + 4},${base[2]})`);
+        g.addColorStop(0.5, `rgb(${base[0]},${base[1]},${base[2]})`);
+        g.addColorStop(1, `rgb(${base[0] - 10},${base[1] - 6},${base[2] - 4})`);
+        x.fillStyle = g;
+        x.fillRect(0, 0, L, W);
+        // grain
+        x.strokeStyle = `rgba(30,15,6,${0.18 + r() * 0.12})`;
+        x.lineWidth = 1;
+        for (let k = 0; k < 4; k++) {
+          const yy = 4 + r() * (W - 8);
+          x.beginPath();
+          x.moveTo(0, yy);
+          x.bezierCurveTo(L * 0.3, yy + (r() - 0.5) * 6, L * 0.7, yy + (r() - 0.5) * 6, L, yy);
+          x.stroke();
+        }
+        x.strokeStyle = 'rgba(15,8,3,0.7)';
+        x.strokeRect(0, 0, L, W);
+        x.restore();
+      }
+    }
+  const t = tex(c, [(HALF * 2) / 4, (FRONT - BACK) / 4]);
+  return t;
+}
+
+/** Ballroom chair: a gilt Chiavari frame (one geometry) and an ivory cushion. */
+function chairGeometry() {
+  const parts: THREE.BufferGeometry[] = [];
+  const box = (w: number, h: number, d: number, x: number, y: number, z: number) => {
+    const g = new THREE.BoxGeometry(w, h, d);
+    g.translate(x, y, z);
+    parts.push(g);
+  };
+  for (const sx of [-0.19, 0.19])
+    for (const sz of [-0.19, 0.19]) {
+      const g = new THREE.CylinderGeometry(0.016, 0.014, sz < 0 ? 0.95 : 0.46, 6);
+      g.translate(sx, sz < 0 ? 0.475 : 0.23, sz);
+      parts.push(g);
+    }
+  box(0.42, 0.03, 0.03, 0, 0.46, 0.2);
+  box(0.42, 0.03, 0.03, 0, 0.46, -0.2);
+  for (const y of [0.62, 0.74, 0.86, 0.94]) box(0.4, 0.02, 0.02, 0, y, -0.2);
+  const merged = mergeGeometries(parts.map((p) => (p.index ? p.toNonIndexed() : p)))!;
+  const cushion = new THREE.BoxGeometry(0.42, 0.06, 0.42);
+  cushion.translate(0, 0.5, 0);
+  return { frame: merged, cushion };
+}
+
+/** A round table with a floor-length ivory cloth (lathe), set for six. */
+let _cloth: THREE.BufferGeometry | null = null;
+const clothGeo = () =>
+  (_cloth ??= new THREE.LatheGeometry(
+    [
+      [0, 0.78],
+      [0.92, 0.78],
+      [0.97, 0.76],
+      [1.0, 0.68],
+      [1.04, 0.3],
+      [1.1, 0.02],
+      [1.12, 0],
+    ].map(([a, b]) => new THREE.Vector2(a, b)),
+    40,
+  ));
+
+const TABLES: [number, number][] = [
+  [-10.2, 6],
+  [-10.6, 0],
+  [-10.2, -6],
+  [10.2, 6],
+  [10.6, 0],
+  [10.2, -6],
+  [-6.2, 10.5],
+  [6.2, 10.5],
+];
+
+function Tables({ high }: { high: boolean }) {
+  const frames = useRef<THREE.InstancedMesh>(null!);
+  const cushions = useRef<THREE.InstancedMesh>(null!);
+  const chair = useMemo(chairGeometry, []);
+  const m = mats();
+  const n = TABLES.length * 6;
+  useLayoutEffect(() => {
+    const o = new THREE.Object3D();
+    let i = 0;
+    TABLES.forEach(([tx, tz]) => {
+      for (let k = 0; k < 6; k++) {
+        const a = (k / 6) * Math.PI * 2 + 0.3;
+        o.position.set(tx + Math.cos(a) * 1.45, 0, tz + Math.sin(a) * 1.45);
+        o.rotation.set(0, -a - Math.PI / 2, 0);
+        o.updateMatrix();
+        frames.current.setMatrixAt(i, o.matrix);
+        cushions.current.setMatrixAt(i, o.matrix);
+        i++;
+      }
+    });
+    frames.current.instanceMatrix.needsUpdate = true;
+    cushions.current.instanceMatrix.needsUpdate = true;
+  }, []);
+  const cloth = useMemo(() => new THREE.MeshStandardMaterial({ color: '#f1e8d6', roughness: 0.85, side: THREE.DoubleSide }), []);
+  return (
+    <group>
+      <instancedMesh ref={frames} args={[chair.frame, m.gilt, n]} />
+      <instancedMesh ref={cushions} args={[chair.cushion, undefined, n]}>
+        <meshStandardMaterial color="#efe3cc" roughness={0.8} />
+      </instancedMesh>
+      {TABLES.map(([tx, tz], i) => (
+        <group key={i} position={[tx, 0, tz]}>
+          <mesh geometry={clothGeo()} material={cloth} receiveShadow />
+          <RoseArrangement position={[0, 0.78, 0]} base="bowl" radius={0.2} count={12} ivory={i % 2 ? 0.55 : 0.3} cascade={i % 2 ? 1 : -1} seed={20 + i} />
+          {[-1, 1].map((s) => (
+            <Candle key={s} position={[s * 0.32, 0.79, s * 0.18]} height={0.2} light={high && i < 2 && s > 0} intensity={1.2} />
+          ))}
+        </group>
+      ))}
+    </group>
+  );
+}
+
+/** Theatre lantern on a ceiling yoke, aimed at the stage. */
+function StageLantern({ position, aim }: { position: [number, number, number]; aim: [number, number, number] }) {
+  const g = useRef<THREE.Group>(null!);
+  const m = mats();
+  useLayoutEffect(() => {
+    g.current.lookAt(...aim);
+  }, [aim]);
+  return (
+    <group position={position}>
+      <mesh position={[0, 0.5, 0]} material={m.giltDark}>
+        <cylinderGeometry args={[0.03, 0.03, 1.0, 8]} />
+      </mesh>
+      <group ref={g}>
+        <mesh rotation={[Math.PI / 2, 0, 0]}>
+          <cylinderGeometry args={[0.2, 0.26, 0.7, 18]} />
+          <meshStandardMaterial color="#1c1612" metalness={0.6} roughness={0.4} />
+        </mesh>
+        <mesh position={[0, 0, 0.36]} rotation={[Math.PI / 2, 0, 0]}>
+          <cylinderGeometry args={[0.2, 0.2, 0.02, 18]} />
+          <meshBasicMaterial color="#ffe6bf" toneMapped={false} />
+        </mesh>
+        <mesh position={[0, 0, -0.1]} rotation={[0, 0, Math.PI / 2]} material={m.brass}>
+          <torusGeometry args={[0.28, 0.02, 6, 20, Math.PI]} />
+        </mesh>
+      </group>
+    </group>
+  );
+}
+
+/** THE LAST WALTZ in gilt letters over the stage, halo-lit from behind, with PROM IN PARIS beneath. */
+function StageSign({ position }: { position: [number, number, number] }) {
+  const m = mats();
+  const lines = useMemo(() => {
+    const f = getFonts();
+    return [letterLine(f.bold, 'THE LAST WALTZ', 9.0, 0.12, 0.18), letterLine(f.regular, 'PROM IN PARIS', 4.6, 0.3, 0.08)];
+  }, []);
+  useEffect(() => () => lines.forEach((l) => l.geo.dispose()), [lines]);
+  return (
+    <group position={position}>
+      <mesh geometry={lines[0].geo} material={m.letter} position={[0, 0, 0.1]} />
+      <mesh geometry={lines[1].geo} material={m.letter} position={[0, -0.75, 0.1]} />
+      <mesh position={[0, 0.25, 0]}>
+        <planeGeometry args={[11, 2.6]} />
+        <meshBasicMaterial map={glow('255,190,110')} transparent opacity={0.5} depthWrite={false} blending={THREE.AdditiveBlending} toneMapped={false} />
+      </mesh>
+      {[-1, 1].map((s) => (
+        <mesh key={s} position={[s * 3.4, -0.32, 0.08]} material={m.gilt}>
+          <boxGeometry args={[2.4, 0.03, 0.04]} />
+        </mesh>
+      ))}
+      <pointLight position={[0, 0.4, 2.5]} intensity={10} distance={7} color="#ffd29a" />
+    </group>
+  );
+}
+
 export default function Ballroom() {
   const high = useStore((s) => s.quality) === 'high';
   const { polls, nominees, active, highlight, tokenTarget } = useAwards((s) => s);
@@ -259,175 +436,247 @@ export default function Ballroom() {
   const winnerIdx = poll?.status === 'revealed' ? onStage.findIndex((n) => n.id === poll.winner_id) : -1;
   const tokenIdx = onStage.findIndex((n) => n.id === tokenTarget);
   const focusX = winnerIdx >= 0 ? xs[winnerIdx] : null;
+  useWarmEnvironment(0.32);
 
-  const floor = useMemo(() => {
-    const t = marble('ivory', true).clone();
-    t.repeat.set(9, 11);
+  const floor = useMemo(herringbone, []);
+  const stone = useMemo(() => {
+    const t = creamStone().clone();
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.repeat.set((FRONT - BACK) / 3.2, CEIL / 3.2);
     t.needsUpdate = true;
     return t;
   }, []);
-  const dance = useMemo(parquet, []);
-  const wallMarble = marble('rosso');
+  const endStone = useMemo(() => {
+    const t = creamStone().clone();
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.repeat.set((HALF * 2) / 3.2, CEIL / 3.2);
+    t.needsUpdate = true;
+    return t;
+  }, []);
+  const ceiling = useMemo(() => coffers([(HALF * 2) / 4, (FRONT - BACK) / 4]), []);
   const ivory = marble('ivory');
+  const border = useMemo(() => new THREE.MeshStandardMaterial({ map: marble('ivory'), color: '#efe6d4', roughness: 0.25 }), []);
+  const m = mats();
+  const proscenium = useMemo(() => {
+    const W = 16;
+    const H = 10.4;
+    const b = 0.9;
+    const s = new THREE.Shape();
+    s.moveTo(-W / 2 - b, 0);
+    s.lineTo(W / 2 + b, 0);
+    s.lineTo(W / 2 + b, H + b);
+    s.lineTo(-W / 2 - b, H + b);
+    s.closePath();
+    const hole = new THREE.Path();
+    hole.moveTo(-W / 2, 0);
+    hole.lineTo(-W / 2, H - 1.2);
+    hole.quadraticCurveTo(-W / 2, H, -W / 2 + 1.2, H);
+    hole.lineTo(W / 2 - 1.2, H);
+    hole.quadraticCurveTo(W / 2, H, W / 2, H - 1.2);
+    hole.lineTo(W / 2, 0);
+    hole.closePath();
+    s.holes.push(hole);
+    return new THREE.ExtrudeGeometry(s, { depth: 0.3, bevelEnabled: true, bevelThickness: 0.12, bevelSize: 0.12, bevelSegments: 3, curveSegments: 16 });
+  }, []);
 
   return (
     <>
-      <color attach="background" args={['#1c1014']} />
-      <fog attach="fog" args={['#2a161c', 26, 80]} />
-      <hemisphereLight args={['#ffd2a0', '#3a1418', 0.9]} />
-      <ambientLight intensity={0.06} />
+      <color attach="background" args={['#1c1210']} />
+      <fog attach="fog" args={['#2b1c18', 40, 100]} />
+      <hemisphereLight args={['#ffe2c4', '#3a2420', 0.42]} />
+      <ambientLight intensity={0.05} />
 
-      {/* polished marble floor with a parquet dance floor inlaid */}
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0, -2]} receiveShadow>
-        <planeGeometry args={[34, 44]} />
+      {/* walnut herringbone parquet, reflections kept soft */}
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0, (FRONT + BACK) / 2]} receiveShadow>
+        <planeGeometry args={[HALF * 2, FRONT - BACK]} />
         {high ? (
-          <MeshReflectorMaterial map={floor} blur={[300, 100]} resolution={512} mixBlur={1} mixStrength={2.4} roughness={0.3} metalness={0.2} mirror={0.65} color="#ffffff" depthScale={0.2} />
+          <MeshReflectorMaterial map={floor} blur={[400, 140]} resolution={512} mixBlur={1} mixStrength={0.9} roughness={0.55} metalness={0.05} mirror={0.28} color="#ffffff" depthScale={0.1} />
         ) : (
-          <meshStandardMaterial map={floor} roughness={0.2} />
+          <meshStandardMaterial map={floor} roughness={0.4} />
         )}
       </mesh>
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.03, -1]}>
-        <circleGeometry args={[6.5, 64]} />
-        <meshStandardMaterial map={dance} roughness={0.35} metalness={0.05} />
-      </mesh>
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.06, -1]}>
-        <ringGeometry args={[6.5, 6.75, 96]} />
-        <meshStandardMaterial color="#c9a66b" metalness={1} roughness={0.3} />
-      </mesh>
-
-      {/* walls: rosso marble wainscot, ivory panels above */}
+      {/* cream marble border round the room, brass fillets inside it */}
       {[-1, 1].map((s) => (
-        <group key={s}>
-          <mesh position={[s * 15, 2, -2]} rotation={[0, -s * Math.PI / 2, 0]}>
-            <planeGeometry args={[44, 4]} />
-            <meshStandardMaterial map={wallMarble} roughness={0.25} />
+        <group key={`b${s}`}>
+          <mesh rotation={[-Math.PI / 2, 0, 0]} position={[s * (HALF - 0.6), 0.005, (FRONT + BACK) / 2]} material={border}>
+            <planeGeometry args={[1.2, FRONT - BACK]} />
           </mesh>
-          <mesh position={[s * 15, 9, -2]} rotation={[0, -s * Math.PI / 2, 0]}>
-            <planeGeometry args={[44, 10]} />
-            <meshStandardMaterial map={ivory} color="#d8cab2" roughness={0.6} />
+          <mesh rotation={[-Math.PI / 2, 0, 0]} position={[s * (HALF - 1.25), 0.008, (FRONT + BACK) / 2]} material={m.brass}>
+            <planeGeometry args={[0.05, FRONT - BACK]} />
           </mesh>
         </group>
       ))}
-      <mesh position={[0, 7, -21]}>
-        <planeGeometry args={[30, 14]} />
-        <meshStandardMaterial color="#1a0a0d" roughness={0.9} />
-      </mesh>
-      <mesh position={[0, 14, -2]} rotation={[Math.PI / 2, 0, 0]}>
-        <planeGeometry args={[30, 44]} />
-        <meshStandardMaterial color="#2a1812" roughness={0.9} />
-      </mesh>
-
-      {/* stage */}
-      <mesh position={[0, STAGE_H / 2, STAGE_Z - 1]} receiveShadow castShadow>
-        <boxGeometry args={[15, STAGE_H, 6]} />
-        <meshStandardMaterial map={walnut()} color="#4a2a1a" roughness={0.4} />
-      </mesh>
-      <mesh position={[0, STAGE_H + 0.02, STAGE_Z - 1]} rotation={[-Math.PI / 2, 0, 0]}>
-        <planeGeometry args={[15, 6]} />
-        <meshStandardMaterial map={dance} roughness={0.3} />
-      </mesh>
-      <mesh position={[0, STAGE_H - 0.05, STAGE_Z + 2.02]}>
-        <boxGeometry args={[15.2, 0.12, 0.08]} />
-        <meshStandardMaterial color="#c9a66b" metalness={1} roughness={0.3} />
-      </mesh>
-      {/* footlights */}
-      {Array.from({ length: 13 }).map((_, i) => (
-        <Halo key={i} position={[-6 + i, STAGE_H + 0.08, STAGE_Z + 1.9]} scale={0.7} opacity={0.6} />
+      {/* the dance floor: a brass-inlaid compass in the parquet, kept clear */}
+      {[6.4, 6.55].map((r, i) => (
+        <mesh key={r} rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.01 + i * 0.001, -1]} material={m.brass}>
+          <ringGeometry args={[r, r + 0.05, 128]} />
+        </mesh>
       ))}
-      {/* proscenium curtains */}
-      <Curtain position={[0, 7.5, STAGE_Z - 3.8]} width={15} height={12} gather={0} />
-      <Curtain position={[-6.2, 7.2, STAGE_Z - 3.2]} width={3.4} height={12} gather={1} />
-      <Curtain position={[6.2, 7.2, STAGE_Z - 3.2]} width={3.4} height={12} gather={1} />
-      <Curtain position={[0, 12.4, STAGE_Z - 3.0]} width={16} height={2.2} gather={0} />
+      {Array.from({ length: 8 }, (_, k) => (
+        <mesh key={k} rotation={[-Math.PI / 2, 0, (k / 8) * Math.PI]} position={[0, 0.011, -1]} material={m.brass}>
+          <planeGeometry args={[0.04, 12.8]} />
+        </mesh>
+      ))}
+
+      {/* walls, ceiling */}
+      <MergeStatic>
+        {[-1, 1].map((s) => (
+          <mesh key={s} position={[s * HALF, CEIL / 2, (FRONT + BACK) / 2]} rotation={[0, -s * (Math.PI / 2), 0]}>
+            <planeGeometry args={[FRONT - BACK, CEIL]} />
+            <meshStandardMaterial map={stone} roughness={0.8} />
+          </mesh>
+        ))}
+        <mesh position={[0, CEIL / 2, BACK]}>
+          <planeGeometry args={[HALF * 2, CEIL]} />
+          <meshStandardMaterial map={endStone} roughness={0.8} />
+        </mesh>
+        <mesh position={[0, CEIL / 2, FRONT]} rotation={[0, Math.PI, 0]}>
+          <planeGeometry args={[HALF * 2, CEIL]} />
+          <meshStandardMaterial map={endStone} roughness={0.8} />
+        </mesh>
+        <mesh position={[0, CEIL, (FRONT + BACK) / 2]} rotation={[Math.PI / 2, 0, 0]}>
+          <planeGeometry args={[HALF * 2, FRONT - BACK]} />
+          <meshStandardMaterial map={ceiling} roughness={0.85} />
+        </mesh>
+        {/* cornice and dado all round */}
+        {[-1, 1].map((s) => (
+          <group key={`c${s}`}>
+            <mesh position={[s * (HALF - 0.2), CEIL - 0.5, (FRONT + BACK) / 2]} material={m.paint}>
+              <boxGeometry args={[0.4, 0.5, FRONT - BACK]} />
+            </mesh>
+            <mesh position={[s * (HALF - 0.42), CEIL - 0.78, (FRONT + BACK) / 2]} material={m.gilt}>
+              <boxGeometry args={[0.06, 0.06, FRONT - BACK]} />
+            </mesh>
+            <mesh position={[s * (HALF - 0.04), 1.0, (FRONT + BACK) / 2]} material={m.paint}>
+              <boxGeometry args={[0.08, 0.08, FRONT - BACK]} />
+            </mesh>
+            {/* panels between the columns */}
+            {[13, 7, 1, -5, -11].map((z) => (
+              <PanelMoulding key={z} position={[s * (HALF - 0.02), 6.4, z]} rotationY={-s * (Math.PI / 2)} width={4.2} height={8.6} />
+            ))}
+          </group>
+        ))}
+        {[-15, -7, 1, 9, 17].map((z) => (
+          <mesh key={`bm${z}`} position={[0, CEIL - 0.2, z]} material={m.paint}>
+            <boxGeometry args={[HALF * 2, 0.4, 0.4]} />
+          </mesh>
+        ))}
+      </MergeStatic>
+
+      {/* colonnade along both walls */}
+      {[16, 10, 4, -2, -8, -14].flatMap((z) => [-1, 1].map((s) => <Column key={`${s}${z}`} position={[s * (HALF - 1.1), 0, z]} height={CEIL - 1.0} radius={0.48} marbleMap={ivory} />))}
+
+      {/* between the columns: tall mirrors and velvet drapes, alternating; sconces on the columns' wall */}
+      {[-1, 1].flatMap((s) =>
+        [13, 7, 1, -5, -11].map((z, i) =>
+          i % 2 === 0 ? (
+            <Mirror key={`m${s}${z}`} position={[s * (HALF - 0.06), 1.6, z]} rotationY={-s * (Math.PI / 2)} width={2.4} height={7.2} />
+          ) : (
+            <group key={`d${s}${z}`}>
+              <Curtain position={[s * (HALF - 0.4), 6.2, z - 1.1]} rotation={[0, -s * (Math.PI / 2), 0]} width={1.4} height={10} gather={1} />
+              <Curtain position={[s * (HALF - 0.4), 6.2, z + 1.1]} rotation={[0, -s * (Math.PI / 2), 0]} width={1.4} height={10} gather={1} />
+              <Frame position={[s * (HALF - 0.06), 5.2, z]} rotationY={-s * (Math.PI / 2)} maxW={1.6} maxH={2.2} content={{ kind: 'art', name: s < 0 ? 'nocturne' : 'rooftops' }} delay={0.4 + i * 0.2} />
+            </group>
+          ),
+        ),
+      )}
+      {[-1, 1].flatMap((s) => [16, 10, 4, -2, -8, -14].map((z, i) => <Sconce key={`s${s}${z}`} position={[s * (HALF - 0.08), 7.4, z]} rotationY={-s * (Math.PI / 2)} light={high && i % 2 === 1} delay={0.2 + i * 0.15} />))}
+
+      {/* ── the stage ── */}
+      <group>
+        <mesh position={[0, STAGE_H / 2, STAGE_Z - 1]} receiveShadow castShadow>
+          <boxGeometry args={[16, STAGE_H, 6.4]} />
+          <meshStandardMaterial map={walnut()} color="#3e2214" roughness={0.42} />
+        </mesh>
+        <mesh position={[0, STAGE_H + 0.012, STAGE_Z - 1]} rotation={[-Math.PI / 2, 0, 0]}>
+          <planeGeometry args={[16, 6.4]} />
+          <meshStandardMaterial map={floor} roughness={0.35} />
+        </mesh>
+        {/* gilt nosing and fascia panels */}
+        <mesh position={[0, STAGE_H - 0.04, STAGE_Z + 2.24]} material={m.gilt}>
+          <boxGeometry args={[16.2, 0.1, 0.1]} />
+        </mesh>
+        {[-6, -2, 2, 6].map((x) => (
+          <PanelMoulding key={x} position={[x, STAGE_H / 2, STAGE_Z + 2.21]} rotationY={0} width={3.2} height={0.6} />
+        ))}
+        {/* three steps up the centre */}
+        {[0, 1, 2].map((i) => (
+          <mesh key={i} position={[0, (i + 1) * (STAGE_H / 3) - STAGE_H / 6, STAGE_Z + 2.2 + (2 - i) * 0.4 + 0.2]}>
+            <boxGeometry args={[3.2, STAGE_H / 3, 0.4]} />
+            <meshStandardMaterial map={walnut()} color="#3e2214" roughness={0.42} />
+          </mesh>
+        ))}
+        <mesh position={[0, 0.62, STAGE_Z + 3.2]} rotation={[-Math.atan2(STAGE_H, 1.2), 0, 0]}>
+          <planeGeometry args={[1.4, 1.65]} />
+          <meshStandardMaterial color="#6d1724" roughness={0.9} />
+        </mesh>
+      </group>
+      {/* gilt proscenium, velvet house curtains and valance */}
+      <mesh geometry={proscenium} material={m.gilt} position={[0, STAGE_H, STAGE_Z - 3.2]} />
+      <Curtain position={[0, 6.6, STAGE_Z - 4.0]} width={16} height={10.8} gather={0} />
+      <Curtain position={[-6.6, 6.4, STAGE_Z - 3.4]} width={3.2} height={10.4} gather={1} />
+      <Curtain position={[6.6, 6.4, STAGE_Z - 3.4]} width={3.2} height={10.4} gather={1} />
+      <Curtain position={[0, STAGE_H + 9.6, STAGE_Z - 3.3]} width={16.4} height={1.6} gather={0} />
+      <StageSign position={[0, STAGE_H + 7.0, STAGE_Z - 3.7]} />
+      {/* lectern for the announcements */}
+      <group position={[-5.6, STAGE_H, STAGE_Z + 1.2]} rotation={[0, 0.35, 0]}>
+        <mesh position={[0, 0.55, 0]}>
+          <boxGeometry args={[0.7, 1.1, 0.5]} />
+          <meshStandardMaterial map={walnut()} color="#4a2818" roughness={0.38} />
+        </mesh>
+        <PanelMoulding position={[0, 0.55, 0.26]} rotationY={0} width={0.5} height={0.8} />
+        <mesh position={[0, 1.15, 0.05]} rotation={[-0.35, 0, 0]} material={m.gilt}>
+          <boxGeometry args={[0.8, 0.05, 0.6]} />
+        </mesh>
+        <mesh position={[0, 1.42, 0.1]} rotation={[-0.4, 0, 0]} material={m.giltDark}>
+          <cylinderGeometry args={[0.008, 0.008, 0.5, 6]} />
+        </mesh>
+        <mesh position={[0, 1.66, 0.2]} material={m.giltDark}>
+          <sphereGeometry args={[0.035, 10, 8]} />
+        </mesh>
+      </group>
+      {/* flowers at the stage corners */}
+      <RoseArrangement position={[-7.4, 0, STAGE_Z + 2.9]} base="tall" radius={0.62} count={44} ivory={0.35} cascade={1} seed={41} />
+      <RoseArrangement position={[7.4, 0, STAGE_Z + 2.9]} base="tall" radius={0.62} count={44} ivory={0.45} cascade={-1} seed={42} />
+      {/* footlights: small brass hoods with a soft glow */}
+      {Array.from({ length: 9 }).map((_, i) => (
+        <group key={i} position={[-6.4 + i * 1.6, STAGE_H + 0.06, STAGE_Z + 2.0]}>
+          <mesh material={m.brass} rotation={[0.5, 0, 0]}>
+            <cylinderGeometry args={[0.06, 0.09, 0.1, 12, 1, true]} />
+          </mesh>
+          <Halo position={[0, 0.08, 0.05]} scale={0.5} opacity={0.45} />
+        </group>
+      ))}
       {onStage.map((n, i) => (
         <Portrait key={n.id} n={n} position={[xs[i], STAGE_H, STAGE_Z + 0.3]} highlight={highlight === n.id} winner={i === winnerIdx} />
       ))}
-
-      {/* central award pedestal */}
-      <group position={[-6.5, 0, -6]}>
-        <mesh position={[0, 0.55, 0]} castShadow>
-          <cylinderGeometry args={[0.5, 0.6, 1.1, 32]} />
+      {/* the trophy on its plinth, stage left */}
+      <group position={[5.6, STAGE_H, STAGE_Z + 1.2]}>
+        <mesh position={[0, 0.5, 0]} castShadow>
+          <cylinderGeometry args={[0.36, 0.42, 1.0, 32]} />
           <meshStandardMaterial map={marble('nero')} roughness={0.15} />
         </mesh>
-        <mesh position={[0, 1.12, 0]}>
-          <cylinderGeometry args={[0.62, 0.62, 0.06, 32]} />
-          <meshStandardMaterial color="#c9a66b" metalness={1} roughness={0.25} />
+        <mesh position={[0, 1.02, 0]} material={m.gilt}>
+          <cylinderGeometry args={[0.44, 0.44, 0.05, 32]} />
         </mesh>
-        <group position={[0, 1.16, 0]} scale={1.4}>
+        <group position={[0, 1.05, 0]} scale={1.2}>
           <Trophy />
         </group>
       </group>
 
-      {/* colonnade */}
-      {[10, 4, -2, -8].flatMap((z) => [-1, 1].map((s) => <Column key={`${s}${z}`} position={[s * 12.5, 0, z]} height={10} radius={0.5} marbleMap={ivory} />))}
+      {/* theatre lanterns on the ceiling, aimed at the stage */}
+      <StageLantern position={[-9, CEIL - 1.0, 4]} aim={[0, STAGE_H + 1.6, STAGE_Z]} />
+      <StageLantern position={[9, CEIL - 1.0, 4]} aim={[0, STAGE_H + 1.6, STAGE_Z]} />
 
-      <Chandelier position={[0, 12.2, -4]} scale={2.1} lightIntensity={110} tiers={3} />
-      <Chandelier position={[0, 12.4, 9]} scale={1.3} lightIntensity={35} tiers={2} />
-      <Chandelier position={[0, 11.8, -11]} scale={1.3} lightIntensity={35} tiers={2} />
+      {/* crystal chandeliers: the great one over the dance floor, two smaller over the tables */}
+      <CrystalChandelier position={[0, 0, -7]} ceiling={CEIL - 0.05} drop={1.3} scale={1.65} lightIntensity={85} tiers={3} />
+      <CrystalChandelier position={[-9, 0, 2]} ceiling={CEIL - 0.05} drop={1.0} scale={1.05} lightIntensity={22} tiers={2} />
+      <CrystalChandelier position={[9, 0, 2]} ceiling={CEIL - 0.05} drop={1.0} scale={1.05} lightIntensity={22} tiers={2} />
 
-      {/* architectural detail: gilt cornices, wall panels with pilasters, coffered ceiling beams */}
-      {[-1, 1].map((sd) => (
-        <group key={`arch${sd}`}>
-          {/* cornice where wall meets ceiling */}
-          <mesh position={[sd * 14.7, 13.6, -2]} rotation={[0, -sd * (Math.PI / 2), 0]}>
-            <boxGeometry args={[44, 0.6, 0.9]} />
-            <meshStandardMaterial color="#c9a66b" metalness={1} roughness={0.3} />
-          </mesh>
-          <mesh position={[sd * 14.2, 12.9, -2]} rotation={[0, -sd * (Math.PI / 2), 0]}>
-            <boxGeometry args={[44, 0.25, 1.5]} />
-            <meshStandardMaterial color="#e6dccb" roughness={0.5} />
-          </mesh>
-          {/* framed panels with gilt mouldings between the columns */}
-          {[-8, -2, 4, 10].map((z) => (
-            <group key={z} position={[sd * 14.8, 7.2, z]} rotation={[0, -sd * (Math.PI / 2), 0]}>
-              <mesh>
-                <boxGeometry args={[0.1, 4.2, 3.6]} />
-                <meshStandardMaterial color="#d8c8a6" roughness={0.6} />
-              </mesh>
-              {[
-                [0, 2.0, 1.66, 0.14, 0.14],
-                [0, -2.0, 1.66, 0.14, 0.14],
-                [0, 0, 1.66, 0.14, 0.14],
-              ].map(([x, y, z2], i) => (
-                <mesh key={i} position={[0.07, y, z2]}>
-                  <boxGeometry args={[0.04, 0.1, 0.1]} />
-                  <meshStandardMaterial color="#c9a66b" metalness={1} roughness={0.25} />
-                </mesh>
-              ))}
-              <mesh position={[0.06, 2.02, 0]}>
-                <boxGeometry args={[0.05, 0.08, 3.6]} />
-                <meshStandardMaterial color="#c9a66b" metalness={1} roughness={0.25} />
-              </mesh>
-              <mesh position={[0.06, -2.02, 0]}>
-                <boxGeometry args={[0.05, 0.08, 3.6]} />
-                <meshStandardMaterial color="#c9a66b" metalness={1} roughness={0.25} />
-              </mesh>
-            </group>
-          ))}
-        </group>
-      ))}
-      {/* coffered ceiling: gilt beams across the room */}
-      {[-14, -6, 2, 10].map((z) => (
-        <mesh key={z} position={[0, 13.2, z]}>
-          <boxGeometry args={[30, 0.35, 0.5]} />
-          <meshStandardMaterial color="#2a1812" roughness={0.8} />
-        </mesh>
-      ))}
-      {[-10, 0, 10].map((x) => (
-        <mesh key={x} position={[x, 13.2, -2]}>
-          <boxGeometry args={[0.5, 0.35, 44]} />
-          <meshStandardMaterial color="#2a1812" roughness={0.8} />
-        </mesh>
-      ))}
-      {/* gold border around the dance floor */}
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.07, -1]}>
-        <ringGeometry args={[6.85, 7.0, 96]} />
-        <meshStandardMaterial color="#e2c58e" metalness={1} roughness={0.25} />
-      </mesh>
+      <Tables high={high} />
       <Spotlights focusX={focusX} />
       <GoldToken targetX={tokenIdx >= 0 ? xs[tokenIdx] : null} />
-      <Petals count={winnerIdx >= 0 ? 120 : 30} area={[16, 10, 16]} center={[0, 1, -6]} color="#a3283a" />
+      <Petals count={winnerIdx >= 0 ? 120 : 18} area={[16, 10, 16]} center={[0, 1, -6]} color="#a3283a" />
     </>
   );
 }
-

@@ -14,8 +14,6 @@ export function Overview({ stats }: Props) {
     { label: 'Registered', value: s?.registered, to: '/admin/guests' },
     { label: 'Arrived', value: s?.arrived, to: '/admin/checkin', accent: true },
     { label: 'Pending whispers', value: s?.pendingWhispers, to: '/admin/whispers' },
-    { label: 'Pending photos', value: s?.pendingPhotos, to: '/admin/photos' },
-    { label: 'Pending yearbook', value: s?.pendingYearbook, to: '/admin/yearbook' },
   ];
 
   return (

@@ -8,6 +8,7 @@ import { rainAmbience } from '../lib/audio';
 import { HoverLabel, MenuDrawer, TabBar, TopBar } from './Chrome';
 import { ErrorBoundary } from '../components/ui';
 import { BackgroundMusic } from './BackgroundMusic';
+import { TowerLoader } from '../components/TowerLoader';
 import { needsRegistration } from '../lib/gate';
 
 const WorldCanvas = lazy(() => import('../world/WorldCanvas'));
@@ -15,7 +16,7 @@ const WorldCanvas = lazy(() => import('../world/WorldCanvas'));
 // First paint: place the camera for whatever URL we landed on (runs once, before render).
 {
   let first = locationFromPath(window.location.pathname);
-  if (first === 'jukebox') {
+  if (first === 'jukebox' || first === 'atelier') {
     first = 'entrance';
     window.history.replaceState(null, '', LOCATION_PATHS.entrance);
   }
@@ -45,6 +46,7 @@ export default function Experience() {
   const scene = useStore((s) => s.scene);
   const lite = useStore((s) => s.lite);
   const sound = useStore((s) => s.sound);
+  const streetReady = useStore((s) => s.streetReady);
   const [menuOpen, setMenuOpen] = useState(false);
   const veilRef = useRef<HTMLDivElement>(null);
 
@@ -54,7 +56,7 @@ export default function Experience() {
   useEffect(() => {
     const target = locationFromPath(loc.pathname);
     // the jukebox was retired: old links go to the hall
-    if (target === 'jukebox') {
+    if (target === 'jukebox' || target === 'atelier') {
       nav(LOCATION_PATHS.entrance, { replace: true });
       return;
     }
@@ -94,7 +96,7 @@ export default function Experience() {
   return (
     <div className="grain fixed inset-0 overflow-hidden bg-midnight">
       {!lite ? (
-        <Suspense fallback={null}>
+        <Suspense fallback={scene === 'street' ? <TowerLoader /> : null}>
           <ErrorBoundary label="world">
             <WorldCanvas />
           </ErrorBoundary>
@@ -102,6 +104,15 @@ export default function Experience() {
       ) : (
         <div className="velvet fixed inset-0" aria-hidden />
       )}
+
+      {/* first frame: the gold tower holds the screen until the street has drawn itself */}
+      <AnimatePresence>
+        {scene === 'street' && !streetReady && !lite && (
+          <motion.div key="tower-loader" className="pointer-events-none fixed inset-0 z-[35]" exit={{ opacity: 0, transition: { duration: 0.9 } }}>
+            <TowerLoader />
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       {/* travel veil: candle-black with a whisper of burgundy */}
       <div
@@ -129,11 +140,12 @@ export default function Experience() {
         </Suspense>
       </main>
 
-      <TopBar scene={scene} go={go} onMenu={() => setMenuOpen(true)} />
-      <TabBar scene={scene} go={go} onMenu={() => setMenuOpen(true)} />
+      {/* the Whisper Wall brings its own slim controls: the wall is the interface */}
+      {scene !== 'whispers' && <TopBar scene={scene} go={go} onMenu={() => setMenuOpen(true)} />}
+      {scene !== 'whispers' && <TabBar scene={scene} go={go} onMenu={() => setMenuOpen(true)} />}
       <BackgroundMusic />
       {/* Model credit (CC BY 4.0 requires attribution) */}
-      <p className="pointer-events-none fixed bottom-1 right-2 z-30 hidden text-[10px] text-ivory/35 sm:block">Model credit: “La tour Eiffel” by SDC PERFORMANCE, CC BY 4.0</p>
+      {scene === 'street' && <p className="pointer-events-none fixed bottom-1 right-2 z-30 hidden text-[10px] text-ivory/35 sm:block">Model credit: “La tour Eiffel” by SDC PERFORMANCE, CC BY 4.0</p>}
       <HoverLabel />
       <MenuDrawer open={menuOpen} onClose={() => setMenuOpen(false)} go={go} current={scene} />
     </div>

@@ -8,7 +8,6 @@ const MODES: { id: ProjectorMode; label: string }[] = [
   { id: 'whispers', label: 'Whispers' },
   { id: 'awards', label: 'Awards' },
   { id: 'reveal', label: 'Reveal' },
-  { id: 'gallery', label: 'Gallery' },
   { id: 'announcement', label: 'Announcement' },
   { id: 'final_waltz', label: 'Final Waltz' },
 ];
