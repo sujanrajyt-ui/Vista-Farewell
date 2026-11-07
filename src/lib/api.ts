@@ -32,6 +32,8 @@ export interface Whisper {
   featured: boolean;
   reactions: Record<'heart' | 'candle' | 'laugh' | 'tear', number>;
   created_at: string;
+  /** optional: who the letter is written to */
+  to_name: string | null;
 }
 export interface Pass {
   guest_code: string;
@@ -115,10 +117,10 @@ const MESSAGES: Record<string, string> = {
   BACKEND_NOT_CONFIGURED: 'The ballroom’s ledger is not connected yet. (Supabase URL and anon key are missing.)',
   ALREADY_REGISTERED: 'This guest is already on the list.',
   ALREADY_REGISTERED_EMAIL: 'That email is already on the guest list. Lost your pass? Ask an organizer at the door.',
-  ALREADY_REGISTERED_ID: 'That student ID is already on the guest list.',
+  ALREADY_REGISTERED_ID: 'That USN is already registered.',
   EMAIL_INVALID: 'Please use a valid email address.',
   NAME_REQUIRED: 'Please write your full name.',
-  STUDENT_ID_REQUIRED: 'Your student ID is required.',
+  STUDENT_ID_REQUIRED: 'Please enter your USN.',
   RATE_LIMITED: 'A little too quickly — please wait a moment and try again.',
   INVALID_TOKEN: 'Your invitation could not be verified on this device. Register, or ask an organizer to re-issue your pass.',
   WHISPERS_CLOSED: 'The Whispering Walls are closed for now.',
@@ -218,15 +220,15 @@ export const api = {
   stats: () => rpc<{ registered: number; arrived: number; whispers: number; memories: number }>('event_stats'),
 
   // ── Registration & pass
-  async register(input: { full_name: string; email: string; student_id: string; department: string; batch: string; dietary?: string; photo?: File | null }) {
+  async register(input: { full_name: string; email: string; student_id: string; department?: string; batch?: string; dietary?: string; photo?: File | null }) {
     let photo_path: string | null = null;
     if (input.photo) photo_path = await upload('portraits', 'portraits', await downscale(input.photo, 800), 'jpg');
     const res = await rpc<Pass & { token: string }>('register_guest', {
       p_full_name: input.full_name,
       p_email: input.email,
       p_student_id: input.student_id,
-      p_department: input.department,
-      p_batch: input.batch,
+      p_department: input.department || null,
+      p_batch: input.batch || null,
       p_dietary: input.dietary || null,
       p_photo_path: photo_path,
     });
@@ -238,23 +240,26 @@ export const api = {
   sendAppreciation: (guest_code: string, body: string) => rpc('send_appreciation', { p_guest_code: guest_code, p_body: body }),
 
   // ── Whispers (anonymous: no token is ever sent)
-  async submitWhisper(category: WhisperCategory, body: string, voice?: { blob: Blob; seconds: number } | null) {
+  async submitWhisper(category: WhisperCategory, body: string, voice?: { blob: Blob; seconds: number } | null, toName?: string) {
     let voice_path: string | null = null;
     if (voice) {
       const ext = voice.blob.type.includes('mp4') ? 'mp4' : voice.blob.type.includes('ogg') ? 'ogg' : 'webm';
       voice_path = await upload('whisper-voice', 'pending', voice.blob, ext);
     }
-    return rpc<{ sealed: boolean }>('submit_whisper', { p_category: category, p_body: body, p_voice_path: voice_path, p_voice_seconds: voice ? Math.round(voice.seconds) : null });
+    return rpc<{ sealed: boolean }>('submit_whisper', { p_category: category, p_body: body, p_voice_path: voice_path, p_voice_seconds: voice ? Math.round(voice.seconds) : null, p_to_name: toName?.trim() || null });
   },
-  async whispers(category?: WhisperCategory | null, limit = 60, offset = 0) {
+  async whispers(category?: WhisperCategory | null, limit = 60, offset = 0, toName?: string) {
     if (!backendConfigured) throw new Error('BACKEND_NOT_CONFIGURED');
     let q = supabase
       .from('whispers')
-      .select('id, category, body, voice_path, voice_seconds, featured, reactions, created_at')
+      .select('id, category, body, voice_path, voice_seconds, featured, reactions, created_at, to_name')
       .order('featured', { ascending: false })
       .order('created_at', { ascending: false })
       .range(offset, offset + limit - 1);
     if (category) q = q.eq('category', category);
+    // the name board: letters written to a person (case-insensitive, partial match)
+    const name = toName?.trim().replace(/[%_,()]/g, ' ');
+    if (name) q = q.ilike('to_name', `%${name}%`);
     const { data, error } = await q;
     if (error) throw new Error(error.message);
     return data as Whisper[];

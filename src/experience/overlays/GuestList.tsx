@@ -20,10 +20,7 @@ function validate(v: Values): Errors {
   const e: Errors = {};
   if (v.full_name.trim().length < 2) e.full_name = 'Please write your full name.';
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v.email.trim())) e.email = 'Please use a valid email address.';
-  if (v.student_id.trim().length < 2) e.student_id = 'Your student ID is required.';
-  if (!v.department.trim()) e.department = 'Please tell us your department.';
-  if (!v.batch.trim()) e.batch = 'Please add your batch, e.g. 2022–2026.';
-  if (v.dietary.length > 200) e.dietary = 'Please keep this under 200 characters.';
+  if (v.student_id.trim().length < 2) e.student_id = 'Please enter your USN (e.g. 1AB22CS045).';
   return e;
 }
 
@@ -137,11 +134,11 @@ function Form() {
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
-    setTouched({ full_name: true, email: true, student_id: true, department: true, batch: true, dietary: true });
+    setTouched({ full_name: true, email: true, student_id: true });
     if (Object.keys(errs).length) return;
     setBusy(true);
     try {
-      await api.register({ ...v, full_name: v.full_name.trim(), email: v.email.trim(), student_id: v.student_id.trim(), department: v.department.trim(), batch: v.batch.trim(), dietary: v.dietary.trim(), photo });
+      await api.register({ full_name: v.full_name.trim(), email: v.email.trim(), student_id: v.student_id.trim(), photo });
       setDone(true);
       // straight on into the ballroom; the QR pass lives under My Invitation
       window.setTimeout(() => nav('/entrance'), 1800);
@@ -169,24 +166,8 @@ function Form() {
       <Field id="gl-email" label="College email" error={show('email')}>
         <input id="gl-email" type="email" inputMode="email" className={inputCls} value={v.email} onChange={set('email')} onBlur={blur('email')} autoComplete="email" required {...aria('email')} />
       </Field>
-      <Field id="gl-student_id" label="Student ID" error={show('student_id')}>
-        <input id="gl-student_id" className={inputCls} value={v.student_id} onChange={set('student_id')} onBlur={blur('student_id')} autoComplete="off" required {...aria('student_id')} />
-      </Field>
-      <div className="grid gap-4 sm:grid-cols-2">
-        <Field id="gl-department" label="Department" error={show('department')}>
-          <input id="gl-department" list="gl-departments" className={inputCls} value={v.department} onChange={set('department')} onBlur={blur('department')} autoComplete="off" required {...aria('department')} />
-          <datalist id="gl-departments">
-            {DEPARTMENTS.map((d) => (
-              <option key={d} value={d} />
-            ))}
-          </datalist>
-        </Field>
-        <Field id="gl-batch" label="Batch" error={show('batch')}>
-          <input id="gl-batch" className={inputCls} value={v.batch} onChange={set('batch')} onBlur={blur('batch')} autoComplete="off" required {...aria('batch')} />
-        </Field>
-      </div>
-      <Field id="gl-dietary" label="Dietary note" optional error={show('dietary')} hint="Allergies or preferences for the evening.">
-        <input id="gl-dietary" className={inputCls} value={v.dietary} onChange={set('dietary')} onBlur={blur('dietary')} maxLength={200} {...aria('dietary', true)} />
+      <Field id="gl-student_id" label="USN" hint="Your University Seat Number, e.g. 1AB22CS045" error={show('student_id')}>
+        <input id="gl-student_id" className={inputCls} value={v.student_id} onChange={set('student_id')} onBlur={blur('student_id')} autoComplete="off" autoCapitalize="characters" placeholder="1AB22CS045" required {...aria('student_id')} />
       </Field>
       <Field id="gl-photo" label="Profile photo" optional error={photoErr} hint="A portrait for the yearbook. Max 8 MB.">
         <div className="flex items-center gap-3">

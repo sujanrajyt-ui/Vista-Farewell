@@ -120,6 +120,7 @@ function WhisperCard({
         <span className="ml-auto text-ivory/40">{fmtTime(w.created_at)}</span>
       </div>
 
+      {w.to_name && <p className="mb-1 text-sm text-champagne">To: <strong>{w.to_name}</strong> — check this is kind before making it public</p>}
       <p className="whitespace-pre-wrap break-words font-serif text-xl leading-snug text-ivory">{w.body}</p>
 
       {w.voice_path && (

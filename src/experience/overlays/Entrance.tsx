@@ -8,7 +8,6 @@ const DOORS: { loc: Location; fr: string; en: string; key: string }[] = [
   { loc: 'whispers', fr: 'Whispers', en: 'Whispering Walls', key: '2' },
   { loc: 'ballroom', fr: 'Ballroom', en: 'Ballroom', key: '3' },
   { loc: 'atelier', fr: "The Atelier", en: 'Memories', key: '4' },
-  { loc: 'jukebox', fr: 'Music Salon', en: 'Jukebox', key: '5' },
 ];
 
 export default function Entrance({ go }: { go: (l: Location) => void }) {

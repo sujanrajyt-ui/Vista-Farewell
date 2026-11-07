@@ -155,8 +155,9 @@ export interface AdminWhisper {
   auto_flags: string[];
   created_at: string;
   moderated_at: string | null;
+  to_name: string | null;
 }
-const WHISPER_COLS = 'id, category, body, voice_path, voice_seconds, status, featured, on_projector, reveal_at, auto_flags, created_at, moderated_at';
+const WHISPER_COLS = 'id, category, body, voice_path, voice_seconds, status, featured, on_projector, reveal_at, auto_flags, created_at, moderated_at, to_name';
 
 export async function listWhispers(status: ModStatus): Promise<AdminWhisper[]> {
   const { data, error } = await supabase

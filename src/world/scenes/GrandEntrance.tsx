@@ -2,7 +2,7 @@ import { MeshReflectorMaterial } from '@react-three/drei';
 import { useLayoutEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { Chandelier, Column, Candle, Halo, Petals } from '../parts/Atmosphere';
-import { Curtain, GrandDoor, Gramophone, Plaque } from '../parts/Furnishings';
+import { Curtain, GrandDoor, Plaque } from '../parts/Furnishings';
 import { marble, parchment, walnut } from '../textures';
 import { navRef, useStore } from '../../lib/store';
 
@@ -290,31 +290,6 @@ export default function GrandEntrance() {
         <GuestLectern />
       </group>
       <Plaque position={[-4.6, 2.35, 1.6]} fr="Register" en="Get your invitation pass" onSelect={() => go('guestlist')} distanceFactor={7} />
-
-      {/* music console with gramophone */}
-      <group position={[4.8, 0, 1.8]} rotation={[0, -0.55, 0]}>
-        <mesh position={[0, 0.45, 0]} castShadow>
-          <boxGeometry args={[1.2, 0.9, 0.55]} />
-          <meshStandardMaterial map={walnut()} color="#6a3d26" roughness={0.35} />
-        </mesh>
-        <mesh position={[0, 0.91, 0]}>
-          <boxGeometry args={[1.26, 0.04, 0.6]} />
-          <meshStandardMaterial map={columnMarble} color="#e7dcc8" roughness={0.2} />
-        </mesh>
-        <group
-          position={[0, 0.93, 0]}
-          scale={1.25}
-          onClick={(e) => {
-            e.stopPropagation();
-            go('jukebox');
-          }}
-          onPointerOver={() => (document.body.style.cursor = 'pointer')}
-          onPointerOut={() => (document.body.style.cursor = '')}
-        >
-          <Gramophone spin={0.4} />
-        </group>
-      </group>
-      <Plaque position={[4.8, 2.45, 1.8]} fr="The Music Salon" en="The Jukebox · Requests" onSelect={() => go('jukebox')} distanceFactor={7} />
 
       {/* colonnade */}
       {[7, 1, -9].flatMap((z) => [-1, 1].map((s) => <Column key={`${s}${z}`} position={[s * 9.4, 0, z]} height={9.5} marbleMap={columnMarble} />))}

@@ -15,6 +15,10 @@ const WorldCanvas = lazy(() => import('../world/WorldCanvas'));
 // First paint: place the camera for whatever URL we landed on (runs once, before render).
 {
   let first = locationFromPath(window.location.pathname);
+  if (first === 'jukebox') {
+    first = 'entrance';
+    window.history.replaceState(null, '', LOCATION_PATHS.entrance);
+  }
   // deep link into a room without registering: start at Register instead
   if (needsRegistration(first)) {
     first = 'guestlist';
@@ -49,6 +53,11 @@ export default function Experience() {
   // URL is the source of truth for back/forward.
   useEffect(() => {
     const target = locationFromPath(loc.pathname);
+    // the jukebox was retired: old links go to the hall
+    if (target === 'jukebox') {
+      nav(LOCATION_PATHS.entrance, { replace: true });
+      return;
+    }
     if (needsRegistration(target)) {
       nav(LOCATION_PATHS.guestlist, { replace: true });
       return;

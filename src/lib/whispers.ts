@@ -8,10 +8,12 @@ interface S {
   loading: boolean;
   error: string | null;
   filter: WhisperCategory | null;
+  /** name search on the board */
+  search: string;
   /** id of the letter open in the reader */
   open: string | null;
 }
-let s: S = { list: [], loading: false, error: null, filter: null, open: null };
+let s: S = { list: [], loading: false, error: null, filter: null, search: '', open: null };
 const ls = new Set<() => void>();
 const emit = () => ls.forEach((l) => l());
 
@@ -30,7 +32,7 @@ export const whispers = {
   async load() {
     whispers.set({ loading: true, error: null });
     try {
-      const list = await api.whispers(s.filter, 80);
+      const list = await api.whispers(s.filter, 80, 0, s.search);
       whispers.set({ list, loading: false });
     } catch (e: any) {
       whispers.set({ loading: false, error: e?.message ?? 'error' });

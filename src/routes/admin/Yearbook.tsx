@@ -55,7 +55,7 @@ export function Yearbook() {
             <div className="min-w-0 flex-1 text-sm">
               <p className="font-display text-lg text-ivory">{r.display_name}</p>
               <p className="text-xs text-ivory/50">
-                {r.department} · {r.guest_code} · {fmtTime(r.updated_at)}
+                {[r.department, r.guest_code].filter(Boolean).join(' · ')} · {fmtTime(r.updated_at)}
               </p>
               {r.one_word && <p className="mt-2 text-champagne">“{r.one_word}”</p>}
               {r.quote && <p className="mt-1 font-serif italic text-ivory/80">{r.quote}</p>}

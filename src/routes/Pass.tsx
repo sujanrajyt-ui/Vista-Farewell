@@ -127,7 +127,7 @@ export default function Pass() {
                 <p className="font-sans text-[10px] uppercase tracking-[0.3em] text-ink/55">Invitation for</p>
                 <h2 className="mt-1 font-serif text-[34px] font-medium leading-tight text-ink">{pass.full_name}</h2>
                 <p className="mt-1 font-sans text-[13px] text-ink/65">
-                  {pass.department} · {pass.batch}
+                  {[pass.department, pass.batch].filter(Boolean).join(' · ') || 'Guest of the evening'}
                 </p>
                 <p className="mt-3 font-sans text-[15px] font-medium tracking-[0.3em] text-ink">{pass.guest_code}</p>
 
@@ -336,7 +336,7 @@ async function drawAndDownload(pass: PassT, qrUrl: string) {
   g.fillText(pass.full_name, mid, top + 430);
   g.fillStyle = 'rgba(42,29,26,.65)';
   g.font = '500 32px "DM Sans", sans-serif';
-  g.fillText(`${pass.department} · ${pass.batch}`, mid, top + 490);
+  g.fillText([pass.department, pass.batch].filter(Boolean).join(' · ') || 'Guest of the evening', mid, top + 490);
   g.fillStyle = '#2a1d1a';
   g.font = '500 40px "DM Sans", sans-serif';
   (g as any).letterSpacing = '12px';

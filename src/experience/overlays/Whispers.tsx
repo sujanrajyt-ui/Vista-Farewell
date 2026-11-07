@@ -51,6 +51,7 @@ export default function Whispers(_: { go: (l: Location) => void }) {
 function WriteWhisper({ onRead }: { onRead: () => void }) {
   const [category, setCategory] = useState<WhisperCategory | null>(null);
   const [body, setBody] = useState('');
+  const [toName, setToName] = useState('');
   const [voice, setVoice] = useState<{ blob: Blob; seconds: number; url: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -62,10 +63,11 @@ function WriteWhisper({ onRead }: { onRead: () => void }) {
     if (!body.trim() && !voice) return setError('Write a few words, or record a voice whisper.');
     setBusy(true);
     try {
-      await api.submitWhisper(category ?? 'last_postcard', body.trim(), voice);
+      await api.submitWhisper(category ?? 'last_postcard', body.trim(), voice, toName);
       crack();
       setSealed(true);
       setBody('');
+      setToName('');
       setVoice(null);
     } catch (err) {
       setError(friendly(err));
@@ -103,6 +105,20 @@ function WriteWhisper({ onRead }: { onRead: () => void }) {
           })}
         </div>
       </fieldset>
+
+      <div>
+        <label htmlFor="whisper-to" className="mb-2 block text-[13px] font-medium text-ink/85">
+          To <span className="font-normal text-ink/45">(optional — their name, so they can find it)</span>
+        </label>
+        <input
+          id="whisper-to"
+          value={toName}
+          onChange={(e) => setToName(e.target.value.slice(0, 60))}
+          placeholder="e.g. Sujan Raj"
+          autoComplete="off"
+          className="block min-h-[46px] w-full rounded-sm border border-ink/25 bg-white/60 px-3 py-2 font-serif text-[18px] text-ink placeholder:text-ink/35 focus:border-burgundy focus:outline-none focus:ring-2 focus:ring-burgundy/20"
+        />
+      </div>
 
       <div>
         <label htmlFor="whisper-body" className="mb-2 block text-[13px] font-medium text-ink/85">
@@ -300,12 +316,35 @@ function VoiceRecorder({ value, onChange }: { value: { blob: Blob; seconds: numb
 
 function ReadWall() {
   const { list, loading, error, filter } = useWhispers((s) => s);
+  const search = useWhispers((s) => s.search);
+  const [q, setQ] = useState(search);
   const setFilter = (f: WhisperCategory | null) => {
     whispers.set({ filter: f });
     whispers.load();
   };
+  // search as you type, without a request per keystroke
+  useEffect(() => {
+    const t = window.setTimeout(() => {
+      if (q.trim() === whispers.get().search) return;
+      whispers.set({ search: q.trim() });
+      whispers.load();
+    }, 350);
+    return () => clearTimeout(t);
+  }, [q]);
   return (
     <div>
+      <label htmlFor="whisper-search" className="mb-1.5 block text-[13px] font-medium text-ink/85">
+        Find letters written to a name
+      </label>
+      <input
+        id="whisper-search"
+        type="search"
+        value={q}
+        onChange={(e) => setQ(e.target.value)}
+        placeholder="Search a name…"
+        autoComplete="off"
+        className="mb-3 block min-h-[46px] w-full rounded-sm border border-ink/25 bg-white/60 px-3 py-2 font-serif text-[18px] text-ink placeholder:text-ink/35 focus:border-burgundy focus:outline-none focus:ring-2 focus:ring-burgundy/20"
+      />
       <Chips label="Filter by kind of letter" options={WHISPER_CATEGORIES.map((c) => ({ id: c.id, label: c.en }))} value={filter} onChange={setFilter} />
       <div className="mt-4">
         {error ? (
@@ -315,7 +354,7 @@ function ReadWall() {
             <Spinner className="h-6 w-6" />
           </div>
         ) : !list.length ? (
-          <Empty title="The wall is still quiet.">{filter ? 'No letters of this kind yet.' : 'Be the first to leave a whisper.'}</Empty>
+          <Empty title={search ? `No letters to “${search}” yet.` : 'The wall is still quiet.'}>{search ? 'Letters appear here once an organizer approves them.' : filter ? 'No letters of this kind yet.' : 'Be the first to leave a whisper.'}</Empty>
         ) : (
           <ul className="space-y-2.5">
             {list.map((w) => (
@@ -334,6 +373,7 @@ function ReadWall() {
                       {w.featured && <span className="rounded-full bg-champagne/30 px-1.5 py-px text-[9px] text-ink/70">Featured</span>}
                       {w.voice_path && <span className="text-[9px]">· Voice</span>}
                     </span>
+                    {w.to_name && <span className="mt-0.5 block font-serif text-[15px] italic text-burgundy">To {w.to_name}</span>}
                     <span className="handwriting mt-0.5 line-clamp-2 block text-[21px] leading-[1.15] text-ink">{w.body}</span>
                   </span>
                   <span className="self-center text-ink/30 group-hover:text-burgundy" aria-hidden>
@@ -425,6 +465,7 @@ function LetterReader({ id }: { id: string }) {
           </motion.div>
           {/* middle */}
           <div className="paper relative max-h-[52dvh] overflow-y-auto px-6 py-3 sm:px-9">
+            {w.to_name && <p className="mb-1 font-serif text-[19px] italic text-burgundy">Dear {w.to_name},</p>}
             <p className="handwriting whitespace-pre-wrap text-[26px] leading-[1.25] text-ink sm:text-[29px]">{w.body}</p>
             {w.voice_path && (
               <div className="mt-3">

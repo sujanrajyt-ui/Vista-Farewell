@@ -89,9 +89,9 @@ export function Guests() {
     setExporting(true);
     try {
       const all = await listAllGuests();
-      const head = ['guest_code', 'full_name', 'email', 'student_id', 'department', 'batch', 'dietary', 'registered_at', 'checked_in_at', 'checkin_method'];
+      const head = ['guest_code', 'full_name', 'email', 'usn', 'registered_at', 'checked_in_at', 'checkin_method'];
       const lines = [head.join(',')].concat(
-        all.map((g) => [g.guest_code, g.full_name, g.email, g.student_id, g.department, g.batch, g.dietary, g.created_at, g.checked_in_at, g.checkin_method].map(csvCell).join(',')),
+        all.map((g) => [g.guest_code, g.full_name, g.email, g.student_id, g.created_at, g.checked_in_at, g.checkin_method].map(csvCell).join(',')),
       );
       const blob = new Blob(['﻿' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' });
       const a = document.createElement('a');
@@ -176,7 +176,7 @@ export function Guests() {
                     <td className="pr-3 font-mono text-xs text-ivory/70">{g.guest_code}</td>
                     <td className="pr-3 text-ivory/70">{g.email}</td>
                     <td className="pr-3 text-ivory/70">
-                      {g.department} · {g.batch}
+                      {[g.student_id, g.department, g.batch].filter(Boolean).join(' · ')}
                     </td>
                     <td className={`whitespace-nowrap pr-3 ${g.checked_in_at ? 'text-champagne' : 'text-ivory/30'}`}>{fmtTime(g.checked_in_at)}</td>
                     <td className="py-2">
@@ -197,7 +197,7 @@ export function Guests() {
                 </div>
                 <p className="mt-0.5 break-all text-xs text-ivory/60">{g.email}</p>
                 <p className="text-xs text-ivory/60">
-                  {g.department} · {g.batch}
+                  {[g.student_id, g.department, g.batch].filter(Boolean).join(' · ')}
                 </p>
                 <p className={`mt-1 text-xs ${g.checked_in_at ? 'text-champagne' : 'text-ivory/30'}`}>{g.checked_in_at ? `Arrived ${fmtTime(g.checked_in_at)}` : 'Not arrived'}</p>
                 <div className="mt-3">

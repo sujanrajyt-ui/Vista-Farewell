@@ -57,7 +57,7 @@ export function Overview({ stats }: Props) {
               <span>
                 <span className="text-ivory">{g.full_name}</span>
                 <span className="ml-2 text-ivory/50">
-                  {g.department} · {g.batch}
+                  {[g.department, g.batch].filter(Boolean).join(' · ')}
                 </span>
               </span>
               <span className="whitespace-nowrap text-xs text-champagne/80">

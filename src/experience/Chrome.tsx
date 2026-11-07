@@ -41,8 +41,7 @@ export function destinations(registered: boolean): Destination[] {
     { key: 'ballroom', loc: 'ballroom', title: 'The Grand Ball', fr: 'The Grand Ballroom', note: 'Vote in the Grand Ball Awards', num: 'V' },
     { key: 'fragments', href: '/atelier?view=gallery', title: 'Fragments of Forever', fr: 'Fragments', note: 'The photo gallery · share a memory', num: 'VI' },
     { key: 'atelier', href: '/atelier?view=yearbook', title: 'The Memory Atelier', fr: "The Atelier", note: 'The digital yearbook', num: 'VII' },
-    { key: 'jukebox', loc: 'jukebox', title: 'The Parisian Jukebox', fr: 'The Music Salon', note: 'Request and vote for songs', num: 'VIII' },
-    { key: 'waltz', href: '/projector', title: 'The Final Waltz', fr: 'The Final Waltz', note: 'On the main screen at the end of the night', num: 'IX' },
+    { key: 'waltz', href: '/projector', title: 'The Final Waltz', fr: 'The Final Waltz', note: 'On the main screen at the end of the night', num: 'VIII' },
   ];
 }
 
