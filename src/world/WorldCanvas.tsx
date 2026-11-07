@@ -16,29 +16,93 @@ function lazyScene(loc: Location) {
   return Lazy[key];
 }
 
+/** The visitor's own look-around (drag / pinch / wheel). Reset on room change and double-tap. */
+export const userView = { yaw: 0, pitch: 0, zoom: 1 };
+const userGoal = { yaw: 0, pitch: 0, zoom: 1 };
+export function resetUserView() {
+  userGoal.yaw = userGoal.pitch = 0;
+  userGoal.zoom = 1;
+}
+
 function CameraRig() {
   const { camera, size } = useThree();
   const look = useRef(new THREE.Vector3(rig.target.x, rig.target.y, rig.target.z));
   const p = useRef(new THREE.Vector2());
   const tilt = useRef(new THREE.Vector2());
+  const yawS = useRef(0);
+  const pitchS = useRef(0);
+  const zoomS = useRef(1);
 
   useEffect(() => {
+    const pts = new Map<number, { x: number; y: number }>();
+    let pinchDist = 0;
+    let lastTap = 0;
+    const onCanvas = (e: Event) => (e.target as HTMLElement)?.tagName === 'CANVAS';
+    const onDown = (e: PointerEvent) => {
+      if (!onCanvas(e)) return;
+      pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (pts.size === 2) pinchDist = dist();
+      const now = performance.now();
+      if (pts.size === 1 && now - lastTap < 320) resetUserView();
+      lastTap = now;
+    };
+    const dist = () => {
+      const [a, b] = [...pts.values()];
+      return Math.hypot(a.x - b.x, a.y - b.y) || 1;
+    };
     const onMove = (e: PointerEvent) => {
+      if (pts.has(e.pointerId)) {
+        const prev = pts.get(e.pointerId)!;
+        pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        if (pts.size === 1) {
+          userGoal.yaw = THREE.MathUtils.clamp(userGoal.yaw - (e.clientX - prev.x) * 0.005, -1.1, 1.1);
+          userGoal.pitch = THREE.MathUtils.clamp(userGoal.pitch - (e.clientY - prev.y) * 0.003, -0.45, 0.45);
+        } else if (pts.size === 2) {
+          const d = dist();
+          userGoal.zoom = THREE.MathUtils.clamp(userGoal.zoom * (pinchDist / d), 0.55, 1.6);
+          pinchDist = d;
+        }
+        return;
+      }
       if (e.pointerType !== 'mouse') return;
       rig.pointer.x = (e.clientX / window.innerWidth) * 2 - 1;
       rig.pointer.y = -(e.clientY / window.innerHeight) * 2 + 1;
     };
+    const onUp = (e: PointerEvent) => pts.delete(e.pointerId);
+    const onWheel = (e: WheelEvent) => {
+      if (!onCanvas(e)) return;
+      userGoal.zoom = THREE.MathUtils.clamp(userGoal.zoom * Math.exp(e.deltaY * 0.0012), 0.55, 1.6);
+    };
+    const onDouble = (e: MouseEvent) => onCanvas(e) && resetUserView();
     const onTilt = (e: DeviceOrientationEvent) => {
       if (e.gamma == null || e.beta == null) return;
       tilt.current.set(THREE.MathUtils.clamp(e.gamma / 30, -1, 1), THREE.MathUtils.clamp((e.beta - 45) / 30, -1, 1));
       rig.pointer.x = tilt.current.x;
       rig.pointer.y = tilt.current.y;
     };
+    window.addEventListener('pointerdown', onDown);
     window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+    window.addEventListener('pointercancel', onUp);
+    window.addEventListener('wheel', onWheel, { passive: true });
+    window.addEventListener('dblclick', onDouble);
     window.addEventListener('deviceorientation', onTilt);
     return () => {
+      window.removeEventListener('pointerdown', onDown);
       window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      window.removeEventListener('pointercancel', onUp);
+      window.removeEventListener('wheel', onWheel);
+      window.removeEventListener('dblclick', onDouble);
       window.removeEventListener('deviceorientation', onTilt);
+    };
+  }, []);
+
+  // A new room starts with the default composition.
+  useEffect(() => {
+    const off = store.subscribe(() => resetUserView());
+    return () => {
+      off();
     };
   }, []);
 
@@ -49,16 +113,37 @@ function CameraRig() {
     const amt = reduced ? 0 : rig.parallax;
     p.current.lerp(rig.pointer as THREE.Vector2, 1 - Math.pow(0.02, dt));
     const narrow = size.width < size.height;
+
+    // smooth the visitor's look-around towards its goal
+    const s = 1 - Math.pow(0.02, dt);
+    yawS.current += (userGoal.yaw - yawS.current) * s;
+    pitchS.current += (userGoal.pitch - pitchS.current) * s;
+    zoomS.current += (userGoal.zoom - zoomS.current) * s;
+    userView.yaw = yawS.current;
+    userView.pitch = pitchS.current;
+    userView.zoom = zoomS.current;
+
     const goal = new THREE.Vector3(
       rig.pos.x + p.current.x * 0.32 * amt,
       rig.pos.y + p.current.y * 0.16 * amt,
       rig.pos.z,
     );
     cam.position.lerp(goal, k);
-    look.current.lerp(rig.target as THREE.Vector3, k);
+
+    // rotate the aim point around the camera by the visitor's yaw and pitch
+    const aim = new THREE.Vector3(rig.target.x, rig.target.y, rig.target.z).sub(cam.position);
+    const len = aim.length();
+    aim.applyAxisAngle(new THREE.Vector3(0, 1, 0), yawS.current);
+    const right = new THREE.Vector3().crossVectors(aim, new THREE.Vector3(0, 1, 0)).normalize();
+    aim.applyAxisAngle(right, pitchS.current).setLength(len);
+    look.current.lerp(cam.position.clone().add(aim), k);
     cam.lookAt(look.current);
-    // Portrait screens get a wider lens so compositions survive on phones.
-    const fov = narrow ? rig.fov * 1.35 : rig.fov;
+
+    // Fit the room to the screen width on tall phones, then apply the visitor's zoom.
+    const aspect = size.width / size.height;
+    const base = rig.fov;
+    const fitted = narrow ? THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(38)) / aspect)) : base;
+    const fov = THREE.MathUtils.clamp(Math.max(base, fitted) * zoomS.current, 25, 110);
     if (Math.abs(cam.fov - fov) > 0.01) {
       cam.fov += (fov - cam.fov) * k;
       cam.updateProjectionMatrix();

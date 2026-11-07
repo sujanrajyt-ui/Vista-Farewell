@@ -56,7 +56,7 @@ function Staircase({ high }: { high: boolean }) {
   const zTop = -13; // the top step meets the landing here
   const zBottom = -5;
   const rail = useMemo(() => {
-    const dz = zTop - zBottom;
+    const dz = zBottom - zTop; // positive run, 8 m
     const slope = (steps * rise) / dz;
     const yAt = (z: number) => (zBottom - z) * slope + 1.0; // height rises as z decreases
     return { slope, yAt };
@@ -103,15 +103,37 @@ function Staircase({ high }: { high: boolean }) {
           </group>
         );
       })}
+      {/* solid stone side panels (stringers) so the staircase has closed sides */}
+      {[-1, 1].map((sd) => {
+        const run = zBottom - zTop; // 8 m of run
+        const shape = new THREE.Shape();
+        shape.moveTo(0, 0);
+        shape.lineTo(run, 0);
+        shape.lineTo(run, steps * rise);
+        shape.closePath();
+        const geo = new THREE.ExtrudeGeometry(shape, { depth: 0.22, bevelEnabled: false });
+        return (
+          <mesh
+            key={`str${sd}`}
+            geometry={geo}
+            position={[sd > 0 ? width / 2 : -width / 2 - 0.22, 0, zBottom]}
+            rotation={[0, Math.PI / 2, 0]}
+            castShadow={high}
+            receiveShadow
+          >
+            <meshStandardMaterial map={marb} color="#e4d9c4" roughness={0.35} />
+          </mesh>
+        );
+      })}
       {/* handrails follow the exact slope of the steps */}
       {[-1, 1].map((sd) => (
         <mesh
           key={`rail${sd}`}
           position={[sd * balusterX, rail.yAt((zBottom + zTop) / 2) + 0.0, (zBottom + zTop) / 2]}
-          rotation={[-railAng, 0, 0]}
+          rotation={[railAng, 0, 0]}
         >
-          <boxGeometry args={[0.1, 0.09, railLen]} />
-          <meshStandardMaterial map={walnut()} color="#6a3d26" roughness={0.3} />
+          <boxGeometry args={[0.13, 0.13, railLen]} />
+          <meshStandardMaterial map={walnut()} color="#9a6a40" roughness={0.3} emissive="#2a1606" emissiveIntensity={0.3} />
         </mesh>
       ))}
       {/* landing */}
@@ -300,7 +322,7 @@ export default function GrandEntrance() {
         <Column key={`l${s}`} position={[s * 7.4, 4, -16]} height={6.5} marbleMap={columnMarble} />
       ))}
 
-      <Chandelier position={[0, 10.2, -1]} scale={1.5} lightIntensity={70} />
+      <Chandelier position={[0, 10.5, -3]} scale={1.1} lightIntensity={60} />
       <Chandelier position={[0, 10.5, 9]} scale={1.0} lightIntensity={25} tiers={2} />
       {/* wall sconces */}
       {[-1, 1].flatMap((s) =>

@@ -225,78 +225,99 @@ export function Candle({ position, height = 0.18, light = true, intensity = 1.6 
   );
 }
 
-/** Instanced crystal drops reused by every chandelier. */
+/** A gilt chandelier: tiered rings, evenly spaced glass drops hanging from each ring,
+ * short arms carrying the bulbs, and a central stem. All glass is one instanced mesh. */
 export function Chandelier({ position, scale = 1, lightIntensity = 40, tiers = 3 }: { position: [number, number, number]; scale?: number; lightIntensity?: number; tiers?: number }) {
-  const crystals = useRef<THREE.InstancedMesh>(null!);
+  const drops = useRef<THREE.InstancedMesh>(null!);
   const bulbs = useRef<THREE.InstancedMesh>(null!);
   const group = useRef<THREE.Group>(null!);
-  const { cm, bm } = useMemo(() => {
-    const cm: THREE.Matrix4[] = [];
-    const bm: THREE.Matrix4[] = [];
+  const layout = useMemo(() => {
+    const dropM: THREE.Matrix4[] = [];
+    const bulbM: THREE.Matrix4[] = [];
+    const rings: { r: number; y: number; n: number }[] = [];
     for (let t = 0; t < tiers; t++) {
-      const r = 1.6 - t * 0.45;
-      const y = -t * 0.55;
-      const n = 14 - t * 3;
-      for (let i = 0; i < n; i++) {
-        const a = (i / n) * Math.PI * 2;
-        bm.push(new THREE.Matrix4().makeTranslation(Math.cos(a) * r, y + 0.25, Math.sin(a) * r));
-        for (let k = 0; k < 4; k++) {
-          const aa = a + (k / 4) * ((Math.PI * 2) / n);
-          cm.push(
-            new THREE.Matrix4().compose(
-              new THREE.Vector3(Math.cos(aa) * (r + 0.05), y - 0.25 - (k % 2) * 0.18, Math.sin(aa) * (r + 0.05)),
-              new THREE.Quaternion(),
-              new THREE.Vector3(1, 1.8, 1),
-            ),
-          );
-        }
-      }
-      // drapes of crystals between tiers
-      for (let i = 0; i < 24; i++) {
-        const a = (i / 24) * Math.PI * 2;
-        for (let k = 0; k < 5; k++)
-          cm.push(new THREE.Matrix4().makeTranslation(Math.cos(a) * (r * 0.8), y - 0.5 - k * 0.12, Math.sin(a) * (r * 0.8)));
-      }
+      rings.push({ r: 1.5 - t * 0.5, y: -t * 0.75, n: 16 - t * 4 });
     }
-    for (let k = 0; k < 10; k++) cm.push(new THREE.Matrix4().compose(new THREE.Vector3(0, -tiers * 0.55 - k * 0.14, 0), new THREE.Quaternion(), new THREE.Vector3(1.4, 1.6, 1.4)));
-    return { cm, bm };
+    rings.forEach(({ r, y, n }) => {
+      for (let i = 0; i < n; i++) {
+        const ang = (i / n) * Math.PI * 2;
+        const x = Math.cos(ang) * r;
+        const z = Math.sin(ang) * r;
+        // a bulb on a short arm, just above the ring
+        bulbM.push(new THREE.Matrix4().makeTranslation(x * 1.04, y + 0.14, z * 1.04));
+        // a glass drop hanging from the ring, pointing down
+        const dropLen = 0.34;
+        dropM.push(
+          new THREE.Matrix4().compose(
+            new THREE.Vector3(x, y - dropLen * 0.5 - 0.02, z),
+            new THREE.Quaternion(),
+            new THREE.Vector3(0.07, dropLen * 0.85, 0.07),
+          ),
+        );
+        // a smaller drop between ring nodes for fullness
+        const ang2 = ang + Math.PI / n;
+        dropM.push(
+          new THREE.Matrix4().compose(
+            new THREE.Vector3(Math.cos(ang2) * r * 0.92, y - 0.2, Math.sin(ang2) * r * 0.92),
+            new THREE.Quaternion(),
+            new THREE.Vector3(0.05, 0.18, 0.05),
+          ),
+        );
+      }
+    });
+    return { dropM, bulbM, rings };
   }, [tiers]);
+
   useLayoutEffect(() => {
-    cm.forEach((m, i) => crystals.current.setMatrixAt(i, m));
-    bm.forEach((m, i) => bulbs.current.setMatrixAt(i, m));
-    crystals.current.instanceMatrix.needsUpdate = true;
+    layout.dropM.forEach((m, i) => drops.current.setMatrixAt(i, m));
+    layout.bulbM.forEach((m, i) => bulbs.current.setMatrixAt(i, m));
+    drops.current.instanceMatrix.needsUpdate = true;
     bulbs.current.instanceMatrix.needsUpdate = true;
-  }, [cm, bm]);
+  }, [layout]);
+
   useFrame(({ clock }) => {
-    group.current.rotation.y = Math.sin(clock.elapsedTime * 0.15) * 0.04;
+    group.current.rotation.y = Math.sin(clock.elapsedTime * 0.15) * 0.03;
   });
+
+  const gilt = <meshStandardMaterial color="#c9a66b" metalness={1} roughness={0.28} emissive="#4a300e" emissiveIntensity={0.35} />;
   return (
     <group position={position} scale={scale} ref={group}>
-      {/* gilded frame rings */}
-      {Array.from({ length: tiers }).map((_, t) => (
-        <mesh key={t} position={[0, -t * 0.55, 0]} rotation={[Math.PI / 2, 0, 0]}>
-          <torusGeometry args={[1.6 - t * 0.45, 0.035, 8, 64]} />
-          <meshStandardMaterial color="#c9a66b" metalness={1} roughness={0.25} emissive="#5a3a10" emissiveIntensity={0.4} />
-        </mesh>
+      {/* gilt tiers */}
+      {layout.rings.map((ring, t) => (
+        <group key={t} position={[0, ring.y, 0]}>
+          <mesh rotation={[Math.PI / 2, 0, 0]}>
+            <torusGeometry args={[ring.r, 0.03, 8, 72]} />
+            {gilt}
+          </mesh>
+          {/* arms from the central stem to each ring */}
+          {t > 0 && (
+            <mesh position={[0, 0.25, 0]}>
+              <cylinderGeometry args={[0.02, 0.02, 0.5, 6]} />
+              {gilt}
+            </mesh>
+          )}
+        </group>
       ))}
-      <mesh position={[0, 1.6, 0]}>
-        <cylinderGeometry args={[0.03, 0.03, 3.2, 8]} />
-        <meshStandardMaterial color="#c9a66b" metalness={1} roughness={0.3} />
+      {/* stem and finial */}
+      <mesh position={[0, 1.2, 0]}>
+        <cylinderGeometry args={[0.03, 0.03, 2.4, 10]} />
+        {gilt}
       </mesh>
-      <mesh position={[0, -0.4, 0]}>
-        <sphereGeometry args={[0.35, 24, 16]} />
-        <meshStandardMaterial color="#c9a66b" metalness={1} roughness={0.2} emissive="#6a4510" emissiveIntensity={0.5} />
+      <mesh position={[0, -0.85 - (tiers - 1) * 0.75, 0]}>
+        <sphereGeometry args={[0.14, 20, 14]} />
+        {gilt}
       </mesh>
-      <instancedMesh ref={crystals} args={[undefined, undefined, cm.length]}>
-        <octahedronGeometry args={[0.045, 0]} />
-        <meshStandardMaterial color="#fff6e6" metalness={0.2} roughness={0.02} emissive="#ffcf8a" emissiveIntensity={0.9} toneMapped={false} />
+      {/* glass drops and bulbs */}
+      <instancedMesh ref={drops} args={[undefined, undefined, layout.dropM.length]}>
+        <octahedronGeometry args={[1, 0]} />
+        <meshPhysicalMaterial color="#fff0d8" roughness={0.05} transmission={0.5} thickness={0.25} ior={1.5} emissive="#ffc878" emissiveIntensity={0.22} />
       </instancedMesh>
-      <instancedMesh ref={bulbs} args={[undefined, undefined, bm.length]}>
-        <sphereGeometry args={[0.06, 8, 8]} />
+      <instancedMesh ref={bulbs} args={[undefined, undefined, layout.bulbM.length]}>
+        <sphereGeometry args={[0.045, 10, 8]} />
         <meshBasicMaterial color="#ffe1a8" toneMapped={false} />
       </instancedMesh>
-      <Halo position={[0, -0.3, 0]} scale={7} opacity={0.55} />
-      <pointLight position={[0, -0.6, 0]} intensity={lightIntensity} distance={30} decay={1.6} color="#ffc27a" />
+      <Halo position={[0, -0.4, 0]} scale={5.5} opacity={0.4} />
+      <pointLight position={[0, -0.6, 0]} intensity={lightIntensity} distance={24} decay={1.6} color="#ffc27a" />
     </group>
   );
 }

@@ -553,14 +553,13 @@ export default function ParisStreet() {
       ))}
       {/* glow from the side street */}
       <Halo position={[-13, 2.8, -24]} scale={7} opacity={0.3} />
-      <pointLight position={[-10, 3, -24]} color="#ff9a50" intensity={10} distance={12} />
 
       <Cafe />
       <MorrisColumn position={[-5.6, 0.16, -10.5]} />
 
       <MergeStatic>
         {LAMPS.map((p, i) => (
-          <StreetLamp key={i} position={p} light={i < (high ? 6 : 2)} />
+          <StreetLamp key={i} position={p} light={i < (high ? 4 : 1)} />
         ))}
       </MergeStatic>
       {high && LAMPS.slice(0, 6).map((p, i) => <LightCone key={i} position={p} opacity={i < 2 ? 0.035 : 0.05} />)}

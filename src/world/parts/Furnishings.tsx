@@ -84,31 +84,58 @@ export function GrandDoor({
     spill.current.intensity += ((hover ? 14 : 1.5) - spill.current.intensity) * k;
     glowMat.current.opacity += ((hover ? 1 : 0.35) - glowMat.current.opacity) * k;
   });
-  const leaf = (side: 1 | -1) => (
-    <group>
-      <mesh position={[(side * width) / 4, height / 2, 0]} castShadow>
-        <boxGeometry args={[width / 2 - 0.02, height, 0.12]} />
-        <meshStandardMaterial map={wood} color="#5a3524" roughness={0.45} metalness={0.1} />
-      </mesh>
-      {[0.28, 0.66].map((t) => (
-        <mesh key={t} position={[(side * width) / 4, height * t, 0.065]}>
-          <boxGeometry args={[width / 2 - 0.4, height * (t < 0.5 ? 0.38 : 0.42) - 0.3, 0.02]} />
-          <meshStandardMaterial color="#c9a66b" metalness={1} roughness={0.35} wireframe={false} transparent opacity={0.18} />
+  // A walnut leaf with raised moulded panels, gilt beading and a brass pull on the meeting edge.
+  const leaf = (side: 1 | -1) => {
+    const lw = width / 2 - 0.02;
+    const cx = (side * width) / 4;
+    const panel = (y: number, h: number, w: number, x: number) => (
+      <group position={[x, y, 0]}>
+        {/* raised panel face */}
+        <mesh position={[0, 0, 0.07]}>
+          <boxGeometry args={[w, h, 0.05]} />
+          <meshStandardMaterial map={wood} color="#5e3824" roughness={0.42} />
         </mesh>
-      ))}
-      {/* gilded panel mouldings */}
-      {[0.28, 0.66].map((t) => (
-        <lineSegments key={`e${t}`} position={[(side * width) / 4, height * t, 0.08]}>
-          <edgesGeometry args={[new THREE.PlaneGeometry(width / 2 - 0.4, height * (t < 0.5 ? 0.38 : 0.42) - 0.3)]} />
-          <lineBasicMaterial color="#e2c58e" />
-        </lineSegments>
-      ))}
-      <mesh position={[side * 0.12, height * 0.48, 0.1]}>
-        <sphereGeometry args={[0.05, 12, 12]} />
-        <meshStandardMaterial color="#d8b878" metalness={1} roughness={0.2} />
-      </mesh>
-    </group>
-  );
+        {/* gilt beading around the panel */}
+        {[
+          [0, h / 2, w, 0.025],
+          [0, -h / 2, w, 0.025],
+          [w / 2, 0, 0.025, h],
+          [-w / 2, 0, 0.025, h],
+        ].map(([bx, by, bw, bh], i) => (
+          <mesh key={i} position={[bx, by, 0.1]}>
+            <boxGeometry args={[bw, bh, 0.02]} />
+            <meshStandardMaterial color="#d8b878" metalness={1} roughness={0.28} />
+          </mesh>
+        ))}
+      </group>
+    );
+    const pw = lw - 0.45;
+    return (
+      <group>
+        {/* solid leaf */}
+        <mesh position={[cx, height / 2, 0]} castShadow receiveShadow>
+          <boxGeometry args={[lw, height, 0.12]} />
+          <meshStandardMaterial map={wood} color="#3e2316" roughness={0.45} />
+        </mesh>
+        {/* stiles and rails create a frame around the panels */}
+        {[
+          [cx, height * 0.27, pw * 0.92, height * 0.44],
+          [cx, height * 0.7, pw * 0.92, height * 0.3],
+        ].map(([x, y, w, h], i) => (
+          <group key={i}>{panel(y, h, w, x)}</group>
+        ))}
+        {/* brass pull on the meeting edge */}
+        <mesh position={[side * 0.08, height * 0.5, 0.18]}>
+          <cylinderGeometry args={[0.035, 0.035, 0.42, 14]} />
+          <meshStandardMaterial color="#d8b878" metalness={1} roughness={0.2} />
+        </mesh>
+        <mesh position={[side * 0.08, height * 0.5 + 0.2, 0.2]}>
+          <sphereGeometry args={[0.05, 14, 12]} />
+          <meshStandardMaterial color="#d8b878" metalness={1} roughness={0.2} />
+        </mesh>
+      </group>
+    );
+  };
   return (
     <group
       position={position}
@@ -144,6 +171,15 @@ export function GrandDoor({
       <group ref={r} position={[width / 2, 0, 0]}>
         <group position={[-width / 4, 0, 0]}>{leaf(1)}</group>
       </group>
+      {/* fanlight above the doors */}
+      <mesh position={[0, height + 0.85, 0.02]}>
+        <sphereGeometry args={[width / 2 + 0.05, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2]} />
+        <meshBasicMaterial color="#ffd49a" toneMapped={false} transparent opacity={0.85} side={THREE.DoubleSide} />
+      </mesh>
+      <mesh position={[0, height + 0.85, 0.05]}>
+        <torusGeometry args={[width / 2 + 0.05, 0.05, 8, 40, Math.PI]} />
+        <meshStandardMaterial color="#c9a66b" metalness={1} roughness={0.25} />
+      </mesh>
       {/* architrave & pediment */}
       <mesh position={[0, height + 0.25, 0.05]}>
         <boxGeometry args={[width + 0.8, 0.5, 0.3]} />

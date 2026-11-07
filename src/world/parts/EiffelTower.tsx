@@ -1,9 +1,10 @@
-import { useFrame } from '@react-three/fiber';
 import { useMemo } from 'react';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { useFrame } from '@react-three/fiber';
+import { Halo } from './Atmosphere';
 
 // The illuminated Eiffel Tower.
 // Geometry follows the real profile: four splayed legs (exponential curve) that
@@ -386,60 +387,83 @@ function ProceduralTower({ sparkle = true }: { sparkle?: boolean }) {
  * The model is normalised to the tower's real height (300 units, base at y = 0), so
  * every camera pose and the street placement keep working. Falls back to the procedural tower. */
 const GLB_URL = '/models/eiffel.glb';
-function useGlbTower() {
-  const [obj, setObj] = useState<THREE.Object3D | null>(null);
+let glbPromise: Promise<THREE.Object3D | null> | null = null;
+
+/** Fetches and normalises the tower once per page load (started early, shared by all mounts). */
+function loadGlb(): Promise<THREE.Object3D | null> {
+  if (glbPromise) return glbPromise;
+  glbPromise = fetch(GLB_URL, { method: 'HEAD' })
+    .then(async (r) => {
+      if (!r.ok) return null;
+      const gltf = await new GLTFLoader().loadAsync(GLB_URL);
+      const root = gltf.scene;
+      const size = new THREE.Box3().setFromObject(root).getSize(new THREE.Vector3());
+      root.scale.setScalar(300 / size.y);
+      root.updateMatrixWorld(true);
+      const b = new THREE.Box3().setFromObject(root);
+      root.position.set(-(b.max.x + b.min.x) / 2, -b.min.y, -(b.max.z + b.min.z) / 2);
+      root.traverse((o) => {
+        const m = o as THREE.Mesh;
+        if (!m.isMesh) return;
+        const mats = Array.isArray(m.material) ? m.material : [m.material];
+        mats.forEach((mat) => {
+          const std = mat as THREE.MeshStandardMaterial;
+          // stop fog from swallowing the distant tower, and warm the lit export to gold
+          std.fog = false;
+          std.color.set('#d49a5c');
+          if (std.emissive) {
+            std.emissive.set('#ffae52');
+            std.emissiveIntensity = Math.min(std.emissiveIntensity, 0.6);
+          }
+          std.needsUpdate = true;
+        });
+      });
+      return root;
+    })
+    .catch(() => null);
+  return glbPromise;
+}
+
+type GlbState = { status: 'loading' } | { status: 'ready'; obj: THREE.Object3D } | { status: 'failed' };
+
+function useGlbTower(): GlbState {
+  const [state, setState] = useState<GlbState>({ status: 'loading' });
   useEffect(() => {
     let alive = true;
-    fetch(GLB_URL, { method: 'HEAD' })
-      .then((r) => {
-        if (!r.ok) return;
-        new GLTFLoader().load(
-          GLB_URL,
-          (gltf) => {
-            if (!alive) return;
-            const root = gltf.scene;
-            const box = new THREE.Box3().setFromObject(root);
-            const size = box.getSize(new THREE.Vector3());
-            const k = 300 / size.y;
-            root.scale.setScalar(k);
-            root.updateMatrixWorld(true);
-            const b = new THREE.Box3().setFromObject(root);
-            root.position.set(-(b.max.x + b.min.x) / 2, -b.min.y, -(b.max.z + b.min.z) / 2);
-            // the model is lit by the night: a warm self-glow keeps the ironwork readable
-            root.traverse((o) => {
-              const m = o as THREE.Mesh;
-              if (m.isMesh) {
-                const mats = Array.isArray(m.material) ? m.material : [m.material];
-                mats.forEach((mat) => {
-                  const std = mat as THREE.MeshStandardMaterial;
-                  // keep the authored night lighting; only stop fog from swallowing the distant tower
-                  std.fog = false;
-                  // the lit export is near-white; warm it to sodium gold and cap the glow so the lattice shows
-                  std.color.set('#d49a5c');
-                  if (std.emissive) {
-                    std.emissive.set('#ff9a3c');
-                    std.emissiveIntensity = Math.min(std.emissiveIntensity, 0.45);
-                  }
-                  std.needsUpdate = true;
-                });
-              }
-            });
-            setObj(root);
-          },
-          undefined,
-          () => setObj(null),
-        );
-      })
-      .catch(() => {});
+    loadGlb().then((obj) => {
+      if (alive) setState(obj ? { status: 'ready', obj } : { status: 'failed' });
+    });
     return () => {
       alive = false;
     };
   }, []);
-  return obj;
+  return state;
+}
+
+/** The lit tower with a warm golden glow. */
+function GoldenTower({ obj }: { obj: THREE.Object3D }) {
+  const pulse = useRef<THREE.Group>(null!);
+  useFrame(({ clock }) => {
+    const t = clock.elapsedTime;
+    pulse.current.scale.setScalar(1 + Math.sin(t * 0.9) * 0.015);
+  });
+  return (
+    <group>
+      <primitive object={obj} />
+      <group ref={pulse}>
+        {/* soft golden halo around the whole tower */}
+        <Halo position={[0, 150, 0]} scale={380} color="255,180,90" opacity={0.55} />
+        <Halo position={[0, 60, 0]} scale={220} color="255,170,80" opacity={0.35} />
+        <Halo position={[0, 290, 0]} scale={120} color="255,210,140" opacity={0.6} />
+      </group>
+    </group>
+  );
 }
 
 export function EiffelTower({ sparkle = true }: { sparkle?: boolean }) {
   const glb = useGlbTower();
-  if (glb) return <primitive object={glb} />;
+  // Never show the old procedural tower while the real model is loading.
+  if (glb.status === 'loading') return null;
+  if (glb.status === 'ready') return <GoldenTower obj={glb.obj} />;
   return <ProceduralTower sparkle={sparkle} />;
 }

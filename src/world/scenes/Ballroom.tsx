@@ -275,7 +275,6 @@ export default function Ballroom() {
       <color attach="background" args={['#0c0809']} />
       <fog attach="fog" args={['#140a0c', 22, 70]} />
       <hemisphereLight args={['#ffd2a0', '#3a1418', 0.9]} />
-      <pointLight position={[0, 9, STAGE_Z + 4]} intensity={60} distance={30} color="#ffd9a0" />
       <ambientLight intensity={0.06} />
 
       {/* polished marble floor with a parquet dance floor inlaid */}
@@ -357,7 +356,6 @@ export default function Ballroom() {
         <group position={[0, 1.16, 0]} scale={0.8}>
           <Trophy />
         </group>
-        <pointLight position={[0, 3, 1]} intensity={8} distance={6} color="#ffd9a0" />
       </group>
 
       {/* colonnade */}
@@ -367,6 +365,65 @@ export default function Ballroom() {
       <Chandelier position={[0, 12.4, 9]} scale={1.3} lightIntensity={35} tiers={2} />
       <Chandelier position={[0, 11.8, -11]} scale={1.3} lightIntensity={35} tiers={2} />
 
+      {/* architectural detail: gilt cornices, wall panels with pilasters, coffered ceiling beams */}
+      {[-1, 1].map((sd) => (
+        <group key={`arch${sd}`}>
+          {/* cornice where wall meets ceiling */}
+          <mesh position={[sd * 14.7, 13.6, -2]} rotation={[0, -sd * (Math.PI / 2), 0]}>
+            <boxGeometry args={[44, 0.6, 0.9]} />
+            <meshStandardMaterial color="#c9a66b" metalness={1} roughness={0.3} />
+          </mesh>
+          <mesh position={[sd * 14.2, 12.9, -2]} rotation={[0, -sd * (Math.PI / 2), 0]}>
+            <boxGeometry args={[44, 0.25, 1.5]} />
+            <meshStandardMaterial color="#e6dccb" roughness={0.5} />
+          </mesh>
+          {/* framed panels with gilt mouldings between the columns */}
+          {[-8, -2, 4, 10].map((z) => (
+            <group key={z} position={[sd * 14.8, 7.2, z]} rotation={[0, -sd * (Math.PI / 2), 0]}>
+              <mesh>
+                <boxGeometry args={[0.1, 4.2, 3.6]} />
+                <meshStandardMaterial color="#d8c8a6" roughness={0.6} />
+              </mesh>
+              {[
+                [0, 2.0, 1.66, 0.14, 0.14],
+                [0, -2.0, 1.66, 0.14, 0.14],
+                [0, 0, 1.66, 0.14, 0.14],
+              ].map(([x, y, z2], i) => (
+                <mesh key={i} position={[0.07, y, z2]}>
+                  <boxGeometry args={[0.04, 0.1, 0.1]} />
+                  <meshStandardMaterial color="#c9a66b" metalness={1} roughness={0.25} />
+                </mesh>
+              ))}
+              <mesh position={[0.06, 2.02, 0]}>
+                <boxGeometry args={[0.05, 0.08, 3.6]} />
+                <meshStandardMaterial color="#c9a66b" metalness={1} roughness={0.25} />
+              </mesh>
+              <mesh position={[0.06, -2.02, 0]}>
+                <boxGeometry args={[0.05, 0.08, 3.6]} />
+                <meshStandardMaterial color="#c9a66b" metalness={1} roughness={0.25} />
+              </mesh>
+            </group>
+          ))}
+        </group>
+      ))}
+      {/* coffered ceiling: gilt beams across the room */}
+      {[-14, -6, 2, 10].map((z) => (
+        <mesh key={z} position={[0, 13.2, z]}>
+          <boxGeometry args={[30, 0.35, 0.5]} />
+          <meshStandardMaterial color="#2a1812" roughness={0.8} />
+        </mesh>
+      ))}
+      {[-10, 0, 10].map((x) => (
+        <mesh key={x} position={[x, 13.2, -2]}>
+          <boxGeometry args={[0.5, 0.35, 44]} />
+          <meshStandardMaterial color="#2a1812" roughness={0.8} />
+        </mesh>
+      ))}
+      {/* gold border around the dance floor */}
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.07, -1]}>
+        <ringGeometry args={[6.85, 7.0, 96]} />
+        <meshStandardMaterial color="#e2c58e" metalness={1} roughness={0.25} />
+      </mesh>
       <Spotlights focusX={focusX} />
       <GoldToken targetX={tokenIdx >= 0 ? xs[tokenIdx] : null} />
       <Petals count={winnerIdx >= 0 ? 120 : 30} area={[16, 10, 16]} center={[0, 1, -6]} color="#a3283a" />
