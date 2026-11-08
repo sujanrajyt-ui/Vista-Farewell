@@ -26,7 +26,7 @@ function makeMats() {
     brass: new THREE.MeshStandardMaterial({ color: '#d2ac6a', metalness: 0.9, roughness: 0.28 }),
     paint: new THREE.MeshStandardMaterial({ color: '#e0d4bc', roughness: 0.8 }),
     paintShadow: new THREE.MeshStandardMaterial({ color: '#cbbc9f', roughness: 0.8 }),
-    letter: new THREE.MeshStandardMaterial({ color: '#e6bc72', metalness: 0.78, roughness: 0.28, emissive: new THREE.Color('#6a3f12'), emissiveIntensity: 0 }),
+    letter: new THREE.MeshStandardMaterial({ color: '#c6964e', metalness: 0.62, roughness: 0.3, emissive: new THREE.Color('#6a3f12'), emissiveIntensity: 0 }),
     flame: new THREE.MeshBasicMaterial({ color: '#ffe2b0', toneMapped: false }),
     wax: new THREE.MeshStandardMaterial({ color: '#f4ecdc', roughness: 0.6, emissive: new THREE.Color('#ffb070'), emissiveIntensity: 0.12 }),
   };
@@ -244,9 +244,10 @@ const mirrorTex = (() => {
     c.height = 512;
     const x = c.getContext('2d')!;
     const g = x.createLinearGradient(0, 0, 0, 512);
-    g.addColorStop(0, '#3a2c28');
-    g.addColorStop(0.5, '#5a463a');
-    g.addColorStop(1, '#2a1e1a');
+    // a mirror holding the room: pale champagne light, painted
+    g.addColorStop(0, '#b9c4d6');
+    g.addColorStop(0.5, '#e6d9c6');
+    g.addColorStop(1, '#c2a892');
     x.fillStyle = g;
     x.fillRect(0, 0, 256, 512);
     for (const [px, py, r, a] of [
@@ -325,7 +326,7 @@ export function Mirror({ position, rotationY = 0, width = 1.6, height = 3.6, nic
   return (
     <group position={position} rotation={[0, rotationY, 0]}>
       <mesh geometry={glass} position={[0, 0, 0.02]}>
-        {niche ? <meshStandardMaterial map={nicheTex()} roughness={0.85} /> : <meshStandardMaterial map={mirrorTex()} metalness={0.6} roughness={0.12} />}
+        {niche ? <meshStandardMaterial map={nicheTex()} roughness={0.85} /> : <meshStandardMaterial map={mirrorTex()} metalness={0.1} roughness={0.2} />}
       </mesh>
       <mesh geometry={frame} material={m.gilt} />
       {/* crest */}
@@ -670,10 +671,10 @@ export function FarewellLettering({ position, top }: { position: [number, number
     const f = getFonts();
     const spec: [Font, string, number, number, number, number][] = [
       // font, text, width (m), tracking (em), depth (m), gap below (m)
-      [f.bold, 'HAPPY', 4.0, 0.42, 0.12, 0.22],
-      [f.bold, 'FAREWELL', 8.8, 0.1, 0.18, 0.62],
-      [f.regular, 'THE LAST WALTZ', 7.0, 0.24, 0.1, 0.4],
-      [f.regular, 'PROM IN PARIS', 5.0, 0.22, 0.08, 0.4],
+      [f.bold, 'HAPPY', 4.0, 0.42, 0.12, 0.2],
+      [f.bold, 'FAREWELL', 8.8, 0.1, 0.18, 0.5],
+      [f.regular, 'THE LAST WALTZ', 7.0, 0.24, 0.1, 0.3],
+      [f.regular, 'PROM IN PARIS', 5.0, 0.22, 0.08, 0.3],
       [f.bold, 'CLASS OF 2026', 3.0, 0.3, 0.06, 0],
     ];
     const lines = spec.map(([font, text, width, tracking, depth, gap]) => ({ ...letterLine(font, text, width, tracking, depth), width, gap }));
@@ -691,8 +692,8 @@ export function FarewellLettering({ position, top }: { position: [number, number
   const ramp = useRamp(1.1, 3.2);
   useFrame(({ clock }) => {
     const k = ramp(clock);
-    m.letter.emissiveIntensity = 0.55 * k;
-    halo.current.forEach((h, i) => h && (h.opacity = (i === 1 ? 0.5 : 0.34) * k));
+    m.letter.emissiveIntensity = 0.22 * k;
+    halo.current.forEach((h, i) => h && (h.opacity = (i === 1 ? 0.2 : 0.14) * k));
   });
 
   const ruleY = (layout[1].y + layout[2].y + layout[2].height) / 2;
@@ -702,6 +703,10 @@ export function FarewellLettering({ position, top }: { position: [number, number
       {layout.map((l, i) => (
         <group key={i}>
           <mesh geometry={l.geo} material={m.letter} position={[0, l.y, 0.12]} castShadow={false} />
+          {/* the letters stand off the wall: their shadow falls down and to the right */}
+          <mesh geometry={l.geo} position={[0.05, l.y - 0.07, 0.02]} scale={[1, 1, 0.02]}>
+            <meshBasicMaterial color="#5a4238" transparent opacity={0.42} depthWrite={false} />
+          </mesh>
           {/* backlight: a warm halo on the wall behind the letters */}
           <mesh position={[0, l.y + l.height / 2, 0.03]} userData={{ noMerge: true }}>
             <planeGeometry args={[l.width * 1.18, l.height * 2.6]} />
@@ -740,42 +745,70 @@ export function FarewellLettering({ position, top }: { position: [number, number
 /* ───────────── roses ───────────── */
 
 let _rose: THREE.BufferGeometry | null = null;
-/** One bloom: a tight bud wrapped in three rings of cupped petals (~600 triangles). */
+
+/** One cupped petal with a rolled lip, painted darker at the heart and paler at the edge. */
+function petalGeometry(w: number, h: number, cup: number, roll: number) {
+  const g = new THREE.PlaneGeometry(1, 1, 5, 4);
+  const p = g.attributes.position as THREE.BufferAttribute;
+  const colors = new Float32Array(p.count * 3);
+  for (let i = 0; i < p.count; i++) {
+    const u = p.getX(i) * 2; // -1..1 across
+    const v = p.getY(i) + 0.5; // 0..1 from base to lip
+    const profile = Math.pow(Math.sin(Math.min(1, v * 1.12 + 0.08) * Math.PI * 0.62), 0.75);
+    p.setXYZ(i, u * (w / 2) * profile, v * h, -cup * Math.sin(v * Math.PI * 0.85) * h * 0.34 - u * u * w * 0.2 + roll * v * v * v * h * 0.55);
+    const shade = 0.56 + 0.56 * Math.pow(v, 1.4);
+    colors[i * 3] = colors[i * 3 + 1] = colors[i * 3 + 2] = shade;
+  }
+  g.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+  g.computeVertexNormals();
+  return g;
+}
+
+/** A rose head: a tight heart wrapped by four rings of petals opening outward (~850 triangles). */
 function roseGeometry() {
   if (_rose) return _rose;
   const parts: THREE.BufferGeometry[] = [];
-  const core = new THREE.SphereGeometry(0.03, 8, 6);
-  core.scale(1, 1.25, 1);
-  core.translate(0, 0.025, 0);
-  parts.push(core);
   const rings = [
-    { n: 4, r: 0.025, tilt: 0.25, s: 0.045, y: 0.035 },
-    { n: 5, r: 0.042, tilt: 0.65, s: 0.055, y: 0.025 },
-    { n: 6, r: 0.055, tilt: 1.05, s: 0.062, y: 0.012 },
+    { n: 3, r: 0.012, tilt: 0.1, w: 0.058, h: 0.075, cup: 1.0, roll: 0 },
+    { n: 5, r: 0.027, tilt: 0.34, w: 0.076, h: 0.08, cup: 0.8, roll: 0.15 },
+    { n: 6, r: 0.042, tilt: 0.72, w: 0.094, h: 0.086, cup: 0.6, roll: 0.35 },
+    { n: 7, r: 0.054, tilt: 1.14, w: 0.11, h: 0.09, cup: 0.42, roll: 0.55 },
   ];
   rings.forEach((ring, ri) => {
     for (let i = 0; i < ring.n; i++) {
-      const a = (i / ring.n) * Math.PI * 2 + ri * 0.6;
-      const p = new THREE.SphereGeometry(ring.s, 6, 3, 0, Math.PI * 2, 0, Math.PI / 2);
-      p.scale(0.85, 0.5, 0.42);
-      p.rotateX(-Math.PI / 2 + ring.tilt);
-      p.translate(0, ring.y, ring.r);
-      p.rotateY(a);
-      parts.push(p.toNonIndexed());
+      const pg = petalGeometry(ring.w, ring.h, ring.cup, ring.roll);
+      pg.rotateX(ring.tilt);
+      pg.translate(0, -0.012 * ri, ring.r);
+      pg.rotateY((i / ring.n) * Math.PI * 2 + ri * 0.7);
+      parts.push(pg);
     }
   });
-  _rose = mergeGeometries(parts.map((p) => (p.index ? p.toNonIndexed() : p)))!;
-  _rose.computeVertexNormals();
+  _rose = mergeGeometries(parts)!;
+  parts.forEach((g) => g.dispose());
   return _rose;
 }
 
 let _leaf: THREE.BufferGeometry | null = null;
+/** A serrated-looking pointed leaf, creased along its midrib, paler toward the tip. */
 const leafGeometry = () => {
   if (_leaf) return _leaf;
-  _leaf = new THREE.SphereGeometry(0.05, 8, 5);
-  _leaf.scale(1.25, 0.22, 0.62);
-  _leaf.translate(0.035, 0, 0);
-  return _leaf;
+  const g = new THREE.PlaneGeometry(1, 1, 6, 2);
+  const p = g.attributes.position as THREE.BufferAttribute;
+  const colors = new Float32Array(p.count * 3);
+  const L = 0.17;
+  const W = 0.085;
+  for (let i = 0; i < p.count; i++) {
+    const t = p.getX(i) + 0.5; // base to tip
+    const u = p.getY(i) * 2; // -1..1 across
+    const profile = Math.pow(Math.sin(t * Math.PI), 0.8) * (1 - t * 0.25);
+    p.setXYZ(i, t * L, u * (W / 2) * profile, Math.abs(u) * W * 0.16 - (t - 0.4) * (t - 0.4) * 0.05);
+    const shade = 0.72 + t * 0.42 + (Math.abs(u) < 0.2 ? 0.14 : 0);
+    colors[i * 3] = colors[i * 3 + 1] = colors[i * 3 + 2] = shade;
+  }
+  g.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+  g.computeVertexNormals();
+  _leaf = g;
+  return g;
 };
 
 function rng(seed: number) {
@@ -786,16 +819,18 @@ function rng(seed: number) {
   };
 }
 
-const BURGUNDY = ['#5c0a19', '#6e0f1f', '#7f1526', '#4a0814'];
-const IVORY = ['#efe6d2', '#f6efe0', '#e8dcc0'];
+const BURGUNDY = ['#8a1a2e', '#9e2238', '#b02a42', '#741428'];
+const IVORY = ['#f6efe0', '#fff8ea', '#efe3c8'];
+const BLUSH = ['#f4c9c9', '#efb4bd', '#f8d8d0'];
 
 /** Deep burgundy and ivory roses with greenery: a dome that spills over one side. */
 export function RoseArrangement({
   position,
   rotationY = 0,
   radius = 0.5,
-  count = 34,
+  count: bloomBudget = 34,
   ivory = 0.38,
+  blush = 0.22,
   cascade = 1,
   seed = 1,
   base = 'urn',
@@ -805,13 +840,16 @@ export function RoseArrangement({
   radius?: number;
   count?: number;
   ivory?: number;
+  blush?: number;
   cascade?: number;
   seed?: number;
   base?: 'urn' | 'tall' | 'bowl';
 }) {
   const roses = useRef<THREE.InstancedMesh>(null!);
   const leaves = useRef<THREE.InstancedMesh>(null!);
-  const leafCount = Math.round(count * 1.1);
+  // fewer, larger heads: each rose reads as a rose
+  const count = Math.max(7, Math.round(bloomBudget * 0.55));
+  const leafCount = Math.round(count * 1.5);
   const m = mats();
   const pedestalH = base === 'tall' ? 1.05 : 0;
   const urnTop = pedestalH + (base === 'bowl' ? 0.16 : 0.42);
@@ -837,10 +875,11 @@ export function RoseArrangement({
       o.lookAt(o.position.clone().add(dir.clone().normalize()));
       o.rotateX(Math.PI / 2);
       o.rotateY(r() * Math.PI * 2);
-      o.scale.setScalar((0.9 + r() * 0.45) * (radius / 0.5));
+      o.scale.setScalar((1.25 + r() * 0.5) * (radius / 0.5));
       o.updateMatrix();
       roses.current.setMatrixAt(i, o.matrix);
-      const set = r() < ivory ? IVORY : BURGUNDY;
+      const pick = r();
+      const set = pick < ivory ? IVORY : pick < ivory + blush ? BLUSH : BURGUNDY;
       roses.current.setColorAt(i, col.set(set[Math.floor(r() * set.length)]));
     }
     roses.current.instanceMatrix.needsUpdate = true;
@@ -918,10 +957,10 @@ export function RoseArrangement({
       {base === 'tall' && <mesh geometry={pedestal} material={m.gilt} castShadow />}
       <mesh geometry={urn} material={m.gilt} position={[0, pedestalH, 0]} />
       <instancedMesh ref={roses} args={[roseGeometry(), undefined, count]} castShadow>
-        <meshStandardMaterial roughness={0.62} />
+        <meshStandardMaterial roughness={0.7} vertexColors side={THREE.DoubleSide} />
       </instancedMesh>
       <instancedMesh ref={leaves} args={[leafGeometry(), undefined, leafCount]} castShadow>
-        <meshStandardMaterial roughness={0.7} />
+        <meshStandardMaterial roughness={0.75} vertexColors side={THREE.DoubleSide} />
       </instancedMesh>
     </group>
   );

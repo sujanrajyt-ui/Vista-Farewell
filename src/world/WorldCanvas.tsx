@@ -1,6 +1,5 @@
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { AdaptiveDpr, PerformanceMonitor } from '@react-three/drei';
-import { EffectComposer, Bloom, Vignette } from '@react-three/postprocessing';
 import { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { rig } from './rig';
@@ -8,8 +7,10 @@ import { store, useStore, type Location } from '../lib/store';
 
 import { gfx, sceneLoaders } from './registry';
 import { preloadTower } from './parts/EiffelTower';
+import { installAnimeStyle } from './anime';
 
 // The tower is the first thing a guest should see: fetch it (and the street) the moment the engine loads.
+installAnimeStyle(store.get().quality !== 'high');
 preloadTower();
 if (typeof window !== 'undefined' && window.location.pathname === '/') void sceneLoaders.street();
 export { gfx, sceneLoaders };
@@ -172,6 +173,50 @@ function CameraRig() {
   return null;
 }
 
+/**
+ * Phones compile shaders one by one and each contains its lighting code once per light, so this
+ * is where the seconds go. On phones, every room is held to the same three point lights (the
+ * strongest), with no spot lights. Identical light sets mean the street's compiled shaders are
+ * reused in the hall and ballroom. Detail maps are dropped too: fewer shader variants.
+ */
+function PhoneBudget() {
+  const { scene } = useThree();
+  const roomScene = useStore((s) => s.scene);
+  const seen = useRef(new WeakSet<THREE.Material>());
+  const until = useRef(0);
+  useEffect(() => {
+    until.current = performance.now() + 9000; // rooms finish mounting within this window
+  }, [roomScene]);
+  useFrame(() => {
+    if (performance.now() > until.current) return;
+    const points: THREE.PointLight[] = [];
+    scene.traverse((o) => {
+      const l = o as THREE.PointLight;
+      if (l.isPointLight) points.push(l);
+      if ((o as THREE.SpotLight).isSpotLight) o.visible = false;
+      (o as THREE.DirectionalLight).castShadow &&= false;
+      const m = (o as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined;
+      if (m && !Array.isArray(m) && m.isMeshStandardMaterial && !seen.current.has(m)) {
+        seen.current.add(m);
+        if (m.normalMap || m.roughnessMap || m.metalnessMap) {
+          m.normalMap = m.roughnessMap = m.metalnessMap = null;
+          m.needsUpdate = true;
+        }
+      }
+    });
+    points.sort((a, b) => b.intensity * b.distance - a.intensity * a.distance);
+    points.forEach((l, i) => (l.visible = i < 3));
+  }, -1);
+  // three silent lights guarantee the count is always exactly three
+  return (
+    <>
+      <pointLight intensity={0} distance={0.01} />
+      <pointLight intensity={0} distance={0.01} />
+      <pointLight intensity={0} distance={0.01} />
+    </>
+  );
+}
+
 function SceneSwitch() {
   const scene = useStore((s) => s.scene);
   const Scene = lazyScene(scene);
@@ -189,7 +234,6 @@ export default function WorldCanvas() {
   // On phones, freeze the world while a form is open so typing stays instant.
   const small = typeof window !== 'undefined' && window.innerWidth < 640;
   const [degraded, setDegraded] = useState(false);
-  const [postOK, setPostOK] = useState(false);
   const high = quality === 'high' && !degraded;
   return (
     <Canvas
@@ -206,30 +250,20 @@ export default function WorldCanvas() {
         gfx.gl = gl;
         gfx.scene = scene;
         gfx.camera = camera;
-        // Post-processing renders into half-float targets. GPUs that can't (some older phones)
-        // returned a blown-out white frame, so they get the plain, tone-mapped render instead.
-        const g = gl.getContext();
-        const isGL2 = typeof WebGL2RenderingContext !== 'undefined' && g instanceof WebGL2RenderingContext;
-        setPostOK(isGL2 && !!(g.getExtension('EXT_color_buffer_half_float') || g.getExtension('EXT_color_buffer_float')));
         // If the phone reclaims the GPU (backgrounded tab, memory pressure), let three.js restore it.
         gl.domElement.addEventListener('webglcontextlost', (e) => e.preventDefault(), false);
         if (import.meta.env.DEV) (window as any).__lw = gfx;
-        gl.toneMapping = THREE.ACESFilmicToneMapping;
-        gl.toneMappingExposure = 1.3;
+        // Neutral keeps painted colour saturated. There is no post-processing stack: it bypassed
+        // tone mapping (desktop and phones looked different) and glow comes from the halos instead.
+        gl.toneMapping = THREE.NeutralToneMapping;
+        gl.toneMappingExposure = 1.05;
       }}
     >
       <PerformanceMonitor onDecline={() => setDegraded(true)} flipflops={2} />
       <AdaptiveDpr pixelated={false} />
       <CameraRig />
+      {!high && <PhoneBudget />}
       <SceneSwitch />
-      {high && postOK && (
-        // MSAA inside the composer (multisampling 0 had switched antialiasing off entirely: jagged lattice and ropes)
-        <EffectComposer multisampling={4} enableNormalPass={false}>
-          {/* only true highlights bloom (lamps, flames, the tower's lights), not every lit wall */}
-          <Bloom mipmapBlur intensity={0.5} luminanceThreshold={0.85} luminanceSmoothing={0.2} radius={0.68} />
-          <Vignette eskil={false} offset={0.28} darkness={0.62} />
-        </EffectComposer>
-      )}
     </Canvas>
   );
 }

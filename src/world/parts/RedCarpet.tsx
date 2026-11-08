@@ -19,40 +19,73 @@ function rng(seed: number) {
   };
 }
 
-/** Velvet pile with a woven gold border, tiled along the runner's length. */
-function carpetTexture() {
+/** Burgundy velvet: a brushed nap with soft sheen down the centre, and an embroidered
+ * champagne border with a repeating lozenge. Tiles along the length. */
+export function carpetTexture() {
   const c = document.createElement('canvas');
-  c.width = 256;
-  c.height = 512;
+  c.width = 512;
+  c.height = 1024;
   const x = c.getContext('2d')!;
-  x.fillStyle = '#5c0c1b';
-  x.fillRect(0, 0, 256, 512);
+  const W = 512;
+  const H = 1024;
+  const base = x.createLinearGradient(0, 0, W, 0);
+  base.addColorStop(0, '#54101d');
+  base.addColorStop(0.5, '#7c1a2c');
+  base.addColorStop(1, '#54101d');
+  x.fillStyle = base;
+  x.fillRect(0, 0, W, H);
   const r = rng(3);
-  for (let i = 0; i < 9000; i++) {
-    x.fillStyle = r() > 0.5 ? `rgba(140,30,50,${r() * 0.25})` : `rgba(20,0,6,${r() * 0.3})`;
-    x.fillRect(r() * 256, r() * 512, 1, 2 + r() * 3);
+  // brushed patches of nap, where the pile lies a different way
+  for (let i = 0; i < 70; i++) {
+    x.fillStyle = r() > 0.5 ? `rgba(150,40,62,${0.02 + r() * 0.04})` : `rgba(40,4,14,${0.02 + r() * 0.05})`;
+    const px = r() * W;
+    const py = r() * H;
+    for (const off of [-H, 0, H]) {
+      x.beginPath();
+      x.ellipse(px, py + off, 30 + r() * 80, 60 + r() * 130, 0, 0, Math.PI * 2);
+      x.fill();
+    }
   }
-  // champagne-gold border: a wide band, a dark gap and a fine fillet
-  for (const [x0, w, col] of [
-    [0, 12, '#c9a25e'],
-    [12, 4, '#3a0610'],
-    [16, 3, '#e2c486'],
-    [237, 3, '#e2c486'],
-    [240, 4, '#3a0610'],
-    [244, 12, '#c9a25e'],
-  ] as const) {
-    x.fillStyle = col;
-    x.fillRect(x0, 0, w, 512);
+  // the pile itself
+  for (let i = 0; i < 16000; i++) {
+    x.fillStyle = r() > 0.5 ? `rgba(176,64,84,${r() * 0.16})` : `rgba(24,2,8,${r() * 0.2})`;
+    x.fillRect(r() * W, r() * H, 1, 2 + r() * 5);
   }
-  // the woven pattern in the gold band
-  x.fillStyle = 'rgba(90,60,20,.45)';
-  for (let y = 0; y < 512; y += 10) {
-    x.fillRect(2, y, 8, 3);
-    x.fillRect(246, y + 5, 8, 3);
+  // embroidered borders, mirrored left and right
+  for (const side of [0, 1]) {
+    x.save();
+    if (side) {
+      x.translate(W, 0);
+      x.scale(-1, 1);
+    }
+    x.fillStyle = '#c9a25e';
+    x.fillRect(0, 0, 30, H);
+    x.fillStyle = '#e8cd92';
+    x.fillRect(2, 0, 2, H);
+    x.fillRect(26, 0, 2, H);
+    x.fillStyle = '#3a0610';
+    x.fillRect(30, 0, 6, H);
+    x.fillStyle = '#e2c486';
+    x.fillRect(36, 0, 3, H);
+    for (let y = 0; y < H; y += 32) {
+      x.fillStyle = '#8a6426';
+      x.beginPath();
+      x.moveTo(15, y + 4);
+      x.lineTo(24, y + 16);
+      x.lineTo(15, y + 28);
+      x.lineTo(6, y + 16);
+      x.closePath();
+      x.fill();
+      x.fillStyle = '#f0dcae';
+      x.beginPath();
+      x.arc(15, y + 16, 3, 0, Math.PI * 2);
+      x.fill();
+    }
+    x.restore();
   }
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
-  t.wrapT = THREE.RepeatWrapping;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
   t.anisotropy = 8;
   return t;
 }
@@ -183,7 +216,7 @@ export function RedCarpet({ from, to, head, x = 0, width = 2.2 }: { from: number
   return (
     <group>
       <mesh geometry={geo} position={[x, 0, (from + to) / 2]} receiveShadow>
-        <meshStandardMaterial map={tex} roughness={0.92} color="#ffffff" />
+        <meshStandardMaterial map={tex} roughness={0.85} color="#ffd8c4" />
       </mesh>
       <instancedMesh ref={postsRef} args={[postGeo, m.brass, posts.length]} castShadow />
       {ropes && <mesh geometry={ropes} material={velvetRope} />}

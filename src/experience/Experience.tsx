@@ -117,6 +117,8 @@ export default function Experience() {
         <div className="velvet fixed inset-0" aria-hidden />
       )}
 
+      <div aria-hidden className="pointer-events-none fixed inset-0" style={{ background: 'radial-gradient(ellipse 85% 75% at 50% 48%, transparent 58%, rgba(30,16,58,.34))' }} />
+
       {/* first frame: the gold tower holds the screen until the street has drawn itself */}
       <AnimatePresence>
         {scene === 'street' && !streetReady && !lite && (

@@ -267,7 +267,7 @@ function herringbone() {
         x.translate(px, py);
         x.rotate(flip ? -Math.PI / 4 : Math.PI / 4);
         const tone = 0.8 + r() * 0.35;
-        const base = [92, 56, 32].map((v) => Math.round(v * tone));
+        const base = [96, 60, 40].map((v) => Math.round(v * tone));
         const g = x.createLinearGradient(0, 0, L, 0);
         g.addColorStop(0, `rgb(${base[0] + 8},${base[1] + 4},${base[2]})`);
         g.addColorStop(0.5, `rgb(${base[0]},${base[1]},${base[2]})`);
@@ -497,8 +497,9 @@ export default function Ballroom() {
   return (
     <>
       <color attach="background" args={['#1c1210']} />
-      <fog attach="fog" args={['#2b1c18', 40, 100]} />
-      <hemisphereLight args={['#ffe2c4', '#3a2420', 0.42]} />
+      <fog attach="fog" args={['#e6d0c2', 32, 100]} />
+      <hemisphereLight args={['#f6f0f2', '#86667a', 1.0]} />
+      <directionalLight position={[6, 14, 12]} intensity={0.9} color="#ffe7c8" />
       <ambientLight intensity={0.05} />
 
       {/* walnut herringbone parquet, reflections kept soft */}

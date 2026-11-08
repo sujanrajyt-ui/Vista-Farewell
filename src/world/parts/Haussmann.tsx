@@ -76,7 +76,7 @@ const RECESS = 0.32;
 /** A Haussmann-style apartment block with real depth: piers and spandrels stand
  * proud of recessed glazing, moulded surrounds, a continuous iron balcony on the
  * 2nd and 5th floors, French-window guards, rusticated base and a zinc mansard. */
-export function Haussmann({ position, facing, width, floors = 5, seed = 1, litRatio = 0.32, shop = true, tint = '#b3a790' }: BuildingProps) {
+export function Haussmann({ position, facing, width, floors = 5, seed = 1, litRatio = 0.32, shop = true, tint = '#b3a790', merge = true }: BuildingProps & { merge?: boolean }) {
   const depth = 10;
   const base = 4.2; // rusticated ground floor + entresol
   const H = base + (floors - 1) * FLOOR_H + 0.6;
@@ -174,7 +174,7 @@ export function Haussmann({ position, facing, width, floors = 5, seed = 1, litRa
 
   return (
     <group position={position} rotation={[0, rotY, 0]}>
-      <MergeStatic>
+      <MergeStatic enabled={merge}>
       {/* body, set back by the recess depth */}
       <mesh position={[0, H / 2, -RECESS - depth / 2]} receiveShadow>
         <boxGeometry args={[width, H, depth]} />

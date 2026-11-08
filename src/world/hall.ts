@@ -3,6 +3,7 @@
 import { useThree } from '@react-three/fiber';
 import { useEffect } from 'react';
 import * as THREE from 'three';
+import { store } from '../lib/store';
 
 export function canvas(w: number, h: number) {
   const c = document.createElement('canvas');
@@ -70,12 +71,12 @@ export function creamStone() {
 /** Coffered ceiling: 512 px = one 4 m coffer with a gilt rosette. */
 export function coffers(repeat: [number, number]) {
   const [c, x] = canvas(512, 512);
-  x.fillStyle = '#cfc2a6';
+  x.fillStyle = '#f1e8d8';
   x.fillRect(0, 0, 512, 512);
   const inset = 64;
   const g = x.createLinearGradient(inset, inset, 512 - inset, 512 - inset);
-  g.addColorStop(0, '#a8966f');
-  g.addColorStop(1, '#bba883');
+  g.addColorStop(0, '#dccfb8');
+  g.addColorStop(1, '#e8decb');
   x.fillStyle = g;
   x.fillRect(inset, inset, 512 - inset * 2, 512 - inset * 2);
   x.strokeStyle = 'rgba(80,60,35,0.45)';
@@ -102,6 +103,8 @@ export function coffers(repeat: [number, number]) {
 export function useWarmEnvironment(intensity = 0.3) {
   const { gl, scene } = useThree();
   useEffect(() => {
+    // phones skip this: generating it costs seconds, and it adds code to every shader
+    if (store.get().quality !== 'high') return;
     const env = new THREE.Scene();
     env.add(new THREE.Mesh(new THREE.BoxGeometry(10, 10, 10), new THREE.MeshBasicMaterial({ color: '#2a1a12', side: THREE.BackSide })));
     const lamp = (pos: [number, number, number], size: [number, number], color: string, k: number) => {
@@ -111,8 +114,8 @@ export function useWarmEnvironment(intensity = 0.3) {
       env.add(m);
     };
     lamp([0, 4.9, 0], [3.5, 3.5], '#ffd9a0', 4); // the chandelier
-    lamp([4.9, 1, 0], [2, 5], '#ffb070', 1.2);
-    lamp([-4.9, 1.5, 1], [2, 5], '#ffc890', 1.0);
+    lamp([4.9, 1, 0], [2, 5], '#ffdcbc', 1.2);
+    lamp([-4.9, 1.5, 1], [2, 5], '#ffe4c8', 1.0);
     lamp([0, 1, -4.9], [7, 2.5], '#ffe0b0', 1.1);
     lamp([0, -4.9, 0], [8, 8], '#6a4a38', 0.6); // light off the cream floor
     const pm = new THREE.PMREMGenerator(gl);

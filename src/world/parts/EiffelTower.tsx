@@ -391,6 +391,7 @@ function ProceduralTower({ sparkle = true }: { sparkle?: boolean }) {
 // (e.g. Embarko blocks blob: URLs) can't decode textures embedded in a .glb, which made the tower flat gold.
 const GLB_URL = '/models/eiffel/eiffel.gltf';
 let glbPromise: Promise<THREE.Object3D | null> | null = null;
+const towerMats = new Set<THREE.MeshStandardMaterial>();
 
 /** Fetches and normalises the tower once per page load (started early, shared by all mounts). */
 function loadGlb(): Promise<THREE.Object3D | null> {
@@ -413,11 +414,12 @@ function loadGlb(): Promise<THREE.Object3D | null> {
           const std = mat as THREE.MeshStandardMaterial;
           // stop fog from swallowing the distant tower, and warm the lit export to gold
           std.fog = false;
-          std.color.set('#d49a5c');
+          std.color.set('#f2c47c');
           if (std.emissive) {
-            std.emissive.set('#ffae52');
-            std.emissiveIntensity = Math.min(std.emissiveIntensity, 0.45);
+            std.emissive.set('#ffb65e');
+            std.emissiveIntensity = 0.95;
           }
+          towerMats.add(std);
           std.needsUpdate = true;
         });
       });
@@ -449,6 +451,9 @@ function GoldenTower({ obj }: { obj: THREE.Object3D }) {
   useFrame(({ clock }) => {
     const t = clock.elapsedTime;
     pulse.current.scale.setScalar(1 + Math.sin(t * 0.9) * 0.015);
+    // the illumination breathes, barely
+    const glow = 0.95 + Math.sin(t * 0.7) * 0.05 + Math.sin(t * 1.9) * 0.02;
+    towerMats.forEach((m) => (m.emissiveIntensity = glow));
   });
   return (
     <group>

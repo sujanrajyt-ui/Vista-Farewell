@@ -58,14 +58,18 @@ export default function Opening({ go }: { go: (l: Location) => void }) {
             animate={{ opacity: 1, y: 0, transition: { duration: 1.4, delay: 0.8, ease } }}
             exit={{ opacity: 0, y: -8, transition: { duration: 0.5 } }}
           >
-            <p className="font-sans text-[11px] uppercase tracking-[0.32em] text-champagne">The Last Waltz · Prom in Paris</p>
-            <h1 className="mt-3 font-serif text-[2.15rem] font-normal italic leading-[1.02] tracking-[-0.01em] text-ivory sm:text-[3.1rem]">
+            <p className="font-display text-[1.72rem] leading-none tracking-[0.17em] text-ivory [text-shadow:0_2px_14px_rgba(30,16,70,.65)] sm:text-[2.6rem]">THE LAST WALTZ</p>
+            <p className="mt-2.5 flex items-center gap-3 font-sans text-[11px] uppercase tracking-[0.42em] text-champagne [text-shadow:0_1px_8px_rgba(30,16,70,.8)]">
+              Prom in Paris
+              <span className="h-px w-12 bg-champagne/70" aria-hidden />
+            </p>
+            <h1 className="mt-3 font-serif text-[1.3rem] font-normal italic leading-snug text-ivory/95 [text-shadow:0_2px_12px_rgba(30,16,70,.7)] sm:text-[1.7rem]">
               Tonight, Paris is dressed for our prom.
             </h1>
-            <p className="mt-4 max-w-[26rem] font-serif text-[18px] leading-snug text-ivory/85 sm:text-[19px]">
+            <p className="mt-3 hidden max-w-[26rem] font-serif text-[18px] leading-snug text-ivory/85 sm:block sm:text-[19px]">
               Your invitation waits on the marble table, sealed in burgundy wax. It bears your name.
             </p>
-            <div className="pointer-events-auto mt-6 flex flex-wrap items-center gap-x-5 gap-y-3">
+            <div className="pointer-events-auto mt-4 flex flex-wrap items-center gap-x-5 gap-y-3 sm:mt-6">
               <button className="plate min-h-[48px] !px-6 !text-[12px]" onClick={openInvite}>
                 <span className="h-1.5 w-1.5 rotate-45 bg-champagne" aria-hidden />
                 Open the invitation

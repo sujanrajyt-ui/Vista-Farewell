@@ -1,3 +1,4 @@
+import { paintedClouds } from '../anime';
 import { useFrame } from '@react-three/fiber';
 import { useLayoutEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
@@ -140,6 +141,8 @@ export function Petals({ count = 70, area = [16, 9, 20] as [number, number, numb
 }
 
 /** Midnight sky dome with city glow on the horizon, sparse stars and a veiled moon. */
+/** The sky, painted: ultramarine overhead falling through violet and rose to a gold horizon,
+ * with two layers of hand-painted cumulus drifting slowly and the first stars above them. */
 export function NightSky({ radius = 700 }) {
   const mat = useMemo(
     () =>
@@ -147,40 +150,39 @@ export function NightSky({ radius = 700 }) {
         side: THREE.BackSide,
         depthWrite: false,
         fog: false,
-        uniforms: { uTime: { value: 0 } },
+        toneMapped: false,
+        uniforms: { uTime: { value: 0 }, uClouds: { value: paintedClouds() } },
         vertexShader: `varying vec3 vDir; void main(){ vDir = normalize(position); gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.0);} `,
         fragmentShader: `
-          varying vec3 vDir; uniform float uTime;
+          varying vec3 vDir; uniform float uTime; uniform sampler2D uClouds;
           float hash(vec3 p){ return fract(sin(dot(p, vec3(12.9898,78.233,37.719)))*43758.5453); }
-          float noise(vec3 p){ vec3 i=floor(p); vec3 f=fract(p); f=f*f*(3.0-2.0*f);
-            return mix(mix(mix(hash(i),hash(i+vec3(1,0,0)),f.x),mix(hash(i+vec3(0,1,0)),hash(i+vec3(1,1,0)),f.x),f.y),
-                       mix(mix(hash(i+vec3(0,0,1)),hash(i+vec3(1,0,1)),f.x),mix(hash(i+vec3(0,1,1)),hash(i+vec3(1,1,1)),f.x),f.y),f.z); }
+          vec3 lin(vec3 c){ return pow(c, vec3(2.2)); }
+          vec4 layer(float u, float h, float span, float y0){
+            float v = clamp((h - y0) / span, 0.0, 1.0);
+            return texture2D(uClouds, vec2(u, v));
+          }
           void main(){
             float h = clamp(vDir.y, -0.1, 1.0);
-            vec3 zenith = vec3(0.07,0.06,0.13);
-            vec3 mid = vec3(0.17,0.12,0.22);
-            vec3 horizon = vec3(0.55,0.28,0.30);   // rose-amber city glow
-            vec3 col = mix(horizon, mid, smoothstep(0.0, 0.18, h));
-            col = mix(col, zenith, smoothstep(0.18, 0.8, h));
-            // drifting clouds
-            float c = noise(vDir*5.0 + vec3(uTime*0.006,0.0,0.0))*0.6 + noise(vDir*11.0 - vec3(uTime*0.01))*0.4;
-            col = mix(col, vec3(0.13,0.12,0.16), smoothstep(0.45,0.8,c)*0.6*smoothstep(0.02,0.25,h));
-            // moon behind thin cloud
-            vec3 moonDir = normalize(vec3(0.45,0.38,-1.0));
-            float m = max(dot(vDir, moonDir), 0.0);
-            col += vec3(0.95,0.9,0.8) * smoothstep(0.9993,0.9996,m) * (1.0 - smoothstep(0.5,0.8,c)*0.6);
-            col += vec3(0.25,0.24,0.3) * pow(m, 180.0);
-            // a few stars
-            float s = step(0.9975, hash(floor(vDir*420.0))) * smoothstep(0.12,0.5,h) * (1.0 - smoothstep(0.4,0.7,c));
-            col += vec3(s) * 0.6;
+            vec3 col = mix(lin(vec3(1.0,0.78,0.52)), lin(vec3(0.95,0.56,0.6)), smoothstep(0.0, 0.1, h));
+            col = mix(col, lin(vec3(0.5,0.4,0.74)), smoothstep(0.08, 0.28, h));
+            col = mix(col, lin(vec3(0.14,0.2,0.5)), smoothstep(0.26, 0.72, h));
+            // the first stars, only where the sky has gone deep
+            float s = step(0.9972, hash(floor(vDir*360.0))) * smoothstep(0.3,0.62,h);
+            col += vec3(s) * 0.7;
+            float u = atan(vDir.x, -vDir.z) / 6.28318 + 0.5;
+            vec4 far = layer(u * 4.0 + uTime*0.0012, h, 0.42, -0.01);
+            col = mix(col, far.rgb, far.a * 0.85);
+            vec4 near = layer(u * 2.6 + 0.37 + uTime*0.0024, h, 0.3, -0.03);
+            col = mix(col, near.rgb, near.a);
             gl_FragColor = vec4(col, 1.0);
+            #include <colorspace_fragment>
           }`,
       }),
     [],
   );
   useFrame(({ clock }) => (mat.uniforms.uTime.value = clock.elapsedTime));
   return (
-    <mesh material={mat} renderOrder={-1}>
+    <mesh material={mat} renderOrder={-1} frustumCulled={false}>
       <sphereGeometry args={[radius, 32, 16]} />
     </mesh>
   );

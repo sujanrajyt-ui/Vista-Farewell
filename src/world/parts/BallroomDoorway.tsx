@@ -103,8 +103,8 @@ function parquet() {
   return t;
 }
 
-const OPEN_W = 3.8; // clear opening
-const LEAF_H = 4.6; // height to the springing of the arch
+const OPEN_W = 4.6; // clear opening
+const LEAF_H = 4.5; // height to the springing of the arch
 const AJAR = 0.16; // radians: slightly open, a promise of what's inside
 
 export function BallroomDoorway({ position, onSelect }: { position: [number, number, number]; onSelect: () => void }) {
@@ -115,8 +115,8 @@ export function BallroomDoorway({ position, onSelect }: { position: [number, num
   const right = useRef<THREE.Group>(null!);
   const spill = useRef<THREE.PointLight>(null!);
   const hover = useRef(false);
-  const wood = useMemo(() => new THREE.MeshStandardMaterial({ map: walnut(), color: '#4a2818', roughness: 0.4 }), []);
-  const woodDeep = useMemo(() => new THREE.MeshStandardMaterial({ map: walnut(), color: '#3a1e10', roughness: 0.45 }), []);
+  const wood = useMemo(() => new THREE.MeshStandardMaterial({ map: walnut(), color: '#b06e40', roughness: 0.4 }), []);
+  const woodDeep = useMemo(() => new THREE.MeshStandardMaterial({ map: walnut(), color: '#8a5230', roughness: 0.45 }), []);
   const stone = useMemo(() => new THREE.MeshStandardMaterial({ color: '#e3d7c0', roughness: 0.7 }), []);
   const plate = useMemo(() => plateTexture(), []);
   const floor = useMemo(() => parquet(), []);
@@ -142,10 +142,14 @@ export function BallroomDoorway({ position, onSelect }: { position: [number, num
       archivolt: ring(r + 0.05, 0.42),
       bead: ring(r, 0.07),
       tympanum,
-      panelTall: panelGeo(1.25, 1.9),
-      panelLow: panelGeo(1.25, 1.1),
-      beadTall: beadGeo(1.25, 1.9),
-      beadLow: beadGeo(1.25, 1.1),
+      panelTall: panelGeo(1.6, 2.0),
+      panelLow: panelGeo(1.6, 1.0),
+      beadTall: beadGeo(1.6, 2.0),
+      beadLow: beadGeo(1.6, 1.0),
+      // a second, finer carved line inside each panel
+      innerTall: beadGeo(1.2, 1.6, 0.012),
+      innerLow: beadGeo(1.2, 0.62, 0.012),
+      lightArc: new THREE.TorusGeometry(r + 0.21, 0.035, 8, 64, Math.PI),
     };
   }, []);
 
@@ -167,12 +171,13 @@ export function BallroomDoorway({ position, onSelect }: { position: [number, num
           <boxGeometry args={[lw, LEAF_H, 0.12]} />
         </mesh>
         {[
-          [LEAF_H * 0.68, geo.panelTall, geo.beadTall],
-          [LEAF_H * 0.24, geo.panelLow, geo.beadLow],
-        ].map(([y, p, b], i) => (
+          [LEAF_H * 0.66, geo.panelTall, geo.beadTall, geo.innerTall],
+          [LEAF_H * 0.2, geo.panelLow, geo.beadLow, geo.innerLow],
+        ].map(([y, p, b, inner], i) => (
           <group key={i} position={[cx, y as number, 0.06]}>
             <mesh geometry={p as THREE.BufferGeometry} material={woodDeep} />
             <mesh geometry={b as THREE.BufferGeometry} material={m.gilt} position={[0, 0, 0.01]} />
+            <mesh geometry={inner as THREE.BufferGeometry} material={m.gilt} position={[0, 0, 0.055]} />
             {/* carved medallion */}
             <mesh position={[0, 0, 0.07]} material={m.gilt} scale={[1, 1, 0.4]}>
               <sphereGeometry args={[0.07, 14, 10]} />
@@ -183,7 +188,7 @@ export function BallroomDoorway({ position, onSelect }: { position: [number, num
           </group>
         ))}
         {/* brass hinges on the hinge edge */}
-        {[0.5, 2.3, 4.1].map((y) => (
+        {[0.5, 2.25, 4.0].map((y) => (
           <mesh key={y} position={[side * -0.02, y, 0.07]} material={m.brass}>
             <cylinderGeometry args={[0.035, 0.035, 0.26, 12]} />
           </mesh>
@@ -227,6 +232,10 @@ export function BallroomDoorway({ position, onSelect }: { position: [number, num
       <mesh geometry={geo.bead} material={m.gilt} position={[0, 0, 0.06]} />
       <mesh position={[0, LEAF_H + OPEN_W / 2 + 0.28, 0.2]} material={m.gilt}>
         <boxGeometry args={[0.42, 0.62, 0.22]} />
+      </mesh>
+      {/* the illuminated arch: a line of warm light set into the stone */}
+      <mesh geometry={geo.lightArc} position={[0, LEAF_H, 0.16]}>
+        <meshBasicMaterial color="#ffe6b8" toneMapped={false} />
       </mesh>
       {/* tympanum: dark walnut with the brass plaque */}
       <mesh geometry={geo.tympanum} material={woodDeep} position={[0, 0, -0.02]} />

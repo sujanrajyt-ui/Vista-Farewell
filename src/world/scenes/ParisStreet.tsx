@@ -7,11 +7,12 @@ import { MergeStatic } from '../parts/MergeStatic';
 import { EiffelTower } from '../parts/EiffelTower';
 import { RedCarpet } from '../parts/RedCarpet';
 import { useWarmEnvironment } from '../hall';
+import { lampReflections, paintedRoad } from '../anime';
 import { ContactShadow } from '../parts/Gallery';
 import { store } from '../../lib/store';
 import { Candle, Halo, NightSky, Petals, Rain } from '../parts/Atmosphere';
 import { INVITE_POS, Invitation3D, useFontsReady } from '../parts/Invitation3D';
-import { awning, cobbleNormal, cobbleRoughness, cobblestones, glow, limestone, marble, textTexture } from '../textures';
+import { awning, glow, limestone, marble, textTexture } from '../textures';
 import { useStore } from '../../lib/store';
 
 // ─── Lamp layout (shared by geometry, lights, rain lighting, light cones) ─────
@@ -272,6 +273,31 @@ function BistroSet({ position }: { position: [number, number, number] }) {
   );
 }
 
+/** The cafe's warm light, alive the way candlelit rooms are: a very slow, small waver. */
+function CafeGlow() {
+  const l = useRef<THREE.PointLight>(null!);
+  useFrame(({ clock }) => {
+    const t = clock.elapsedTime;
+    l.current.intensity = 16 * (1 + Math.sin(t * 1.3) * 0.05 + Math.sin(t * 3.7) * 0.025);
+  });
+  return <pointLight ref={l} position={[5.7, 2.0, -6.5]} color="#ff9e50" intensity={16} distance={9} decay={1.8} />;
+}
+
+/** Lamplight laid on the wet road as broken gold strokes; it shimmers very slightly. */
+function RoadGold() {
+  const m = useRef<THREE.MeshBasicMaterial>(null!);
+  const tex = useMemo(() => lampReflections(LAMPS, 4.5, 12, 70), []);
+  useFrame(({ clock }) => {
+    m.current.opacity = 0.62 + Math.sin(clock.elapsedTime * 0.9) * 0.05;
+  });
+  return (
+    <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.012, 12 - 35]} renderOrder={1}>
+      <planeGeometry args={[9, 70]} />
+      <meshBasicMaterial ref={m} map={tex} transparent depthWrite={false} blending={THREE.AdditiveBlending} toneMapped={false} fog={false} />
+    </mesh>
+  );
+}
+
 function Cafe() {
   const fonts = useFontsReady();
   const sign = useMemo(
@@ -328,7 +354,7 @@ function Cafe() {
           <meshStandardMaterial map={stripes} roughness={0.85} side={THREE.DoubleSide} />
         </mesh>
       </group>
-      <pointLight position={[5.7, 2.0, -6.5]} color="#ff9e50" intensity={16} distance={9} decay={1.8} />
+      <CafeGlow />
       <BistroSet position={[5.6, 0.16, -4.2]} />
       <BistroSet position={[5.6, 0.16, -8.4]} />
     </group>
@@ -482,50 +508,6 @@ function KeyLight({ enabled }: { enabled: boolean }) {
   );
 }
 
-/** "FAREWELL" written in gold across the night sky, as part of the world: it sits beyond the end of
- * the street, right of the tower, so buildings and the card cover it naturally and it is only seen
- * where the sky is. A slow breathing glow keeps it alive. */
-function SkyFarewell() {
-  const fonts = useFontsReady();
-  const mat = useRef<THREE.MeshBasicMaterial>(null);
-  const tex = useMemo(() => {
-    if (!fonts) return null;
-    const c = document.createElement('canvas');
-    c.width = 256;
-    c.height = 1600;
-    const x = c.getContext('2d')!;
-    x.textAlign = 'center';
-    x.textBaseline = 'middle';
-    x.font = '600 168px "Playfair Display", Georgia, serif';
-    'FAREWELL'.split('').forEach((ch, i) => {
-      const y = 100 + i * 200;
-      const g = x.createLinearGradient(0, y - 80, 0, y + 80);
-      g.addColorStop(0, '#fff3d4');
-      g.addColorStop(0.5, '#e9c68a');
-      g.addColorStop(1, '#b9873c');
-      x.shadowColor = 'rgba(255, 190, 110, 0.85)';
-      x.shadowBlur = 36;
-      x.fillStyle = g;
-      x.fillText(ch, 128, y);
-      x.shadowBlur = 0;
-      x.fillText(ch, 128, y);
-    });
-    const t = new THREE.CanvasTexture(c);
-    t.colorSpace = THREE.SRGBColorSpace;
-    t.anisotropy = 8;
-    return t;
-  }, [fonts]);
-  useFrame(({ clock }) => {
-    if (mat.current) mat.current.opacity = 0.88 + Math.sin(clock.elapsedTime * 0.8) * 0.08;
-  });
-  if (!tex) return null;
-  return (
-    <mesh position={[10, 31, -120]} renderOrder={1}>
-      <planeGeometry args={[5, 31]} />
-      <meshBasicMaterial ref={mat} map={tex} transparent depthWrite={false} fog={false} toneMapped={false} />
-    </mesh>
-  );
-}
 
 export default function ParisStreet() {
   // brass, gilt and marble need something warm to reflect, or they read as flat grey
@@ -552,9 +534,7 @@ export default function ParisStreet() {
     };
   }, []);
   const high = useStore((s) => s.quality) === 'high';
-  const cob = useMemo(() => cobblestones(), []);
-  const rough = useMemo(() => cobbleRoughness(), []);
-  const normal = useMemo(() => cobbleNormal(), []);
+  const road = useMemo(() => paintedRoad(), []);
   const pavers = useMemo(() => {
     const t = limestone().clone();
     t.repeat.set(1, 30);
@@ -581,12 +561,14 @@ export default function ParisStreet() {
 
   return (
     <>
-      <color attach="background" args={['#1a1428']} />
-      <fogExp2 attach="fog" args={['#2e2238', 0.02]} />
+      <color attach="background" args={['#5a4f96']} />
+      {/* aerial perspective: distant streets dissolve into rose, as in a background painting */}
+      <fogExp2 attach="fog" args={['#c58fa6', 0.0135]} />
       <NightSky />
       {/* cool midnight fill vs. warm practicals */}
-      <hemisphereLight args={['#9a7aa8', '#4a2a24', 1.25]} />
-      <directionalLight position={[60, 80, -120]} color="#c8b0e8" intensity={0.55} />
+      <hemisphereLight args={['#c2bfe0', '#80605a', 1.2]} />
+      {/* the low sun: gold on the left-hand facades, the right-hand side in cool violet shade */}
+      <directionalLight position={[70, 42, -70]} color="#ffcf9e" intensity={2.6} />
       <KeyLight enabled={high} />
 
       {/* wet cobbled carriageway */}
@@ -594,25 +576,22 @@ export default function ParisStreet() {
         <planeGeometry args={[9, 140]} />
         {high ? (
           <MeshReflectorMaterial
-            map={cob}
-            roughnessMap={rough}
-            normalMap={normal}
-            normalScale={new THREE.Vector2(0.35, 0.35)}
+            map={road}
             blur={[420, 160]}
             resolution={512}
             mixBlur={1}
-            mixStrength={2.2}
+            mixStrength={1.3}
             mixContrast={1}
-            roughness={0.7}
+            roughness={0.75}
             depthScale={0.6}
             minDepthThreshold={0.4}
             maxDepthThreshold={1.2}
-            metalness={0.2}
-            mirror={0.55}
-            color="#b0aaa2"
+            metalness={0.05}
+            mirror={0.35}
+            color="#ffffff"
           />
         ) : (
-          <meshStandardMaterial map={cob} roughnessMap={rough} normalMap={normal} roughness={0.5} metalness={0.4} color="#b0aaa2" />
+          <meshStandardMaterial map={road} roughness={0.7} metalness={0.05} />
         )}
       </mesh>
       <PuddleRipples
@@ -641,15 +620,17 @@ export default function ParisStreet() {
       </MergeStatic>
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.005, -95]}>
         <planeGeometry args={[220, 50]} />
-        <meshStandardMaterial map={cob} color="#5d5a56" roughness={0.3} metalness={0.45} />
+        <meshStandardMaterial map={road} color="#c8c0d0" roughness={0.6} />
       </mesh>
 
-      {left.map((b, i) => (
-        <Haussmann key={`l${i}`} position={[-7, 0, b.z]} facing={1} width={b.w} seed={i + 1} floors={i === 2 ? 7 : 6} tint={b.tint} />
+      <MergeStatic>
+      {left.filter((b) => high || b.z < 20).map((b, i) => (
+        <Haussmann key={`l${i}`} position={[-7, 0, b.z]} facing={1} width={b.w} seed={i + 1} floors={i === 2 ? 7 : 6} merge={false} tint={b.tint} />
       ))}
-      {right.map((b, i) => (
-        <Haussmann key={`r${i}`} position={[7, 0, b.z]} facing={-1} width={b.w} seed={i + 7} floors={i === 3 ? 7 : 6} shop={i !== 1} litRatio={i === 1 ? 0.45 : 0.3} tint={b.tint} />
+      {right.filter((b) => high || b.z < 20).map((b, i) => (
+        <Haussmann key={`r${i}`} position={[7, 0, b.z]} facing={-1} width={b.w} seed={i + 7} floors={i === 3 ? 7 : 6} shop={i !== 1} litRatio={i === 1 ? 0.45 : 0.3} tint={b.tint} merge={false} />
       ))}
+      </MergeStatic>
       {/* glow from the side street */}
       <Halo position={[-13, 2.8, -24]} scale={7} opacity={0.3} />
 
@@ -670,8 +651,8 @@ export default function ParisStreet() {
         <EiffelTower sparkle />
       </group>
 
+      <RoadGold />
       {/* the red-carpet arrival: from the invitation down the middle of the street toward the tower */}
-      <SkyFarewell />
       <RedCarpet from={13} to={-24} head={INVITE_POS[2]} x={-0.95} />
       <ContactShadow position={[INVITE_POS[0], 0.03, INVITE_POS[2]]} radius={0.6} opacity={0.85} />
       <InvitationTable position={[INVITE_POS[0], 0, INVITE_POS[2]]} />

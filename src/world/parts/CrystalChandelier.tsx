@@ -49,13 +49,13 @@ function makeShared() {
     metalness: 0.15,
     roughness: 0.03,
     transparent: true,
-    opacity: 0.62,
+    opacity: 0.82,
     flatShading: true,
     envMapIntensity: 2.4,
     emissive: new THREE.Color('#ffd7a0'),
-    emissiveIntensity: 0.06,
+    emissiveIntensity: 0.28,
   });
-  const brass = new THREE.MeshStandardMaterial({ color: '#c9a25e', metalness: 0.9, roughness: 0.3, envMapIntensity: 1.4 });
+  const brass = new THREE.MeshStandardMaterial({ color: '#e2bb72', metalness: 0.75, roughness: 0.3, envMapIntensity: 1.5, emissive: new THREE.Color('#5a3c14'), emissiveIntensity: 0.35 });
   const brassDark = new THREE.MeshStandardMaterial({ color: '#8c6a34', metalness: 0.85, roughness: 0.42 });
   const sleeve = new THREE.MeshStandardMaterial({ color: '#f3ead8', roughness: 0.5, emissive: new THREE.Color('#ffcf90'), emissiveIntensity: 0.18 });
   const bulb = new THREE.MeshBasicMaterial({ color: '#ffe4b8', toneMapped: false });
@@ -208,7 +208,7 @@ export function CrystalChandelier({
           P(tier.reach * 0.98, 0.06),
           P(tier.reach, tier.rise - 0.04),
         ]);
-        brassParts.push(new THREE.TubeGeometry(curve, 24, 0.017 * (ti === T.length - 1 ? 1.15 : 1), 6, false));
+        brassParts.push(new THREE.TubeGeometry(curve, 24, 0.024 * (ti === T.length - 1 ? 1.15 : 1), 7, false));
         // a small C-scroll under the arm for strength and ornament
         const scroll = new THREE.TorusGeometry(0.07, 0.008, 5, 14, Math.PI * 1.4);
         scroll.rotateY(-a);
@@ -239,8 +239,8 @@ export function CrystalChandelier({
     const beadM: THREE.Matrix4[] = [];
     const prismM: THREE.Matrix4[] = [];
     const q = new THREE.Quaternion();
-    const addBead = (p: THREE.Vector3, s: number) => beadM.push(new THREE.Matrix4().compose(p, q.setFromEuler(new THREE.Euler(0, r() * 3, 0)), new THREE.Vector3(s, s, s)));
-    const addPrism = (p: THREE.Vector3, len: number) => prismM.push(new THREE.Matrix4().compose(p, q.setFromEuler(new THREE.Euler(0, r() * 3, 0)), new THREE.Vector3(len * 0.42, len, len * 0.42)));
+    const addBead = (p: THREE.Vector3, s: number) => beadM.push(new THREE.Matrix4().compose(p, q.setFromEuler(new THREE.Euler(0, r() * 3, 0)), new THREE.Vector3(s * 1.45, s * 1.45, s * 1.45)));
+    const addPrism = (p: THREE.Vector3, len: number) => prismM.push(new THREE.Matrix4().compose(p, q.setFromEuler(new THREE.Euler(0, r() * 3, 0)), new THREE.Vector3(len * 0.62, len * 1.3, len * 0.62)));
     // under every cup: a bead and a teardrop prism hanging from the dish
     cups.forEach((c) => {
       const d = new THREE.Vector3(c.x * 1.08, c.y - 0.02, c.z * 1.08);
@@ -280,6 +280,13 @@ export function CrystalChandelier({
       const n = 4 + Math.round(r() * 3);
       for (let j = 0; j < n; j++) addBead(rim.clone().add(new THREE.Vector3(-Math.cos(a) * j * 0.012, -0.04 - j * 0.045, -Math.sin(a) * j * 0.012)), j % 2 ? 0.014 : 0.01);
       addPrism(rim.clone().add(new THREE.Vector3(-Math.cos(a) * n * 0.012, -0.05 - n * 0.045, -Math.sin(a) * n * 0.012)), 0.16 + r() * 0.1);
+    }
+    // a second curtain of pendants hanging from the middle of every lower arm
+    for (let k = 0; k < lower.arms; k++) {
+      const a = (k / lower.arms) * Math.PI * 2;
+      const p = new THREE.Vector3(lower.reach * 0.62 * Math.cos(a), lower.y - 0.2, lower.reach * 0.62 * Math.sin(a));
+      for (let j = 0; j < 3; j++) addBead(p.clone().add(new THREE.Vector3(0, -j * 0.038, 0)), 0.012);
+      addPrism(p.clone().add(new THREE.Vector3(0, -0.12, 0)), 0.15 + r() * 0.07);
     }
     // the ball drop under the finial
     addBead(new THREE.Vector3(0, basinTop - 0.6, 0), 0.03);
@@ -385,7 +392,7 @@ export function CrystalChandelier({
           ))}
         </group>
         {/* the fixture's light: one warm source inside the arms, falling off naturally */}
-        <pointLight position={[0, build.bottom - 0.4, 0]} intensity={lightIntensity} distance={24} decay={1.7} color="#ffc887" />
+        <pointLight position={[0, build.bottom - 0.4, 0]} intensity={lightIntensity} distance={24} decay={1.7} color="#ffe6cc" />
       </group>
     </group>
   );

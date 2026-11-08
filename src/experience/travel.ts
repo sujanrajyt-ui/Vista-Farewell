@@ -107,7 +107,7 @@ export function playIntro() {
     return;
   }
   rigSet(POSES.street.intro!);
-  rigTo(POSES.street.rest, 7.5, 'power2.inOut').then(() => store.set({ introDone: true }));
+  rigTo(POSES.street.rest, 4.5, 'power2.inOut').then(() => store.set({ introDone: true }));
 }
 
 export function skipIntro() {
