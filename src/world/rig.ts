@@ -109,6 +109,15 @@ export function rigTo(p: Pose, duration = 2, ease = 'power2.inOut'): Promise<voi
   const d = store.get().reducedMotion ? Math.min(duration, 0.35) : duration;
   rig.fit = p.fit ?? true;
   return new Promise((resolve) => {
+    // A newer move (or rigSet) overwrites this one. It must still resolve, or whoever awaits it
+    // (the travel director) waits forever and every navigation button stops working.
+    let done = false;
+    const finish = () => {
+      if (done) return;
+      done = true;
+      resolve();
+    };
+    window.setTimeout(finish, d * 1000 + 400); // belt and braces
     gsap.to(rig.pos, { x: p.pos[0], y: p.pos[1], z: p.pos[2], duration: d, ease, overwrite: true });
     gsap.to(rig.target, {
       x: p.target[0],
@@ -117,7 +126,8 @@ export function rigTo(p: Pose, duration = 2, ease = 'power2.inOut'): Promise<voi
       duration: d,
       ease,
       overwrite: true,
-      onComplete: () => resolve(),
+      onComplete: finish,
+      onInterrupt: finish,
     });
     if (p.fov) gsap.to(rig, { fov: p.fov, duration: d, ease, overwrite: 'auto' });
   });

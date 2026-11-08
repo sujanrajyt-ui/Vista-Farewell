@@ -1,6 +1,10 @@
 // Travel director: choreographs the camera push, the veil, the scene swap and
 // the arrival dolly. One coherent beginning and end for every journey.
 import gsap from 'gsap';
+
+// GSAP normally slows its clock when frames are long; on a busy phone that left the black
+// travel veil up for many seconds. Real time, always: the veil lifts on schedule.
+gsap.ticker.lagSmoothing(0);
 import { store, type Location } from '../lib/store';
 import { ENTRANCE_PORTALS, POSES, rig, rigSet, rigTo } from '../world/rig';
 import { gfx, sceneLoaders } from '../world/registry';
@@ -21,11 +25,22 @@ function veil(to: number, duration: number) {
 const HALL: Location[] = ['entrance', 'guestlist', 'whispers'];
 const sameRoom = (a: Location, b: Location) => HALL.includes(a) && HALL.includes(b);
 let busy = false;
+let queued: Location | null = null;
 
 export async function travel(to: Location) {
   const s = store.get();
-  if (busy || s.scene === to) return;
+  if (s.scene === to && !busy) return;
+  if (busy) {
+    // a guest tapped somewhere else mid-journey: go there as soon as this one lands
+    queued = to;
+    return;
+  }
   busy = true;
+  // whatever happens on a slow phone, the veil lifts and navigation unlocks
+  const watchdog = window.setTimeout(() => {
+    busy = false;
+    veilEl && gsap.to(veilEl, { opacity: 0, duration: 0.4, overwrite: true });
+  }, 12000);
   const from = s.scene;
   const reduced = s.reducedMotion || s.lite;
   whoosh();
@@ -62,7 +77,11 @@ export async function travel(to: Location) {
     veil(0, reduced ? 0.25 : 1.1);
     if (!reduced) await rigTo(POSES[to].rest, 2.0, 'power3.out');
   } finally {
+    clearTimeout(watchdog);
     busy = false;
+    const next = queued;
+    queued = null;
+    if (next && next !== store.get().scene) void travel(next);
   }
 }
 

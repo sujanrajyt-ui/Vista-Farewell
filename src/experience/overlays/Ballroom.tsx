@@ -44,8 +44,13 @@ export default function Ballroom({ go }: { go: (l: Location) => void }) {
     return awards.watch();
   }, [registered]);
 
-  // re-frame the camera when the phone turns
+  // re-frame the camera when the phone turns (not on arrival: the travel director frames that)
+  const firstFrame = useRef(true);
   useEffect(() => {
+    if (firstFrame.current) {
+      firstFrame.current = false;
+      return;
+    }
     rigTo(POSES.ballroom.rest, 0.9, 'power2.inOut');
   }, [upright]);
 

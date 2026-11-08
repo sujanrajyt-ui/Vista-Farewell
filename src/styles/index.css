@@ -178,3 +178,6 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .wall-note, .wall-note-new { transition: none; animation: none; }
 }
+
+/* opt out of browsers' forced dark mode (Samsung Internet, Chrome auto-dark) */
+:root { color-scheme: only light; }

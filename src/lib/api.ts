@@ -258,6 +258,10 @@ export const api = {
     let q = supabase
       .from('whispers')
       .select('id, category, body, voice_path, voice_seconds, featured, reactions, created_at, to_name')
+      // explicit, not just RLS: an organizer signed in on the same browser can read every
+      // whisper, and the public wall must still show approved, revealed notes only
+      .eq('status', 'approved')
+      .or(`reveal_at.is.null,reveal_at.lte.${new Date().toISOString()}`)
       .order('featured', { ascending: false })
       .order('created_at', { ascending: false })
       .range(offset, offset + limit - 1);

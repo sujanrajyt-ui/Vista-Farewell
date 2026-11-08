@@ -14,6 +14,7 @@ import { glow, velvet, walnut } from '../textures';
 import { artworkTexture, artwork } from '../paintings';
 import { Candle, Halo } from './Atmosphere';
 import { WHISPER_CATEGORIES } from '../../lib/api';
+import { useStore } from '../../lib/store';
 
 /* ───────────── shared materials (one instance each, so MergeStatic can batch them) ───────────── */
 
@@ -338,9 +339,9 @@ export function Mirror({ position, rotationY = 0, width = 1.6, height = 3.6, nic
 /* ───────────── sconces ───────────── */
 
 /** Opal glass: a frosted tulip shade that glows from inside without blowing out. */
-let _opal: THREE.MeshPhysicalMaterial | null = null;
+let _opal: THREE.MeshStandardMaterial | null = null;
 const opal = () =>
-  (_opal ??= new THREE.MeshPhysicalMaterial({
+  (_opal ??= new THREE.MeshStandardMaterial({
     color: '#fff4e2',
     roughness: 0.55,
     transparent: true,
@@ -470,6 +471,9 @@ export function Sconce({ position, rotationY = 0, light = false, delay = 0.4 }: 
 /** A bronze candelabrum lamp for the newel posts: carved base, fluted shaft, opal tulips. */
 export function NewelLamp({ position, light = true }: { position: [number, number, number]; light?: boolean }) {
   const m = mats();
+  // phones keep the glow of the shades but not the extra real-time light
+  const high = useStore((s) => s.quality) === 'high';
+  light = light && high;
   const body = useMemo(
     () =>
       new THREE.LatheGeometry(
@@ -768,9 +772,9 @@ function roseGeometry() {
 let _leaf: THREE.BufferGeometry | null = null;
 const leafGeometry = () => {
   if (_leaf) return _leaf;
-  _leaf = new THREE.SphereGeometry(0.05, 6, 4);
-  _leaf.scale(1.7, 0.18, 0.75);
-  _leaf.translate(0.06, 0, 0);
+  _leaf = new THREE.SphereGeometry(0.05, 8, 5);
+  _leaf.scale(1.25, 0.22, 0.62);
+  _leaf.translate(0.035, 0, 0);
   return _leaf;
 };
 
@@ -845,13 +849,13 @@ export function RoseArrangement({
       const a = r() * Math.PI * 2;
       const el = Math.acos(1 - r() * 1.25);
       const dir = new THREE.Vector3(Math.sin(el) * Math.cos(a), Math.cos(el) * 0.8, Math.sin(el) * Math.sin(a));
-      o.position.copy(dir).multiplyScalar(radius * (0.9 + r() * 0.2));
+      o.position.copy(dir).multiplyScalar(radius * (0.74 + r() * 0.14));
       o.position.y += urnTop + radius * 0.08;
       o.rotation.set((r() - 0.5) * 0.8, -a, (r() - 0.3) * 0.9);
       o.scale.setScalar((0.8 + r() * 0.6) * (radius / 0.5));
       o.updateMatrix();
       leaves.current.setMatrixAt(i, o.matrix);
-      leaves.current.setColorAt(i, col.set(r() < 0.5 ? '#2c4428' : '#3f5a34'));
+      leaves.current.setColorAt(i, col.set(r() < 0.5 ? '#46633a' : '#5a7a48'));
     }
     leaves.current.instanceMatrix.needsUpdate = true;
     if (leaves.current.instanceColor) leaves.current.instanceColor.needsUpdate = true;
@@ -1106,6 +1110,7 @@ const rosette = () => {
  * gilt slip and carved corners, burgundy velvet, the real notes pinned in brass, two picture lights. */
 export function WhisperBoard({ position, notes, onOpen }: { position: [number, number, number]; notes: BoardNote[] | null; onOpen: () => void }) {
   const m = mats();
+  const high = useStore((s) => s.quality) === 'high';
   const W = 3.0;
   const H = 2.2;
   const [hover, setHover] = useState(false);
@@ -1191,7 +1196,7 @@ export function WhisperBoard({ position, notes, onOpen }: { position: [number, n
       ))}
       <Wash position={[0, 0.05, 0.08]} width={W * 1.25} height={H * 1.6} opacity={0.34} delay={1.0} />
       <primitive object={target} />
-      <spotLight position={[0, H / 2 + 0.9, 1.1]} angle={0.75} penumbra={0.8} intensity={hover ? 13 : 9} distance={4.5} decay={2} color="#ffd3a0" target={target} />
+      {high && <spotLight position={[0, H / 2 + 0.9, 1.1]} angle={0.75} penumbra={0.8} intensity={hover ? 13 : 9} distance={4.5} decay={2} color="#ffd3a0" target={target} />}
     </group>
   );
 }

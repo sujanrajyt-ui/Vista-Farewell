@@ -195,6 +195,7 @@ export class ErrorBoundary extends Component<{ children: ReactNode; label?: stri
         <div className="paper rounded-sm px-5 py-4">
           <p className="font-serif text-xl text-ink">This room stumbled.</p>
           <p className="mt-1 text-[14px] text-ink/70">Something went wrong loading this part of the evening. The rest of Paris still works.</p>
+          <p className="mt-1 break-words font-mono text-[10px] text-ink/45">{this.props.label ?? 'panel'}: {String(this.state.error?.message ?? this.state.error).slice(0, 160)}</p>
           <button onClick={() => this.setState({ error: null })} className="mt-3 min-h-[44px] rounded-sm bg-burgundy px-4 text-[12px] uppercase tracking-[0.18em] text-ivory">
             Try again
           </button>

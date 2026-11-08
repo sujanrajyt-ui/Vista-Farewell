@@ -198,7 +198,7 @@ export default function WorldCanvas() {
       style={{ touchAction: 'none' }}
       frameloop={(small && panelOpen) || wallOpen ? 'demand' : 'always'}
       // with real MSAA, 1.75x is as crisp as 2x was and a third cheaper to fill
-      dpr={high ? [1.25, 1.75] : [1, 1.5]}
+      dpr={high ? [1.25, 1.75] : [1, 1.25]}
       gl={{ antialias: true, powerPreference: 'high-performance', stencil: false }}
       shadows={high}
       camera={{ position: [0, 1.7, 8], fov: 42, near: 0.1, far: 900 }}

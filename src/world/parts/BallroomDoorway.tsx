@@ -110,6 +110,7 @@ const AJAR = 0.16; // radians: slightly open, a promise of what's inside
 export function BallroomDoorway({ position, onSelect }: { position: [number, number, number]; onSelect: () => void }) {
   const m = mats();
   const open = useStore((s) => s.doorsOpen);
+  const high = useStore((s) => s.quality) === 'high';
   const left = useRef<THREE.Group>(null!);
   const right = useRef<THREE.Group>(null!);
   const spill = useRef<THREE.PointLight>(null!);
@@ -277,7 +278,7 @@ export function BallroomDoorway({ position, onSelect }: { position: [number, num
             </mesh>
           );
         })}
-        <pointLight position={[0, 5, -4.5]} intensity={18} distance={10} decay={1.6} color="#ffc887" />
+        {high && <pointLight position={[0, 5, -4.5]} intensity={18} distance={10} decay={1.6} color="#ffc887" />}
       </group>
       {/* light spilling through the gap onto the landing and stairs */}
       <pointLight ref={spill} position={[0, 2.2, 1.0]} intensity={5} distance={10} decay={1.8} color="#ffbf7a" />

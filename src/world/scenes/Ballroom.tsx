@@ -595,7 +595,9 @@ export default function Ballroom() {
           ),
         ),
       )}
+      <MergeStatic>
       {[-1, 1].flatMap((s) => [16, 10, 4, -2, -8, -14].map((z, i) => <Sconce key={`s${s}${z}`} position={[s * (HALF - 0.08), 7.4, z]} rotationY={-s * (Math.PI / 2)} light={high && i % 2 === 1} delay={0.2 + i * 0.15} />))}
+      </MergeStatic>
 
       {/* ── the stage ── */}
       <group>

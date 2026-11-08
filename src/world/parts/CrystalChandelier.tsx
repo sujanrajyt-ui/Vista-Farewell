@@ -44,14 +44,10 @@ function makeShared() {
   // a chain link
   const link = new THREE.TorusGeometry(1, 0.28, 6, 12);
   link.scale(1, 1.6, 1);
-  const crystal = new THREE.MeshPhysicalMaterial({
+  const crystal = new THREE.MeshStandardMaterial({
     color: '#fffaf2',
-    metalness: 0,
-    roughness: 0.04,
-    clearcoat: 1,
-    clearcoatRoughness: 0.03,
-    ior: 1.6,
-    reflectivity: 0.9,
+    metalness: 0.15,
+    roughness: 0.03,
     transparent: true,
     opacity: 0.62,
     flatShading: true,

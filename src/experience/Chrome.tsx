@@ -39,7 +39,6 @@ export function destinations(registered: boolean): Destination[] {
       : { key: 'guestlist', loc: 'guestlist', title: 'Register', fr: 'Register', note: 'Register in a minute · get your QR pass', num: 'III' },
     { key: 'whispers', loc: 'whispers', title: 'The Whisper Wall', fr: 'The Whisper Wall', note: 'Read anonymous notes · leave your own', num: 'IV' },
     { key: 'ballroom', loc: 'ballroom', title: 'The Grand Ball', fr: 'The Grand Ballroom', note: 'Vote in the Grand Ball Awards', num: 'V' },
-    { key: 'waltz', href: '/projector', title: 'The Final Waltz', fr: 'The Final Waltz', note: 'On the main screen at the end of the night', num: 'VI' },
   ];
 }
 

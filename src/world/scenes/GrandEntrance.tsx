@@ -383,6 +383,91 @@ function KeyLight({ position, target }: { position: [number, number, number]; ta
   );
 }
 
+
+/* ───────────── baked light and shade (what igloo.inc does with lightmaps) ─────────────
+ * Real-time lights can't afford corner shadows and bounce light on a phone, so they are
+ * painted in: soft occlusion where walls meet floor and ceiling, a darker wall base,
+ * and warm pools under the chandelier and on the stairs. A handful of transparent planes. */
+
+const gradTex = (() => {
+  const cache = new Map<string, THREE.Texture>();
+  // kind: 'edge' fades from full at v=0 to clear at v=1; 'pool' is a soft ellipse
+  return (kind: 'edge' | 'pool') => {
+    const hit = cache.get(kind);
+    if (hit) return hit;
+    const c = document.createElement('canvas');
+    c.width = 64;
+    c.height = 256;
+    const x = c.getContext('2d')!;
+    if (kind === 'edge') {
+      const g = x.createLinearGradient(0, 256, 0, 0);
+      g.addColorStop(0, 'rgba(255,255,255,1)');
+      g.addColorStop(0.35, 'rgba(255,255,255,0.45)');
+      g.addColorStop(1, 'rgba(255,255,255,0)');
+      x.fillStyle = g;
+    } else {
+      c.width = 256;
+      const g = x.createRadialGradient(128, 128, 4, 128, 128, 128);
+      g.addColorStop(0, 'rgba(255,255,255,1)');
+      g.addColorStop(0.5, 'rgba(255,255,255,0.4)');
+      g.addColorStop(1, 'rgba(255,255,255,0)');
+      x.fillStyle = g;
+    }
+    x.fillRect(0, 0, c.width, c.height);
+    const t = new THREE.CanvasTexture(c);
+    cache.set(kind, t);
+    return t;
+  };
+})();
+
+/** A shading strip: dark (or warm, additive) at its base edge, fading out across its height. */
+function Shade({ position, rotation, size, opacity, color = '#000000', additive = false, kind = 'edge' }: { position: [number, number, number]; rotation: [number, number, number]; size: [number, number]; opacity: number; color?: string; additive?: boolean; kind?: 'edge' | 'pool' }) {
+  return (
+    <mesh position={position} rotation={rotation} renderOrder={2} userData={{ noMerge: true }}>
+      <planeGeometry args={size} />
+      <meshBasicMaterial
+        map={gradTex(kind)}
+        color={color}
+        transparent
+        opacity={opacity}
+        depthWrite={false}
+        polygonOffset
+        polygonOffsetFactor={-2}
+        blending={additive ? THREE.AdditiveBlending : THREE.NormalBlending}
+        toneMapped={!additive}
+        fog={false}
+      />
+    </mesh>
+  );
+}
+
+function BakedLight() {
+  const len = ZF - ZB;
+  const zc = (ZF + ZB) / 2;
+  return (
+    <group>
+      {[-1, 1].map((s) => (
+        <group key={s}>
+          {/* occlusion where the walls meet the floor, on the floor and up the wall */}
+          <Shade position={[s * (HW - 0.45), 0.012, (ZF + LANDING) / 2]} rotation={[-Math.PI / 2, 0, (s * Math.PI) / 2]} size={[ZF - LANDING, 0.9]} opacity={0.55} />
+          <Shade position={[s * (HW - 0.03), 1.4, zc]} rotation={[0, (-s * Math.PI) / 2, 0]} size={[len, 2.8]} opacity={0.5} />
+          {/* the cornice throws the top of the walls into shadow */}
+          <Shade position={[s * (HW - 0.03), CEIL - 2.4, zc]} rotation={[0, (-s * Math.PI) / 2, Math.PI]} size={[len, 3.6]} opacity={0.45} />
+        </group>
+      ))}
+      {/* the farewell wall: dark at its foot on the landing and under the cornice */}
+      <Shade position={[0, 5.0, ZB + 0.04]} rotation={[0, 0, 0]} size={[HW * 2, 2.0]} opacity={0.35} />
+      <Shade position={[0, CEIL - 2.2, ZB + 0.04]} rotation={[0, 0, Math.PI]} size={[HW * 2, 3.0]} opacity={0.4} />
+      {/* under the landing's lip, where the stair meets the floor */}
+      <Shade position={[0, 0.012, LANDING + 0.9]} rotation={[-Math.PI / 2, 0, Math.PI]} size={[HW * 2, 1.8]} opacity={0.45} />
+      {/* warm pools: the chandelier on the floor, the doorway's glow on the landing and stairs */}
+      <Shade kind="pool" additive color="#ffb877" position={[0, 0.02, -3]} rotation={[-Math.PI / 2, 0, 0]} size={[9, 11]} opacity={0.16} />
+      <Shade kind="pool" additive color="#ffc68a" position={[0, 4.03, ZB + 2.2]} rotation={[-Math.PI / 2, 0, 0]} size={[5.5, 5]} opacity={0.22} />
+      <Shade kind="pool" additive color="#ffc68a" position={[0, 2.6, -9.2]} rotation={[-Math.PI / 2 + 0.46, 0, 0]} size={[4.5, 7]} opacity={0.12} />
+    </group>
+  );
+}
+
 interface GalleryPhoto {
   url: string;
 }
@@ -496,8 +581,12 @@ export default function GrandEntrance() {
     <>
       <color attach="background" args={['#1c1210']} />
       <fog attach="fog" args={['#2b1c18', 42, 110]} />
-      <hemisphereLight args={['#ffe2c4', '#3a2420', 0.26]} />
-      <ambientLight intensity={0.05} />
+      {/* less flat yellow fill, more form: a neutral sky/ground fill and a cool light from the
+          entrance side, so pilasters, panels and steps show light and shade */}
+      <hemisphereLight args={['#efe6dc', '#2a2026', 0.2]} />
+      <directionalLight position={[-5, 16, 7]} intensity={0.45} color="#dfe2f5" />
+      <ambientLight intensity={0.03} />
+      <BakedLight />
 
       {/* ── floor ── */}
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0, (ZF + LANDING) / 2]} receiveShadow>
@@ -637,17 +726,19 @@ export default function GrandEntrance() {
             velvetBack={slot.velvet}
           />
         ))}
+      <MergeStatic>
       {/* sconces on the pilasters; only a few carry real light */}
       {[-1, 1].flatMap((s) =>
         [0.8, -4.6, LANDING].map((z, i) => <Sconce key={`sc${s}${z}`} position={[s * (HW - 0.32), z === LANDING ? 10.6 : 5.6, z]} rotationY={-s * (Math.PI / 2)} light={high && i === 2} delay={0.3 + i * 0.3} />),
       )}
       {/* sconces climbing with the staircase, either side of the stair paintings */}
-      {[-1, 1].flatMap((s) =>
+      {high && [-1, 1].flatMap((s) =>
         [
           [-6.3, 4.9],
           [-11.3, 6.2],
         ].map(([z, y], i) => <Sconce key={`ss${s}${z}`} position={[s * (HW - 0.06), y, z]} rotationY={-s * (Math.PI / 2)} light={high && i === 0} delay={0.6 + i * 0.3} />),
       )}
+      </MergeStatic>
       {/* the right wall's console and mirror, opposite the two small paintings */}
       <Console position={[HW - 0.3, 0, -1.9]} />
       <Mirror position={[HW - 0.05, 1.3, -1.9]} rotationY={-Math.PI / 2} width={1.4} height={3.2} />

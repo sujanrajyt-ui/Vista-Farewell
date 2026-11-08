@@ -482,6 +482,51 @@ function KeyLight({ enabled }: { enabled: boolean }) {
   );
 }
 
+/** "FAREWELL" written in gold across the night sky, as part of the world: it sits beyond the end of
+ * the street, right of the tower, so buildings and the card cover it naturally and it is only seen
+ * where the sky is. A slow breathing glow keeps it alive. */
+function SkyFarewell() {
+  const fonts = useFontsReady();
+  const mat = useRef<THREE.MeshBasicMaterial>(null);
+  const tex = useMemo(() => {
+    if (!fonts) return null;
+    const c = document.createElement('canvas');
+    c.width = 256;
+    c.height = 1600;
+    const x = c.getContext('2d')!;
+    x.textAlign = 'center';
+    x.textBaseline = 'middle';
+    x.font = '600 168px "Playfair Display", Georgia, serif';
+    'FAREWELL'.split('').forEach((ch, i) => {
+      const y = 100 + i * 200;
+      const g = x.createLinearGradient(0, y - 80, 0, y + 80);
+      g.addColorStop(0, '#fff3d4');
+      g.addColorStop(0.5, '#e9c68a');
+      g.addColorStop(1, '#b9873c');
+      x.shadowColor = 'rgba(255, 190, 110, 0.85)';
+      x.shadowBlur = 36;
+      x.fillStyle = g;
+      x.fillText(ch, 128, y);
+      x.shadowBlur = 0;
+      x.fillText(ch, 128, y);
+    });
+    const t = new THREE.CanvasTexture(c);
+    t.colorSpace = THREE.SRGBColorSpace;
+    t.anisotropy = 8;
+    return t;
+  }, [fonts]);
+  useFrame(({ clock }) => {
+    if (mat.current) mat.current.opacity = 0.88 + Math.sin(clock.elapsedTime * 0.8) * 0.08;
+  });
+  if (!tex) return null;
+  return (
+    <mesh position={[10, 31, -120]} renderOrder={1}>
+      <planeGeometry args={[5, 31]} />
+      <meshBasicMaterial ref={mat} map={tex} transparent depthWrite={false} fog={false} toneMapped={false} />
+    </mesh>
+  );
+}
+
 export default function ParisStreet() {
   // brass, gilt and marble need something warm to reflect, or they read as flat grey
   useWarmEnvironment(0.22);
@@ -626,6 +671,7 @@ export default function ParisStreet() {
       </group>
 
       {/* the red-carpet arrival: from the invitation down the middle of the street toward the tower */}
+      <SkyFarewell />
       <RedCarpet from={13} to={-24} head={INVITE_POS[2]} x={-0.95} />
       <ContactShadow position={[INVITE_POS[0], 0.03, INVITE_POS[2]]} radius={0.6} opacity={0.85} />
       <InvitationTable position={[INVITE_POS[0], 0, INVITE_POS[2]]} />
