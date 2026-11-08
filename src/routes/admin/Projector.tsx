@@ -98,6 +98,7 @@ export function Projector() {
             <div className="flex flex-wrap gap-2">
               <Toggle checked={s.whispers_open} onChange={(v) => void patch({ whispers_open: v }, v ? 'Whispers open' : 'Whispers closed')} label="Whispers open" />
               <Toggle checked={s.voting_open} onChange={(v) => void patch({ voting_open: v }, v ? 'Voting open' : 'Voting closed')} label="Voting open" />
+              <Toggle checked={s.ballroom_open !== false} onChange={(v) => void patch({ ballroom_open: v }, v ? 'Ballroom doors open' : 'Ballroom sealed')} label="Ballroom open" />
             </div>
           </Card>
 

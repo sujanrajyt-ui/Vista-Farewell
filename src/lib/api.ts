@@ -109,6 +109,8 @@ export interface EventState {
   final_waltz_music_url: string | null;
   whispers_open: boolean;
   voting_open: boolean;
+  /** organizers open the Grand Ballroom when the evening begins (migration 11) */
+  ballroom_open?: boolean;
   background_music_url: string | null;
   background_music_title: string | null;
   background_music_enabled: boolean;
@@ -130,6 +132,7 @@ const MESSAGES: Record<string, string> = {
   WHISPER_TOO_LONG: 'Whispers are limited to 1,200 characters.',
   POLL_NOT_OPEN: 'Voting for this award is not open.',
   VOTING_CLOSED: 'Voting is closed for now.',
+  BALLROOM_SEALED: 'The ballroom is still sealed. The organizers will open it soon.',
   ALREADY_VOTED: 'You have already cast your ballot here.',
   URL_INVALID: 'Song links must be YouTube or Spotify links.',
   NOT_AUTHORIZED: 'Organizer access only.',

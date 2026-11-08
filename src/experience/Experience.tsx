@@ -9,7 +9,8 @@ import { HoverLabel, MenuDrawer, TabBar, TopBar } from './Chrome';
 import { ErrorBoundary } from '../components/ui';
 import { BackgroundMusic } from './BackgroundMusic';
 import { TowerLoader } from '../components/TowerLoader';
-import { needsRegistration } from '../lib/gate';
+import { ballroomSealed, needsRegistration, watchGate } from '../lib/gate';
+import { Toast } from '../components/ui';
 
 const WorldCanvas = lazy(() => import('../world/WorldCanvas'));
 
@@ -49,6 +50,8 @@ export default function Experience() {
   const streetReady = useStore((s) => s.streetReady);
   const [menuOpen, setMenuOpen] = useState(false);
   const veilRef = useRef<HTMLDivElement>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  useEffect(() => watchGate(), []);
 
   useEffect(() => registerVeil(veilRef.current), []);
 
@@ -62,6 +65,11 @@ export default function Experience() {
     }
     if (needsRegistration(target)) {
       nav(LOCATION_PATHS.guestlist, { replace: true });
+      return;
+    }
+    if (ballroomSealed(target)) {
+      setNotice('The ballroom remains sealed. The organizers will open the doors soon.');
+      nav(LOCATION_PATHS.entrance, { replace: true });
       return;
     }
     if (target !== store.get().scene) travel(target);
@@ -84,6 +92,10 @@ export default function Experience() {
 
   const go = (to: Location) => {
     setMenuOpen(false);
+    if (!needsRegistration(to) && ballroomSealed(to)) {
+      setNotice('The ballroom remains sealed. The organizers will open the doors soon.');
+      return;
+    }
     const l = needsRegistration(to) ? 'guestlist' : to;
     if (l === store.get().scene) return;
     store.set({ invitationOpen: true });
@@ -147,6 +159,7 @@ export default function Experience() {
       {/* Model credit (CC BY 4.0 requires attribution) */}
       {scene === 'street' && <p className="pointer-events-none fixed bottom-1 right-2 z-30 hidden text-[10px] text-ivory/35 sm:block">Model credit: “La tour Eiffel” by SDC PERFORMANCE, CC BY 4.0</p>}
       <HoverLabel />
+      <Toast message={notice} onDone={() => setNotice(null)} />
       <MenuDrawer open={menuOpen} onClose={() => setMenuOpen(false)} go={go} current={scene} />
     </div>
   );

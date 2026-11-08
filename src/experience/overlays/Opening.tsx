@@ -2,13 +2,14 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { useEffect, useState } from 'react';
 import { store, useStore, type Location } from '../../lib/store';
 import { skipIntro } from '../travel';
-import { needsRegistration } from '../../lib/gate';
+import { needsRegistration, useBallroomOpen } from '../../lib/gate';
 import { Link } from 'react-router-dom';
 
 const ease = [0.22, 1, 0.36, 1] as const;
 const openInvite = () => !store.get().invitationOpen && store.set({ invitationOpen: true, introDone: true });
 
 export default function Opening({ go }: { go: (l: Location) => void }) {
+  const ballroomOpen = useBallroomOpen();
   const open = useStore((s) => s.invitationOpen);
   const introDone = useStore((s) => s.introDone);
   const lite = useStore((s) => s.lite);
@@ -93,13 +94,19 @@ export default function Opening({ go }: { go: (l: Location) => void }) {
             <motion.div variants={{ hide: { opacity: 0, y: 10 }, show: { opacity: 1, y: 0, transition: { duration: 0.9, ease } } }} className="pointer-events-auto flex w-full max-w-xs flex-col items-stretch gap-3 sm:max-w-none sm:flex-row sm:items-center sm:justify-center sm:gap-6">
               {needsRegistration('entrance') ? (
                 <button className="plate min-h-[50px] !text-[12px]" onClick={() => go('guestlist')} autoFocus>
-                  Register to enter
+                  Reply to the invitation
                 </button>
               ) : (
                 <>
-                  <button className="plate min-h-[50px] !text-[12px]" onClick={() => go('entrance')} autoFocus>
-                    Enter the Ballroom
-                  </button>
+                  {ballroomOpen ? (
+                    <button className="plate min-h-[50px] !text-[12px]" onClick={() => go('entrance')} autoFocus>
+                      Enter the Ballroom
+                    </button>
+                  ) : (
+                    <button className="plate min-h-[50px] cursor-default !text-[12px] opacity-80" disabled>
+                      The ballroom remains sealed
+                    </button>
+                  )}
                   <Link to="/pass" className="plate-ghost min-h-[44px] justify-center !text-[12px]">
                     My invitation
                   </Link>

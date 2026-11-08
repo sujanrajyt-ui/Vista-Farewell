@@ -40,12 +40,16 @@ function CameraRig() {
 
   useEffect(() => {
     const pts = new Map<number, { x: number; y: number }>();
+    // A tap must never move the camera: if it did, the 3D object under the finger would slide
+    // away before the finger lifts and the tap would be lost. Looking around starts past 8 px.
+    const travel = new Map<number, number>();
     let pinchDist = 0;
     let lastTap = 0;
     const onCanvas = (e: Event) => (e.target as HTMLElement)?.tagName === 'CANVAS';
     const onDown = (e: PointerEvent) => {
       if (!onCanvas(e)) return;
       pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      travel.set(e.pointerId, 0);
       if (pts.size === 2) pinchDist = dist();
       const now = performance.now();
       if (pts.size === 1 && now - lastTap < 320) resetUserView();
@@ -59,6 +63,9 @@ function CameraRig() {
       if (pts.has(e.pointerId)) {
         const prev = pts.get(e.pointerId)!;
         pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        const moved = (travel.get(e.pointerId) ?? 0) + Math.abs(e.clientX - prev.x) + Math.abs(e.clientY - prev.y);
+        travel.set(e.pointerId, moved);
+        if (pts.size === 1 && moved < 8) return;
         if (pts.size === 1) {
           // fingers move further per degree than a mouse, so touch is more sensitive
           const k = e.pointerType === 'touch' ? 0.009 : 0.005;
@@ -75,7 +82,10 @@ function CameraRig() {
       rig.pointer.x = (e.clientX / window.innerWidth) * 2 - 1;
       rig.pointer.y = -(e.clientY / window.innerHeight) * 2 + 1;
     };
-    const onUp = (e: PointerEvent) => pts.delete(e.pointerId);
+    const onUp = (e: PointerEvent) => {
+      pts.delete(e.pointerId);
+      travel.delete(e.pointerId);
+    };
     const onWheel = (e: WheelEvent) => {
       if (!onCanvas(e)) return;
       userGoal.zoom = THREE.MathUtils.clamp(userGoal.zoom * Math.exp(e.deltaY * 0.0012), 0.55, 1.6);
@@ -179,6 +189,7 @@ export default function WorldCanvas() {
   // On phones, freeze the world while a form is open so typing stays instant.
   const small = typeof window !== 'undefined' && window.innerWidth < 640;
   const [degraded, setDegraded] = useState(false);
+  const [postOK, setPostOK] = useState(false);
   const high = quality === 'high' && !degraded;
   return (
     <Canvas
@@ -186,7 +197,8 @@ export default function WorldCanvas() {
       // the canvas owns its gestures: the browser must not steal swipes for scrolling or zoom
       style={{ touchAction: 'none' }}
       frameloop={(small && panelOpen) || wallOpen ? 'demand' : 'always'}
-      dpr={high ? [1.5, 2] : [1.25, 1.75]}
+      // with real MSAA, 1.75x is as crisp as 2x was and a third cheaper to fill
+      dpr={high ? [1.25, 1.75] : [1, 1.5]}
       gl={{ antialias: true, powerPreference: 'high-performance', stencil: false }}
       shadows={high}
       camera={{ position: [0, 1.7, 8], fov: 42, near: 0.1, far: 900 }}
@@ -194,18 +206,27 @@ export default function WorldCanvas() {
         gfx.gl = gl;
         gfx.scene = scene;
         gfx.camera = camera;
+        // Post-processing renders into half-float targets. GPUs that can't (some older phones)
+        // returned a blown-out white frame, so they get the plain, tone-mapped render instead.
+        const g = gl.getContext();
+        const isGL2 = typeof WebGL2RenderingContext !== 'undefined' && g instanceof WebGL2RenderingContext;
+        setPostOK(isGL2 && !!(g.getExtension('EXT_color_buffer_half_float') || g.getExtension('EXT_color_buffer_float')));
+        // If the phone reclaims the GPU (backgrounded tab, memory pressure), let three.js restore it.
+        gl.domElement.addEventListener('webglcontextlost', (e) => e.preventDefault(), false);
         if (import.meta.env.DEV) (window as any).__lw = gfx;
         gl.toneMapping = THREE.ACESFilmicToneMapping;
-        gl.toneMappingExposure = 1.45; // lifted shadows: moody, not pitch black
+        gl.toneMappingExposure = 1.3;
       }}
     >
       <PerformanceMonitor onDecline={() => setDegraded(true)} flipflops={2} />
       <AdaptiveDpr pixelated={false} />
       <CameraRig />
       <SceneSwitch />
-      {high && (
-        <EffectComposer multisampling={0} enableNormalPass={false}>
-          <Bloom mipmapBlur intensity={0.75} luminanceThreshold={0.7} luminanceSmoothing={0.3} radius={0.75} />
+      {high && postOK && (
+        // MSAA inside the composer (multisampling 0 had switched antialiasing off entirely: jagged lattice and ropes)
+        <EffectComposer multisampling={4} enableNormalPass={false}>
+          {/* only true highlights bloom (lamps, flames, the tower's lights), not every lit wall */}
+          <Bloom mipmapBlur intensity={0.5} luminanceThreshold={0.85} luminanceSmoothing={0.2} radius={0.68} />
           <Vignette eskil={false} offset={0.28} darkness={0.62} />
         </EffectComposer>
       )}

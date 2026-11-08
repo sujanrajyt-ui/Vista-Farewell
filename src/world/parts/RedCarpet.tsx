@@ -90,7 +90,8 @@ export function RedCarpet({ from, to, head, x = 0, width = 2.2 }: { from: number
     const n = Math.floor((len - 1.2) / 2.3);
     for (let k = 0; k <= n; k++) for (const s of [-1, 1]) {
       const z = from - 0.9 - k * 2.3;
-      if (Math.abs(z - head) > 1.0) out.push(new THREE.Vector3(x + s * (width / 2 + 0.38), 0, z)); // leave the installation open
+      // the line starts beyond the invitation: nothing stands between the guest's eye and the table
+      if (z < head - 1.4) out.push(new THREE.Vector3(x + s * (width / 2 + 0.38), 0, z));
     }
     return out;
   }, [x, width, from, len, head]);
@@ -130,6 +131,7 @@ export function RedCarpet({ from, to, head, x = 0, width = 2.2 }: { from: number
     for (const s of [-1, 1]) {
       const side = posts.filter((p) => Math.sign(p.x - x) === s).sort((a, b) => b.z - a.z);
       for (let i = 0; i < side.length - 1; i++) {
+        if (side[i].z - side[i + 1].z > 2.6) continue; // the opening by the invitation stays open
         const a = side[i].clone().setY(0.93);
         const b = side[i + 1].clone().setY(0.93);
         const mid = a.clone().lerp(b, 0.5).setY(0.66);
@@ -221,30 +223,12 @@ export function RedCarpet({ from, to, head, x = 0, width = 2.2 }: { from: number
         </group>
       ))}
 
-      {/* two stage lanterns on stands, washing the runner */}
-      {[-1, 1].map((s) => (
-        <group key={`l${s}`} position={[x + s * 3.2, 0, head - 3.2]}>
-          <mesh position={[0, 0.9, 0]} material={m.giltDark}>
-            <cylinderGeometry args={[0.02, 0.03, 1.8, 8]} />
-          </mesh>
-          <group position={[0, 1.85, 0]} rotation={[-0.55, s * 0.55, 0]}>
-            <mesh rotation={[Math.PI / 2, 0, 0]}>
-              <cylinderGeometry args={[0.12, 0.16, 0.36, 16]} />
-              <meshStandardMaterial color="#1d1712" metalness={0.6} roughness={0.4} />
-            </mesh>
-            <mesh position={[0, 0, -0.19]} rotation={[Math.PI / 2, 0, 0]}>
-              <cylinderGeometry args={[0.12, 0.12, 0.01, 16]} />
-              <meshBasicMaterial color="#ffe6bf" toneMapped={false} />
-            </mesh>
-          </group>
-        </group>
-      ))}
       <SweepingSpot x={x} z={(head + to) / 2} />
       <pointLight ref={flashLight} intensity={0} distance={7} color="#eef2ff" />
 
       {/* roses on gilt pedestals at the head of the carpet, and a pair further down */}
-      <RoseArrangement position={[x - width / 2 - 0.75, 0, head - 0.2]} base="tall" radius={0.5} count={34} ivory={0.35} cascade={1} seed={61} />
-      <RoseArrangement position={[x + width / 2 + 0.75, 0, head - 0.2]} base="tall" radius={0.5} count={34} ivory={0.5} cascade={-1} seed={62} />
+      <RoseArrangement position={[x - width / 2 - 0.65, 0, head - 2.6]} base="tall" radius={0.5} count={34} ivory={0.35} cascade={1} seed={61} />
+      <RoseArrangement position={[x + width / 2 + 1.75, 0, head - 3.2]} base="tall" radius={0.5} count={34} ivory={0.5} cascade={-1} seed={62} />
       <RoseArrangement position={[x - width / 2 - 0.9, 0, to + 1.5]} base="tall" radius={0.45} count={26} ivory={0.4} cascade={1} seed={63} />
       <RoseArrangement position={[x + width / 2 + 0.9, 0, to + 1.5]} base="tall" radius={0.45} count={26} ivory={0.4} cascade={-1} seed={64} />
     </group>
@@ -263,7 +247,23 @@ function SweepingSpot({ x, z }: { x: number; z: number }) {
   return (
     <>
       <primitive object={target} />
-      <spotLight ref={light} position={[x, 9, z + 6]} target={target} angle={0.32} penumbra={0.9} intensity={22} distance={26} decay={1.5} color="#ffd9a6" />
+      <spotLight
+        ref={light}
+        position={[x + 2.5, 9, z + 6]}
+        target={target}
+        angle={0.34}
+        penumbra={0.9}
+        intensity={24}
+        distance={28}
+        decay={1.5}
+        color="#ffd9a6"
+        castShadow
+        shadow-mapSize={[1024, 1024]}
+        shadow-bias={-0.0004}
+        shadow-normalBias={0.03}
+        shadow-camera-near={2}
+        shadow-camera-far={30}
+      />
     </>
   );
 }

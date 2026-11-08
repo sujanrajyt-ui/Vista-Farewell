@@ -32,6 +32,35 @@ function makeMats() {
 }
 export const mats = () => (_mats ??= makeMats());
 
+/* ───────────── contact shadows ───────────── */
+
+/** The soft dark where an object meets the floor (ambient occlusion, baked into one texture). */
+const contactTex = (() => {
+  let t: THREE.Texture | null = null;
+  return () => {
+    if (t) return t;
+    const c = document.createElement('canvas');
+    c.width = c.height = 128;
+    const x = c.getContext('2d')!;
+    const g = x.createRadialGradient(64, 64, 4, 64, 64, 64);
+    g.addColorStop(0, 'rgba(0,0,0,0.7)');
+    g.addColorStop(0.45, 'rgba(0,0,0,0.35)');
+    g.addColorStop(1, 'rgba(0,0,0,0)');
+    x.fillStyle = g;
+    x.fillRect(0, 0, 128, 128);
+    t = new THREE.CanvasTexture(c);
+    return t;
+  };
+})();
+export function ContactShadow({ position, radius = 0.5, opacity = 0.8 }: { position: [number, number, number]; radius?: number; opacity?: number }) {
+  return (
+    <mesh position={position} rotation={[-Math.PI / 2, 0, 0]} renderOrder={1} userData={{ noMerge: true }}>
+      <planeGeometry args={[radius * 2, radius * 2]} />
+      <meshBasicMaterial map={contactTex()} transparent opacity={opacity} depthWrite={false} polygonOffset polygonOffsetFactor={-4} />
+    </mesh>
+  );
+}
+
 /* ───────────── arrival: lights come up one after another ───────────── */
 
 /** 0 → 1 smoothly, `delay` seconds after the component first renders. */
@@ -881,12 +910,13 @@ export function RoseArrangement({
 
   return (
     <group position={position} rotation={[0, rotationY, 0]}>
+      <ContactShadow position={[0, 0.012, 0]} radius={base === 'tall' ? 0.55 : radius * 1.1} opacity={base === 'tall' ? 0.85 : 0.6} />
       {base === 'tall' && <mesh geometry={pedestal} material={m.gilt} castShadow />}
       <mesh geometry={urn} material={m.gilt} position={[0, pedestalH, 0]} />
-      <instancedMesh ref={roses} args={[roseGeometry(), undefined, count]} castShadow={false}>
+      <instancedMesh ref={roses} args={[roseGeometry(), undefined, count]} castShadow>
         <meshStandardMaterial roughness={0.62} />
       </instancedMesh>
-      <instancedMesh ref={leaves} args={[leafGeometry(), undefined, leafCount]}>
+      <instancedMesh ref={leaves} args={[leafGeometry(), undefined, leafCount]} castShadow>
         <meshStandardMaterial roughness={0.7} />
       </instancedMesh>
     </group>

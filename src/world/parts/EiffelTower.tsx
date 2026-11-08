@@ -463,15 +463,79 @@ function GoldenTower({ obj }: { obj: THREE.Object3D }) {
   );
 }
 
+/** Fade every material under `root` toward `k` (0..1). Lattice shaders fade through their intensity uniform. */
+function setFade(root: THREE.Object3D, k: number) {
+  root.traverse((o) => {
+    const mesh = o as THREE.Mesh;
+    if (!mesh.material) return;
+    (Array.isArray(mesh.material) ? mesh.material : [mesh.material]).forEach((m) => {
+      const mat = m as THREE.Material & { uniforms?: Record<string, { value: number }> };
+      if (mat.uniforms?.uIntensity) {
+        mat.userData.base ??= mat.uniforms.uIntensity.value;
+        mat.uniforms.uIntensity.value = mat.userData.base * k;
+        return;
+      }
+      mat.userData.baseOpacity ??= mat.opacity;
+      mat.userData.baseTransparent ??= mat.transparent;
+      if (!mat.transparent) {
+        mat.transparent = true;
+        mat.needsUpdate = true;
+      }
+      mat.opacity = mat.userData.baseOpacity * k;
+    });
+  });
+}
+/** Back to fully opaque rendering once the fade is over (cheaper, correct sorting). */
+function settle(root: THREE.Object3D) {
+  root.traverse((o) => {
+    const mesh = o as THREE.Mesh;
+    if (!mesh.material) return;
+    (Array.isArray(mesh.material) ? mesh.material : [mesh.material]).forEach((mat) => {
+      if (mat.userData.baseOpacity === undefined) return;
+      mat.opacity = mat.userData.baseOpacity;
+      if (mat.transparent !== mat.userData.baseTransparent) {
+        mat.transparent = mat.userData.baseTransparent;
+        mat.needsUpdate = true;
+      }
+    });
+  });
+}
+
+/**
+ * The tower is in the scene from the very first WebGL frame: a light 3D lattice tower (built in
+ * code, no download) stands in place, and the detailed model fades in over it the moment it has
+ * loaded (its files are preloaded from index.html). Same position, same scale: no pop, no gap.
+ */
 export function EiffelTower({ sparkle = true }: { sparkle?: boolean }) {
   const glb = useGlbTower();
-  // The golden lattice tower stands from the first frame; the detailed model replaces it the
-  // moment it has downloaded (the files are preloaded from index.html, so that is usually at once).
-  if (glb.status === 'ready') return <GoldenTower obj={glb.obj} />;
-  return <ProceduralTower sparkle={sparkle} />;
+  const fallback = useRef<THREE.Group>(null);
+  const t = useRef(0);
+  const [handedOver, setHandedOver] = useState(false);
+  const ready = glb.status === 'ready';
+  useFrame((_, dt) => {
+    if (!ready || handedOver) return;
+    t.current = Math.min(1, t.current + dt / 1.2);
+    const k = t.current * t.current * (3 - 2 * t.current);
+    setFade(glb.obj, k);
+    if (fallback.current) setFade(fallback.current, 1 - k);
+    if (t.current >= 1) {
+      settle(glb.obj);
+      setHandedOver(true);
+    }
+  });
+  return (
+    <>
+      {!handedOver && (
+        <group ref={fallback}>
+          <ProceduralTower sparkle={sparkle} />
+        </group>
+      )}
+      {ready && <GoldenTower obj={glb.obj} />}
+    </>
+  );
 }
 
 /** Start fetching the model as soon as the 3D engine loads, before the street scene mounts. */
 export function preloadTower() {
-  void loadGlb();
+  return loadGlb();
 }

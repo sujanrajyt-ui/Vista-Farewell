@@ -1,11 +1,13 @@
 import { MeshReflectorMaterial } from '@react-three/drei';
-import { useFrame } from '@react-three/fiber';
+import { useFrame, useThree } from '@react-three/fiber';
 import { useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { Haussmann } from '../parts/Haussmann';
 import { MergeStatic } from '../parts/MergeStatic';
 import { EiffelTower } from '../parts/EiffelTower';
 import { RedCarpet } from '../parts/RedCarpet';
+import { useWarmEnvironment } from '../hall';
+import { ContactShadow } from '../parts/Gallery';
 import { store } from '../../lib/store';
 import { Candle, Halo, NightSky, Petals, Rain } from '../parts/Atmosphere';
 import { INVITE_POS, Invitation3D, useFontsReady } from '../parts/Invitation3D';
@@ -181,50 +183,6 @@ function HazeCards() {
   );
 }
 
-/** "FAREWELL" written in gold across the night sky, as part of the world: it sits beyond the end of
- * the street, right of the tower, so buildings and the card cover it naturally and it is only seen
- * where the sky is. A slow breathing glow keeps it alive. */
-function SkyFarewell() {
-  const fonts = useFontsReady();
-  const mat = useRef<THREE.MeshBasicMaterial>(null);
-  const tex = useMemo(() => {
-    if (!fonts) return null;
-    const c = document.createElement('canvas');
-    c.width = 256;
-    c.height = 1600;
-    const x = c.getContext('2d')!;
-    x.textAlign = 'center';
-    x.textBaseline = 'middle';
-    x.font = '600 168px "Playfair Display", Georgia, serif';
-    'FAREWELL'.split('').forEach((ch, i) => {
-      const y = 100 + i * 200;
-      const g = x.createLinearGradient(0, y - 80, 0, y + 80);
-      g.addColorStop(0, '#fff3d4');
-      g.addColorStop(0.5, '#e9c68a');
-      g.addColorStop(1, '#b9873c');
-      x.shadowColor = 'rgba(255, 190, 110, 0.85)';
-      x.shadowBlur = 36;
-      x.fillStyle = g;
-      x.fillText(ch, 128, y);
-      x.shadowBlur = 0;
-      x.fillText(ch, 128, y);
-    });
-    const t = new THREE.CanvasTexture(c);
-    t.colorSpace = THREE.SRGBColorSpace;
-    t.anisotropy = 8;
-    return t;
-  }, [fonts]);
-  useFrame(({ clock }) => {
-    if (mat.current) mat.current.opacity = 0.88 + Math.sin(clock.elapsedTime * 0.8) * 0.08;
-  });
-  if (!tex) return null;
-  return (
-    <mesh position={[10, 31, -120]} renderOrder={1}>
-      <planeGeometry args={[5, 31]} />
-      <meshBasicMaterial ref={mat} map={tex} transparent depthWrite={false} fog={false} toneMapped={false} />
-    </mesh>
-  );
-}
 
 /** Green Morris column with posters announcing the ball. */
 function MorrisColumn({ position }: { position: [number, number, number] }) {
@@ -525,10 +483,28 @@ function KeyLight({ enabled }: { enabled: boolean }) {
 }
 
 export default function ParisStreet() {
+  // brass, gilt and marble need something warm to reflect, or they read as flat grey
+  useWarmEnvironment(0.22);
   // tell the shell the street is on screen, so the gold tower loader hands over to it
+  // Like a film's first cut: nothing is shown half-built. The loader hands over once the street's
+  // shaders are compiled and two frames are drawn, so the first visible frame is already the street
+  // with its tower (the 3D lattice tower until the detailed model fades in). Capped at 4 s.
+  const three = useThree();
   useEffect(() => {
-    let r = requestAnimationFrame(() => (r = requestAnimationFrame(() => store.set({ streetReady: true }))));
-    return () => cancelAnimationFrame(r);
+    let alive = true;
+    const reveal = () => alive && requestAnimationFrame(() => requestAnimationFrame(() => alive && store.set({ streetReady: true })));
+    const compile = (async () => {
+      await new Promise((r) => requestAnimationFrame(r));
+      try {
+        await three.gl.compileAsync(three.scene, three.camera);
+      } catch {
+        /* drivers without parallel compile: the first draw compiles instead */
+      }
+    })();
+    Promise.race([compile, new Promise((r) => setTimeout(r, 4000))]).then(reveal);
+    return () => {
+      alive = false;
+    };
   }, []);
   const high = useStore((s) => s.quality) === 'high';
   const cob = useMemo(() => cobblestones(), []);
@@ -576,18 +552,18 @@ export default function ParisStreet() {
             map={cob}
             roughnessMap={rough}
             normalMap={normal}
-            normalScale={new THREE.Vector2(0.6, 0.6)}
-            blur={[180, 40]}
-            resolution={768}
-            mixBlur={0.9}
-            mixStrength={4.5}
-            mixContrast={1.15}
-            roughness={0.6}
-            depthScale={0.9}
-            minDepthThreshold={0.35}
-            maxDepthThreshold={1.25}
-            metalness={0.25}
-            mirror={0.85}
+            normalScale={new THREE.Vector2(0.35, 0.35)}
+            blur={[420, 160]}
+            resolution={512}
+            mixBlur={1}
+            mixStrength={2.2}
+            mixContrast={1}
+            roughness={0.7}
+            depthScale={0.6}
+            minDepthThreshold={0.4}
+            maxDepthThreshold={1.2}
+            metalness={0.2}
+            mirror={0.55}
             color="#b0aaa2"
           />
         ) : (
@@ -649,18 +625,17 @@ export default function ParisStreet() {
         <EiffelTower sparkle />
       </group>
 
-      <SkyFarewell />
       {/* the red-carpet arrival: from the invitation down the middle of the street toward the tower */}
-      <RedCarpet from={13} to={-24} head={INVITE_POS[2]} x={0.3} />
+      <RedCarpet from={13} to={-24} head={INVITE_POS[2]} x={-0.95} />
+      <ContactShadow position={[INVITE_POS[0], 0.03, INVITE_POS[2]]} radius={0.6} opacity={0.85} />
       <InvitationTable position={[INVITE_POS[0], 0, INVITE_POS[2]]} />
       <Invitation3D position={INVITE_POS} />
 
       {/* three rain layers: far (fine, dense, faint), mid, near (sparse, long, fast) */}
       {/* prom night, not a storm: the last of an evening shower, caught in the lamplight */}
       <Rain count={high ? 520 : 260} area={[18, 16, 40]} center={[0, 0, -22]} speed={12} length={0.3} opacity={0.032} lamps={LAMPS} />
-      <Petals count={high ? 34 : 18} area={[10, 6, 14]} center={[0, 0.3, 1]} />
-      {/* a few drifting flecks of gold, like confetti from the party ahead */}
-      <Petals count={high ? 22 : 12} area={[9, 5, 12]} center={[0, 1.2, 0]} color="#e8c27a" />
+      <Petals count={high ? 14 : 8} area={[10, 6, 14]} center={[0, 0.3, 1]} />
+
     </>
   );
 }

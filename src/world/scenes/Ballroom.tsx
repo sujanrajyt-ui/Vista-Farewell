@@ -4,7 +4,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import gsap from 'gsap';
 import { Candle, Column, Halo, Petals } from '../parts/Atmosphere';
-import { Frame, Mirror, PanelMoulding, RoseArrangement, Sconce, getFonts, letterLine, mats } from '../parts/Gallery';
+import { ContactShadow, Frame, Mirror, PanelMoulding, RoseArrangement, Sconce, getFonts, letterLine, mats } from '../parts/Gallery';
 import { MergeStatic } from '../parts/MergeStatic';
 import { coffers, creamStone, rng, tex, useWarmEnvironment } from '../hall';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
@@ -175,7 +175,21 @@ function Spotlights({ focusX }: { focusX: number | null }) {
       {targets.map((t, i) => (
         <group key={i}>
           <primitive object={t} />
-          <spotLight ref={(l) => l && (lights.current[i] = l)} position={origins[i]} target={t} angle={0.13} penumbra={0.5} intensity={30} distance={40} decay={1.4} color="#ffe2b0" />
+          <spotLight
+            ref={(l) => l && (lights.current[i] = l)}
+            position={origins[i]}
+            target={t}
+            angle={0.13}
+            penumbra={0.5}
+            intensity={30}
+            distance={40}
+            decay={1.4}
+            color="#ffe2b0"
+            castShadow={i === 0}
+            shadow-mapSize={[1024, 1024]}
+            shadow-bias={-0.0005}
+            shadow-normalBias={0.04}
+          />
           <mesh ref={(m) => m && (cones.current[i] = m)} material={coneMat}>
             <cylinderGeometry args={[0.05, 1.6, 1, 24, 1, true]} />
           </mesh>
@@ -361,7 +375,8 @@ function Tables({ high }: { high: boolean }) {
       </instancedMesh>
       {TABLES.map(([tx, tz], i) => (
         <group key={i} position={[tx, 0, tz]}>
-          <mesh geometry={clothGeo()} material={cloth} receiveShadow />
+          <ContactShadow position={[0, 0.012, 0]} radius={1.6} opacity={0.75} />
+          <mesh geometry={clothGeo()} material={cloth} receiveShadow castShadow />
           <RoseArrangement position={[0, 0.78, 0]} base="bowl" radius={0.2} count={12} ivory={i % 2 ? 0.55 : 0.3} cascade={i % 2 ? 1 : -1} seed={20 + i} />
           {[-1, 1].map((s) => (
             <Candle key={s} position={[s * 0.32, 0.79, s * 0.18]} height={0.2} light={high && i < 2 && s > 0} intensity={1.2} />

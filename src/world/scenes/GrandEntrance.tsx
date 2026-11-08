@@ -354,6 +354,35 @@ function Console({ position }: { position: [number, number, number] }) {
 
 /* ───────────── the hall ───────────── */
 
+function KeyLight({ position, target }: { position: [number, number, number]; target: [number, number, number] }) {
+  const t = useMemo(() => {
+    const o = new THREE.Object3D();
+    o.position.set(...target);
+    return o;
+  }, [target]);
+  return (
+    <>
+      <primitive object={t} />
+      <spotLight
+        position={position}
+        target={t}
+        angle={0.95}
+        penumbra={1}
+        intensity={30}
+        distance={40}
+        decay={1.3}
+        color="#ffd6a0"
+        castShadow
+        shadow-mapSize={[1024, 1024]}
+        shadow-bias={-0.0005}
+        shadow-normalBias={0.04}
+        shadow-camera-near={1}
+        shadow-camera-far={40}
+      />
+    </>
+  );
+}
+
 interface GalleryPhoto {
   url: string;
 }
@@ -659,6 +688,8 @@ export default function GrandEntrance() {
         <cylinderGeometry args={[0.9, 1.1, 0.1, 40]} />
       </mesh>
       <CrystalChandelier position={[0, 0, -7]} ceiling={CEIL - 0.1} drop={1.1} scale={1.35} lightIntensity={30} />
+      {/* the chandelier's light as a soft key: stairs, newels, roses and the lectern cast shadows */}
+      {high && <KeyLight position={[0, CEIL - 1.5, 3]} target={[0, 0, -7]} />}
       <Petals count={10} area={[8, 5, 8]} center={[0, 0.5, 2]} color="#7f1526" />
     </>
   );

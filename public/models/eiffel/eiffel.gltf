@@ -71,7 +71,7 @@
         "EXT_meshopt_compression": {
           "buffer": 0,
           "byteOffset": 0,
-          "byteLength": 101167,
+          "byteLength": 101174,
           "mode": "TRIANGLES",
           "byteStride": 4,
           "count": 299358
@@ -87,8 +87,8 @@
       "extensions": {
         "EXT_meshopt_compression": {
           "buffer": 0,
-          "byteOffset": 101168,
-          "byteLength": 255658,
+          "byteOffset": 101176,
+          "byteLength": 255666,
           "mode": "ATTRIBUTES",
           "filter": "OCTAHEDRAL",
           "byteStride": 4,
@@ -105,8 +105,8 @@
       "extensions": {
         "EXT_meshopt_compression": {
           "buffer": 0,
-          "byteOffset": 356828,
-          "byteLength": 308015,
+          "byteOffset": 356844,
+          "byteLength": 308011,
           "mode": "ATTRIBUTES",
           "filter": "OCTAHEDRAL",
           "byteStride": 4,
@@ -123,8 +123,8 @@
       "extensions": {
         "EXT_meshopt_compression": {
           "buffer": 0,
-          "byteOffset": 664844,
-          "byteLength": 547811,
+          "byteOffset": 664856,
+          "byteLength": 547856,
           "mode": "ATTRIBUTES",
           "byteStride": 8,
           "count": 124137
@@ -140,8 +140,8 @@
       "extensions": {
         "EXT_meshopt_compression": {
           "buffer": 0,
-          "byteOffset": 1212656,
-          "byteLength": 364689,
+          "byteOffset": 1212712,
+          "byteLength": 364684,
           "mode": "ATTRIBUTES",
           "byteStride": 4,
           "count": 124137
@@ -159,36 +159,48 @@
   ],
   "textures": [
     {
-      "source": 0,
-      "sampler": 0
+      "sampler": 0,
+      "extensions": {
+        "EXT_texture_webp": {
+          "source": 0
+        }
+      }
     },
     {
-      "source": 2,
-      "sampler": 0
+      "sampler": 0,
+      "extensions": {
+        "EXT_texture_webp": {
+          "source": 2
+        }
+      }
     },
     {
-      "source": 1,
-      "sampler": 0
+      "sampler": 0,
+      "extensions": {
+        "EXT_texture_webp": {
+          "source": 1
+        }
+      }
     }
   ],
   "images": [
     {
-      "mimeType": "image/jpeg",
-      "uri": "baseColor_1.jpg"
+      "mimeType": "image/webp",
+      "uri": "baseColor_1.webp"
     },
     {
-      "mimeType": "image/png",
-      "uri": "metallicRoughness_1.png"
+      "mimeType": "image/webp",
+      "uri": "metallicRoughness_1.webp"
     },
     {
-      "mimeType": "image/jpeg",
-      "uri": "normal_1.jpg"
+      "mimeType": "image/webp",
+      "uri": "normal_1.webp"
     }
   ],
   "buffers": [
     {
       "uri": "eiffel.bin",
-      "byteLength": 1577348
+      "byteLength": 1577396
     },
     {
       "byteLength": 3680172,
@@ -281,11 +293,13 @@
   "scene": 0,
   "extensionsUsed": [
     "EXT_meshopt_compression",
+    "EXT_texture_webp",
     "KHR_materials_emissive_strength",
     "KHR_mesh_quantization"
   ],
   "extensionsRequired": [
     "EXT_meshopt_compression",
+    "EXT_texture_webp",
     "KHR_mesh_quantization"
   ]
 }
