@@ -48,6 +48,7 @@ export default function Experience() {
   const lite = useStore((s) => s.lite);
   const sound = useStore((s) => s.sound);
   const streetReady = useStore((s) => s.streetReady);
+  const quality = useStore((s) => s.quality);
   const [menuOpen, setMenuOpen] = useState(false);
   const veilRef = useRef<HTMLDivElement>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -103,6 +104,7 @@ export default function Experience() {
   };
 
   navRef.go = go;
+  navRef.notify = setNotice;
   const Overlay = overlays[scene];
 
   return (
@@ -122,7 +124,7 @@ export default function Experience() {
       {/* first frame: the gold tower holds the screen until the street has drawn itself */}
       <AnimatePresence>
         {scene === 'street' && !streetReady && !lite && (
-          <motion.div key="tower-loader" className="pointer-events-none fixed inset-0 z-[35]" exit={{ opacity: 0, transition: { duration: 0.9 } }}>
+          <motion.div key="tower-loader" className="pointer-events-none fixed inset-0 z-[35]" exit={{ opacity: 0, transition: { duration: quality === 'high' ? 0.9 : 0.3 } }}>
             <TowerLoader />
           </motion.div>
         )}
@@ -143,7 +145,7 @@ export default function Experience() {
               key={scene === 'guestlist' ? 'guestlist' : scene}
               className="h-full"
               initial={{ opacity: 0 }}
-              animate={{ opacity: 1, transition: { duration: 0.8, delay: 0.3 } }}
+              animate={{ opacity: 1, transition: quality === 'high' ? { duration: 0.8, delay: 0.3 } : { duration: 0.2 } }}
               exit={{ opacity: 0, transition: { duration: 0.3 } }}
             >
               <ErrorBoundary label={scene}>

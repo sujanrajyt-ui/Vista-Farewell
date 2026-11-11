@@ -10,6 +10,7 @@ import { Overview } from './Overview';
 import { CheckIn } from './CheckIn';
 import { Guests } from './Guests';
 import { Whispers } from './Whispers';
+import { Yearbook } from './Yearbook';
 import { Awards } from './Awards';
 import { Announcements } from './Announcements';
 import { Projector } from './Projector';
@@ -69,6 +70,7 @@ function Shell({ session }: { session: Session }) {
     { to: 'checkin', label: 'Check-in', fr: 'Check-in' },
     { to: 'guests', label: 'Guests', fr: 'Guests' },
     { to: 'whispers', label: 'Whispers', fr: 'Whispers', badge: s?.pendingWhispers },
+    { to: 'yearbook', label: 'Yearbook', fr: 'The Last Rewind approvals', badge: s?.pendingYearbook },
     { to: 'awards', label: 'Awards', fr: 'Awards' },
     { to: 'photos', label: 'Gallery photos', fr: 'Vestibule frames' },
     { to: 'music', label: 'Site music', fr: 'Music' },
@@ -138,6 +140,7 @@ function Shell({ session }: { session: Session }) {
           <Route path="checkin" element={<CheckIn />} />
           <Route path="guests" element={<Guests />} />
           <Route path="whispers" element={<Whispers />} />
+          <Route path="yearbook" element={<Yearbook />} />
           <Route path="awards" element={<Awards />} />
           <Route path="photos" element={<Photos />} />
           <Route path="music" element={<BackgroundMusic />} />

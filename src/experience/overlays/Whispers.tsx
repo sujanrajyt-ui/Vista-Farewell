@@ -127,15 +127,18 @@ export default function Whispers({ go }: { go: (l: Location) => void }) {
       {/* first look: one line, then it gets out of the way */}
       <AnimatePresence>
         {hint && list.length > 0 && (
-          <motion.p
-            className="pointer-events-none fixed inset-x-0 top-[104px] z-30 mx-auto max-w-[340px] px-4 text-center font-serif text-[15px] italic leading-snug text-ivory/85 [text-shadow:0_2px_10px_rgba(0,0,0,.9)] sm:top-[118px] sm:max-w-md sm:text-[17px]"
+          <motion.div
+            className="pointer-events-none fixed inset-x-0 top-[104px] z-30 mx-auto max-w-[340px] px-4 sm:top-[118px] sm:max-w-md"
             initial={{ opacity: 0, y: -6 }}
             animate={{ opacity: 1, y: 0, transition: { delay: 1.2, duration: 0.8 } }}
             exit={{ opacity: 0, transition: { duration: 0.6 } }}
           >
-            Somewhere on this wall, someone has written something they never had the courage to say.
-            <span className="mt-1 block font-sans text-[10px] not-italic uppercase tracking-[0.2em] text-ivory/55">Drag to explore · pinch to zoom · tap a note</span>
-          </motion.p>
+            {/* on its own dark card: the line sits over the notes, and bare text tangled with their handwriting */}
+            <p className="rounded-md border border-champagne/25 bg-[#1a0d14]/85 px-4 py-3 text-center font-serif text-[15px] italic leading-snug text-ivory/90 shadow-[0_10px_30px_rgba(0,0,0,.45)] backdrop-blur-sm sm:text-[17px]">
+              Somewhere on this wall, someone has written something they never had the courage to say.
+              <span className="mt-1.5 block font-sans text-[10px] not-italic uppercase tracking-[0.2em] text-ivory/60">Drag to explore · pinch to zoom · tap a note</span>
+            </p>
+          </motion.div>
         )}
       </AnimatePresence>
 

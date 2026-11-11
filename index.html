@@ -8,14 +8,19 @@
     <meta name="color-scheme" content="only light" />
     <meta name="description" content="The Last Waltz — Prom in Paris. A night of elegance. A lifetime of memories." />
     <title>The Last Waltz — Prom in Paris</title>
-    <!-- the tower model starts downloading with the page, so it is there for the first street frames -->
-    <link rel="preload" href="/models/eiffel/eiffel.gltf" as="fetch" crossorigin />
-    <link rel="preload" href="/models/eiffel/eiffel.bin" as="fetch" crossorigin />
-    <link rel="preload" href="/models/eiffel/baseColor_1.webp" as="image" />
+    <!-- the tower model starts downloading with the page, behind the app's own code: a light lattice
+         tower stands in until it lands, so it must not slow the first frame -->
+    <link rel="preload" href="/models/eiffel/eiffel.gltf" as="fetch" crossorigin fetchpriority="low" />
+    <link rel="preload" href="/models/eiffel/eiffel.bin" as="fetch" crossorigin fetchpriority="low" />
+    <link rel="preload" href="/models/eiffel/baseColor_1.webp" as="image" fetchpriority="low" />
+    <link rel="preload" href="/models/baked/street/street.gltf" as="fetch" crossorigin />
     <link rel="icon" href="/seal.svg" type="image/svg+xml" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=Playfair+Display:ital,wght@0,400;0,600;0,800;1,400&family=DM+Sans:wght@400;500;700&family=Caveat:wght@400;600&family=Pinyon+Script&family=Shadows+Into+Light&family=Reenie+Beanie&family=Kalam&family=Nanum+Pen+Script&display=swap" rel="stylesheet" />
+    <link rel="preconnect" href="https://waltz-api.baddieai.cloud" crossorigin />
+    <!-- fonts load beside the page instead of holding up its first paint -->
+    <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=Playfair+Display:ital,wght@0,400;0,600;0,800;1,400&family=DM+Sans:wght@400;500;700&family=Caveat:wght@400;600&family=Pinyon+Script&family=Shadows+Into+Light&family=Reenie+Beanie&family=Kalam&family=Nanum+Pen+Script&display=swap" rel="stylesheet" media="print" onload="this.media='all'" />
+    <noscript><link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=Playfair+Display:ital,wght@0,400;0,600;0,800;1,400&family=DM+Sans:wght@400;500;700&family=Caveat:wght@400;600&family=Pinyon+Script&family=Shadows+Into+Light&family=Reenie+Beanie&family=Kalam&family=Nanum+Pen+Script&display=swap" rel="stylesheet" /></noscript>
   </head>
   <body>
     <div id="root"></div>

@@ -1,7 +1,7 @@
 import { motion } from 'framer-motion';
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { api, friendly, guestToken, type Pass } from '../../lib/api';
+import { api, friendly, guestToken, photoThumbnail, type Pass } from '../../lib/api';
 import { Button, Field, inputCls, Notice, Panel, Spinner } from '../../components/ui';
 import type { Location } from '../../lib/store';
 
@@ -13,7 +13,7 @@ function defaultBatch() {
   return `${y - 4}–${y}`;
 }
 
-type Values = { full_name: string; email: string; student_id: string; department: string; batch: string; dietary: string };
+type Values = { full_name: string; email: string; student_id: string; tagline: string; department: string; batch: string; dietary: string };
 type Errors = Partial<Record<keyof Values | 'photo', string>>;
 
 function validate(v: Values): Errors {
@@ -21,6 +21,7 @@ function validate(v: Values): Errors {
   if (v.full_name.trim().length < 2) e.full_name = 'Please write your full name.';
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v.email.trim())) e.email = 'Please use a valid email address.';
   if (v.student_id.trim().length < 2) e.student_id = 'Please enter your USN (e.g. 1AB22CS045).';
+  if (v.tagline.trim().length < 2) e.tagline = 'Please write your yearbook tagline.';
   return e;
 }
 
@@ -97,7 +98,7 @@ function Seal() {
 
 function Form() {
   const nav = useNavigate();
-  const [v, setV] = useState<Values>({ full_name: '', email: '', student_id: '', department: '', batch: defaultBatch(), dietary: '' });
+  const [v, setV] = useState<Values>({ full_name: '', email: '', student_id: '', tagline: '', department: '', batch: defaultBatch(), dietary: '' });
   const [touched, setTouched] = useState<Partial<Record<keyof Values, boolean>>>({});
   const [photo, setPhoto] = useState<File | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
@@ -110,7 +111,6 @@ function Form() {
   useEffect(() => {
     if (window.matchMedia('(min-width: 640px) and (pointer: fine)').matches) first.current?.focus();
   }, []);
-  useEffect(() => () => { if (preview) URL.revokeObjectURL(preview); }, [preview]);
 
   const errs = validate(v);
   const show = (k: keyof Values) => (touched[k] ? errs[k] : undefined);
@@ -121,24 +121,32 @@ function Form() {
     'aria-describedby': show(k) ? `gl-${k}-err` : hint ? `gl-${k}-hint` : undefined,
   });
 
-  const onPhoto = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const onPhoto = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const f = e.target.files?.[0];
     setPhotoErr(null);
+    setPhoto(null);
+    setPreview(null);
     if (!f) return;
-    if (!f.type.startsWith('image/')) return setPhotoErr('Please choose an image file.');
+    if (!f.type.startsWith('image/') && !/\.(hei[cf]|jpe?g|png|webp)$/i.test(f.name)) return setPhotoErr('Please choose an image file.');
     if (f.size > MAX_PHOTO) return setPhotoErr('That photo is larger than 8 MB. Please choose a smaller one.');
-    setPhoto(f);
-    setPreview(URL.createObjectURL(f));
+    try {
+      setPreview(await photoThumbnail(f));
+      setPhoto(f);
+    } catch (err) {
+      e.target.value = ''; // so choosing the same file again still fires
+      setPhotoErr(friendly(err));
+    }
   };
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
-    setTouched({ full_name: true, email: true, student_id: true });
-    if (Object.keys(errs).length) return;
+    setTouched({ full_name: true, email: true, student_id: true, tagline: true });
+    if (!photo) setPhotoErr('Please add your profile photo.');
+    if (Object.keys(errs).length || !photo) return;
     setBusy(true);
     try {
-      await api.register({ full_name: v.full_name.trim(), email: v.email.trim(), student_id: v.student_id.trim(), photo });
+      await api.register({ full_name: v.full_name.trim(), email: v.email.trim(), student_id: v.student_id.trim(), photo, tagline: v.tagline.trim() });
       setDone(true);
       // straight on into the ballroom; the QR pass lives under My Invitation
       window.setTimeout(() => nav('/entrance'), 1800);
@@ -169,13 +177,30 @@ function Form() {
       <Field id="gl-student_id" label="USN" hint="Your University Seat Number, e.g. 1AB22CS045" error={show('student_id')}>
         <input id="gl-student_id" className={inputCls} value={v.student_id} onChange={set('student_id')} onBlur={blur('student_id')} autoComplete="off" autoCapitalize="characters" placeholder="1AB22CS045" required {...aria('student_id')} />
       </Field>
-      <Field id="gl-photo" label="Profile photo" optional error={photoErr} hint="A portrait for the yearbook. Max 8 MB.">
+      <Field id="gl-tagline" label="Yearbook tagline" hint="The line you want to be remembered by. Up to 120 characters." error={show('tagline')}>
+        {/* two visible lines; the text wraps, and Enter doesn't add a third */}
+        <textarea
+          id="gl-tagline"
+          rows={2}
+          className={`${inputCls} resize-none`}
+          value={v.tagline}
+          onChange={set('tagline')}
+          onBlur={blur('tagline')}
+          onKeyDown={(e) => e.key === 'Enter' && e.preventDefault()}
+          maxLength={120}
+          autoComplete="off"
+          required
+          {...aria('tagline', true)}
+        />
+      </Field>
+      <Field id="gl-photo" label="Profile photo" error={photoErr} hint="A portrait for The Last Rewind yearbook. Max 8 MB.">
         <div className="flex items-center gap-3">
           {preview && <img src={preview} alt="Your chosen portrait" className="h-14 w-14 shrink-0 rounded-sm border border-ink/20 object-cover" />}
           <input
             id="gl-photo"
             type="file"
             accept="image/*"
+            required
             onChange={onPhoto}
             aria-invalid={!!photoErr}
             aria-describedby={photoErr ? 'gl-photo-err' : 'gl-photo-hint'}
@@ -194,7 +219,7 @@ function Form() {
           <svg viewBox="0 0 24 24" className="mt-0.5 h-4 w-4 shrink-0" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden>
             <path d="M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6z" />
           </svg>
-          Your details are only visible to organizers. Your anonymous whispers are never linked to this registration.
+          Your email stays with the organizers. Once an organizer approves them, your photo and tagline appear in The Last Rewind yearbook under your USN. Your anonymous whispers are never linked to this registration.
         </p>
       </div>
     </form>

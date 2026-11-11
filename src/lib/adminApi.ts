@@ -67,6 +67,7 @@ export async function loadStats(): Promise<AdminStats> {
 
 // ─── Guests & check-in ───────────────────────────────────────────────────────
 export interface AdminGuest {
+  tagline?: string | null;
   id: string;
   guest_code: string;
   full_name: string;
@@ -80,7 +81,7 @@ export interface AdminGuest {
   checkin_method: 'qr' | 'manual' | null;
   created_at: string;
 }
-const GUEST_COLS = 'id, guest_code, full_name, email, student_id, department, batch, dietary, photo_path, checked_in_at, checkin_method, created_at';
+const GUEST_COLS = 'id, guest_code, full_name, email, student_id, department, batch, dietary, photo_path, tagline, checked_in_at, checkin_method, created_at';
 
 /** Strip characters that would break a PostgREST `or()` filter or act as LIKE wildcards. */
 const cleanTerm = (s: string) => s.replace(/[,()%*_\\"']/g, ' ').trim();
@@ -310,8 +311,9 @@ export async function addGalleryPhoto(file: File, caption: string) {
 export interface AdminYearbookRow {
   guest_id: string;
   guest_code: string;
+  student_id: string;
   display_name: string;
-  department: string;
+  department: string | null;
   photo_path: string | null;
   favourite_memory: string | null;
   quote: string | null;

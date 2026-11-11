@@ -6,10 +6,13 @@ import gsap from 'gsap';
 import { Candle, Column, Halo, Petals } from '../parts/Atmosphere';
 import { ContactShadow, Frame, Mirror, PanelMoulding, RoseArrangement, Sconce, getFonts, letterLine, mats } from '../parts/Gallery';
 import { MergeStatic } from '../parts/MergeStatic';
-import { coffers, creamStone, rng, tex, useWarmEnvironment } from '../hall';
+import { Baked } from '../parts/Baked';
+import { coffers, rng, salonWall, tex, useWarmEnvironment } from '../hall';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { CrystalChandelier } from '../parts/CrystalChandelier';
 import { Curtain } from '../parts/Furnishings';
+import { CeilingDrapes, CrescentMoon, FairyCurtain, HangingStars, LightTower } from '../parts/Starlight';
+import { Photobooth } from '../parts/Moodboard';
 import { useFontsReady } from '../parts/Invitation3D';
 import { glow, marble, walnut } from '../textures';
 import { useStore } from '../../lib/store';
@@ -19,6 +22,15 @@ import { chime } from '../../lib/audio';
 
 const STAGE_Z = -16;
 const STAGE_H = 1.2;
+// gold stars on threads over the stage: x, y, z, size (kept clear of THE LAST WALTZ sign)
+const STAGE_STARS: [number, number, number, number][] = [
+  // a few stars at each side, over the red curtains: the middle belongs to the name and the tower
+  [-6.9, STAGE_H + 5.6, STAGE_Z - 2.8, 0.42],
+  [-5.6, STAGE_H + 3.9, STAGE_Z - 2.9, 0.3],
+  [6.6, STAGE_H + 8.2, STAGE_Z - 3.0, 0.55],
+  [6.2, STAGE_H + 5.5, STAGE_Z - 2.7, 0.42],
+  [5.4, STAGE_H + 3.7, STAGE_Z - 2.9, 0.3],
+];
 
 /** A gilt-framed portrait on an easel. Shows the nominee photo when available, otherwise an engraved monogram. */
 function Portrait({ n, position, highlight, winner }: { n: Nominee; position: [number, number, number]; highlight: boolean; winner: boolean }) {
@@ -247,6 +259,7 @@ const HALF = 15; // half width
 const FRONT = 20;
 const BACK = -21;
 const CEIL = 14;
+const DRAPE_HUB: [number, number, number] = [0, CEIL - 0.4, -7]; // the great chandelier's canopy
 
 /** Dark walnut herringbone with a cream marble border and brass fillets: 1024 px = 4 m. */
 function herringbone() {
@@ -266,16 +279,17 @@ function herringbone() {
         x.save();
         x.translate(px, py);
         x.rotate(flip ? -Math.PI / 4 : Math.PI / 4);
-        const tone = 0.8 + r() * 0.35;
-        const base = [96, 60, 40].map((v) => Math.round(v * tone));
+        // boards close in tone: a floor, not a basket weave
+        const tone = 0.93 + r() * 0.13;
+        const base = [80, 49, 33].map((v) => Math.round(v * tone));
         const g = x.createLinearGradient(0, 0, L, 0);
-        g.addColorStop(0, `rgb(${base[0] + 8},${base[1] + 4},${base[2]})`);
+        g.addColorStop(0, `rgb(${base[0] + 3},${base[1] + 2},${base[2]})`);
         g.addColorStop(0.5, `rgb(${base[0]},${base[1]},${base[2]})`);
-        g.addColorStop(1, `rgb(${base[0] - 10},${base[1] - 6},${base[2] - 4})`);
+        g.addColorStop(1, `rgb(${base[0] - 4},${base[1] - 2},${base[2] - 2})`);
         x.fillStyle = g;
         x.fillRect(0, 0, L, W);
         // grain
-        x.strokeStyle = `rgba(30,15,6,${0.18 + r() * 0.12})`;
+        x.strokeStyle = `rgba(30,15,6,${0.08 + r() * 0.07})`;
         x.lineWidth = 1;
         for (let k = 0; k < 4; k++) {
           const yy = 4 + r() * (W - 8);
@@ -284,7 +298,7 @@ function herringbone() {
           x.bezierCurveTo(L * 0.3, yy + (r() - 0.5) * 6, L * 0.7, yy + (r() - 0.5) * 6, L, yy);
           x.stroke();
         }
-        x.strokeStyle = 'rgba(15,8,3,0.7)';
+        x.strokeStyle = 'rgba(15,8,3,0.18)';
         x.strokeRect(0, 0, L, W);
         x.restore();
       }
@@ -455,14 +469,14 @@ export default function Ballroom() {
 
   const floor = useMemo(herringbone, []);
   const stone = useMemo(() => {
-    const t = creamStone().clone();
+    const t = salonWall().clone();
     t.wrapS = t.wrapT = THREE.RepeatWrapping;
     t.repeat.set((FRONT - BACK) / 3.2, CEIL / 3.2);
     t.needsUpdate = true;
     return t;
   }, []);
   const endStone = useMemo(() => {
-    const t = creamStone().clone();
+    const t = salonWall().clone();
     t.wrapS = t.wrapT = THREE.RepeatWrapping;
     t.repeat.set((HALF * 2) / 3.2, CEIL / 3.2);
     t.needsUpdate = true;
@@ -496,10 +510,12 @@ export default function Ballroom() {
 
   return (
     <>
-      <color attach="background" args={['#1c1210']} />
-      <fog attach="fog" args={['#e6d0c2', 32, 100]} />
-      <hemisphereLight args={['#f6f0f2', '#86667a', 1.0]} />
-      <directionalLight position={[6, 14, 12]} intensity={0.9} color="#ffe7c8" />
+      <color attach="background" args={['#140c12']} />
+      <fog attach="fog" args={['#1d1118', 26, 120]} />
+      {/* evening, as in the hall: a low warm fill and a dusky plum from below, so the chandeliers
+          and the stage carry the room */}
+      <hemisphereLight args={['#ffe1bd', '#3a2433', 0.62]} />
+      <directionalLight position={[6, 14, 12]} intensity={0.42} color="#ffd9ae" />
       <ambientLight intensity={0.05} />
 
       {/* walnut herringbone parquet, reflections kept soft */}
@@ -534,7 +550,8 @@ export default function Ballroom() {
         </mesh>
       ))}
 
-      {/* walls, ceiling */}
+      {/* walls, ceiling and colonnade: pre-built into a compressed 3D file */}
+      <Baked name="ballroom">
       <MergeStatic>
         {[-1, 1].map((s) => (
           <mesh key={s} position={[s * HALF, CEIL / 2, (FRONT + BACK) / 2]} rotation={[0, -s * (Math.PI / 2), 0]}>
@@ -581,6 +598,7 @@ export default function Ballroom() {
 
       {/* colonnade along both walls */}
       {[16, 10, 4, -2, -8, -14].flatMap((z) => [-1, 1].map((s) => <Column key={`${s}${z}`} position={[s * (HALF - 1.1), 0, z]} height={CEIL - 1.0} radius={0.48} marbleMap={ivory} />))}
+      </Baked>
 
       {/* between the columns: tall mirrors and velvet drapes, alternating; sconces on the columns' wall */}
       {[-1, 1].flatMap((s) =>
@@ -631,7 +649,16 @@ export default function Ballroom() {
       </group>
       {/* gilt proscenium, velvet house curtains and valance */}
       <mesh geometry={proscenium} material={m.gilt} position={[0, STAGE_H, STAGE_Z - 3.2]} />
-      <Curtain position={[0, 6.6, STAGE_Z - 4.0]} width={16} height={10.8} gather={0} />
+      {/* moodboard stage: a black backdrop under a curtain of fairy lights, stars, moon and a tower of light */}
+      <Curtain position={[0, 6.6, STAGE_Z - 4.0]} width={16} height={10.8} gather={0} color="#08070b" sheenColor="#2a2633" />
+      {/* the fairy lights start below the lettering, so the name sits on clean black */}
+      <FairyCurtain x0={-7.4} x1={7.4} top={STAGE_H + 5.9} z={STAGE_Z - 3.85} minDrop={1.6} maxDrop={5.0} />
+      <LightTower position={[0, STAGE_H, STAGE_Z - 3.55]} height={5.6} base={3.4} />
+      <CrescentMoon position={[-6.5, STAGE_H + 8.3, STAGE_Z - 3.0]} radius={0.85} tilt={0.35} />
+      <HangingStars
+        top={STAGE_H + 9.6}
+        stars={STAGE_STARS}
+      />
       <Curtain position={[-6.6, 6.4, STAGE_Z - 3.4]} width={3.2} height={10.4} gather={1} />
       <Curtain position={[6.6, 6.4, STAGE_Z - 3.4]} width={3.2} height={10.4} gather={1} />
       <Curtain position={[0, STAGE_H + 9.6, STAGE_Z - 3.3]} width={16.4} height={1.6} gather={0} />
@@ -656,6 +683,8 @@ export default function Ballroom() {
       {/* flowers at the stage corners */}
       <RoseArrangement position={[-7.4, 0, STAGE_Z + 2.9]} base="tall" radius={0.62} count={44} ivory={0.35} cascade={1} seed={41} />
       <RoseArrangement position={[7.4, 0, STAGE_Z + 2.9]} base="tall" radius={0.62} count={44} ivory={0.45} cascade={-1} seed={42} />
+      {/* the photobooth corner, stage right, turned toward the dance floor */}
+      <Photobooth position={[11.2, 0, -11.4]} rotationY={-0.95} />
       {/* footlights: small brass hoods with a soft glow */}
       {Array.from({ length: 9 }).map((_, i) => (
         <group key={i} position={[-6.4 + i * 1.6, STAGE_H + 0.06, STAGE_Z + 2.0]}>
@@ -685,6 +714,9 @@ export default function Ballroom() {
       {/* theatre lanterns on the ceiling, aimed at the stage */}
       <StageLantern position={[-9, CEIL - 1.0, 4]} aim={[0, STAGE_H + 1.6, STAGE_Z]} />
       <StageLantern position={[9, CEIL - 1.0, 4]} aim={[0, STAGE_H + 1.6, STAGE_Z]} />
+
+      {/* moodboard ceiling: black and ivory swags fanning out from the great chandelier, fairy lights woven in */}
+      <CeilingDrapes hub={DRAPE_HUB} x0={-(HALF - 0.8)} x1={HALF - 0.8} z0={BACK + 0.6} z1={FRONT - 0.6} endY={CEIL - 0.9} />
 
       {/* crystal chandeliers: the great one over the dance floor, two smaller over the tables */}
       <CrystalChandelier position={[0, 0, -7]} ceiling={CEIL - 0.05} drop={1.3} scale={1.65} lightIntensity={85} tiers={3} />

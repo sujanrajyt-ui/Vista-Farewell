@@ -7,7 +7,7 @@ import { chime } from '../../lib/audio';
 import { store, useStore } from '../../lib/store';
 
 /** Gathered velvet drape: a plane displaced into soft pleats. */
-export function Curtain({ position, rotation = [0, 0, 0], width = 3, height = 7, color = '#6d1724', gather = 1 }: { position: [number, number, number]; rotation?: [number, number, number]; width?: number; height?: number; color?: string; gather?: number }) {
+export function Curtain({ position, rotation = [0, 0, 0], width = 3, height = 7, color = '#6d1724', gather = 1, sheenColor = '#ff8a8a' }: { position: [number, number, number]; rotation?: [number, number, number]; width?: number; height?: number; color?: string; gather?: number; sheenColor?: string }) {
   const geo = useMemo(() => {
     const g = new THREE.PlaneGeometry(width, height, 64, 8);
     const p = g.attributes.position as THREE.BufferAttribute;
@@ -30,7 +30,7 @@ export function Curtain({ position, rotation = [0, 0, 0], width = 3, height = 7,
   }, [color, width]);
   return (
     <mesh geometry={geo} position={position} rotation={rotation} castShadow>
-      <meshPhysicalMaterial map={tex} color="#ffffff" roughness={0.85} sheen={1} sheenColor="#ff8a8a" sheenRoughness={0.4} side={THREE.DoubleSide} />
+      <meshPhysicalMaterial map={tex} color="#ffffff" roughness={0.85} sheen={1} sheenColor={sheenColor} sheenRoughness={0.4} side={THREE.DoubleSide} />
     </mesh>
   );
 }

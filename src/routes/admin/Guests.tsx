@@ -89,9 +89,9 @@ export function Guests() {
     setExporting(true);
     try {
       const all = await listAllGuests();
-      const head = ['guest_code', 'full_name', 'email', 'usn', 'registered_at', 'checked_in_at', 'checkin_method'];
+      const head = ['guest_code', 'full_name', 'email', 'usn', 'tagline', 'registered_at', 'checked_in_at', 'checkin_method'];
       const lines = [head.join(',')].concat(
-        all.map((g) => [g.guest_code, g.full_name, g.email, g.student_id, g.created_at, g.checked_in_at, g.checkin_method].map(csvCell).join(',')),
+        all.map((g) => [g.guest_code, g.full_name, g.email, g.student_id, g.tagline, g.created_at, g.checked_in_at, g.checkin_method].map(csvCell).join(',')),
       );
       const blob = new Blob(['﻿' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' });
       const a = document.createElement('a');

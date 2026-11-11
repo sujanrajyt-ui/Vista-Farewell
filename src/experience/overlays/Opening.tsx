@@ -9,6 +9,7 @@ const ease = [0.22, 1, 0.36, 1] as const;
 const openInvite = () => !store.get().invitationOpen && store.set({ invitationOpen: true, introDone: true });
 
 export default function Opening({ go }: { go: (l: Location) => void }) {
+  const fast = useStore((st) => st.quality) !== 'high';
   const ballroomOpen = useBallroomOpen();
   const open = useStore((s) => s.invitationOpen);
   const introDone = useStore((s) => s.introDone);
@@ -53,12 +54,14 @@ export default function Opening({ go }: { go: (l: Location) => void }) {
         {!open && (
           <motion.div
             key="prologue"
-            className="absolute inset-x-0 top-20 px-5 sm:inset-x-auto sm:bottom-[10vh] sm:left-12 sm:top-auto sm:max-w-[30rem] sm:px-0 lg:left-16"
+            // kept to the left third until the window is wide: the tower stands mid-screen and the
+            // words must not run across it or the lamp posts
+            className="absolute inset-x-0 top-20 px-5 sm:inset-x-auto sm:bottom-[10vh] sm:left-12 sm:top-auto sm:max-w-[19rem] sm:px-0 lg:left-16 xl:max-w-[30rem]"
             initial={{ opacity: 0, y: 14 }}
-            animate={{ opacity: 1, y: 0, transition: { duration: 1.4, delay: 0.8, ease } }}
+            animate={{ opacity: 1, y: 0, transition: fast ? { duration: 0.25 } : { duration: 1.4, delay: 0.8, ease } }}
             exit={{ opacity: 0, y: -8, transition: { duration: 0.5 } }}
           >
-            <p className="font-display text-[1.72rem] leading-none tracking-[0.17em] text-ivory [text-shadow:0_2px_14px_rgba(30,16,70,.65)] sm:text-[2.6rem]">THE LAST WALTZ</p>
+            <p className="font-display text-[1.72rem] leading-[1.08] tracking-[0.17em] text-ivory [text-shadow:0_2px_14px_rgba(30,16,70,.65)] sm:text-[2.6rem]">THE LAST WALTZ</p>
             <p className="mt-2.5 flex items-center gap-3 font-sans text-[11px] uppercase tracking-[0.42em] text-champagne [text-shadow:0_1px_8px_rgba(30,16,70,.8)]">
               Prom in Paris
               <span className="h-px w-12 bg-champagne/70" aria-hidden />
@@ -94,6 +97,11 @@ export default function Opening({ go }: { go: (l: Location) => void }) {
             <motion.p variants={{ hide: { opacity: 0, y: 10 }, show: { opacity: 1, y: 0, transition: { duration: 1, ease } } }} className="font-serif text-[19px] italic text-ivory sm:text-2xl" style={{ textShadow: '0 2px 18px rgba(0,0,0,.8)' }}>
               A night of elegance. A lifetime of memories.
             </motion.p>
+            {!ballroomOpen && !needsRegistration('entrance') && (
+              <motion.p variants={{ hide: { opacity: 0 }, show: { opacity: 1, transition: { duration: 1, ease } } }} className="mt-2 font-sans text-[11px] uppercase tracking-[0.24em] text-champagne/85" style={{ textShadow: '0 1px 8px rgba(0,0,0,.8)' }}>
+                The ballroom opens later tonight
+              </motion.p>
+            )}
             <motion.div variants={{ hide: { opacity: 0, scaleX: 0 }, show: { opacity: 1, scaleX: 1, transition: { duration: 1, ease } } }} className="my-4 h-px w-40 bg-gradient-to-r from-transparent via-champagne to-transparent" />
             <motion.div variants={{ hide: { opacity: 0, y: 10 }, show: { opacity: 1, y: 0, transition: { duration: 0.9, ease } } }} className="pointer-events-auto flex w-full max-w-xs flex-col items-stretch gap-3 sm:max-w-none sm:flex-row sm:items-center sm:justify-center sm:gap-6">
               {needsRegistration('entrance') ? (
@@ -102,15 +110,10 @@ export default function Opening({ go }: { go: (l: Location) => void }) {
                 </button>
               ) : (
                 <>
-                  {ballroomOpen ? (
-                    <button className="plate min-h-[50px] !text-[12px]" onClick={() => go('entrance')} autoFocus>
-                      Enter the Ballroom
-                    </button>
-                  ) : (
-                    <button className="plate min-h-[50px] cursor-default !text-[12px] opacity-80" disabled>
-                      The ballroom remains sealed
-                    </button>
-                  )}
+                  {/* the hall is always open to guests; only the ballroom beyond it waits for the organizers */}
+                  <button className="plate min-h-[50px] !text-[12px]" onClick={() => go('entrance')} autoFocus>
+                    {ballroomOpen ? 'Enter the Ballroom' : 'Enter the Grand Vestibule'}
+                  </button>
                   <Link to="/pass" className="plate-ghost min-h-[44px] justify-center !text-[12px]">
                     My invitation
                   </Link>

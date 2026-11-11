@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { listYearbook, setYearbookStatus, type ModStatus } from '../../lib/adminApi';
 import { Empty, ErrorBox, PageHeader, Spinner, Tabs, fmtTime, useLoad, useToast } from './ui';
+import { YEARBOOK_URL } from '../../config';
 
 export function Yearbook() {
   const [tab, setTab] = useState<ModStatus>('pending');
@@ -27,7 +28,7 @@ export function Yearbook() {
 
   return (
     <>
-      <PageHeader title="Yearbook" sub="The yearbook">
+      <PageHeader title="Yearbook" sub="Approved photos and taglines appear on The Last Rewind under that USN. Registration doesn't prove identity, so check each one is really that student.">
         <button className="btn" onClick={() => void list.reload()}>
           Refresh
         </button>
@@ -55,8 +56,11 @@ export function Yearbook() {
             <div className="min-w-0 flex-1 text-sm">
               <p className="font-display text-lg text-ivory">{r.display_name}</p>
               <p className="text-xs text-ivory/50">
-                {[r.department, r.guest_code].filter(Boolean).join(' · ')} · {fmtTime(r.updated_at)}
+                {[r.student_id, r.department, r.guest_code].filter(Boolean).join(' · ')} · {fmtTime(r.updated_at)}
               </p>
+              <a className="text-xs text-champagne underline" href={`${YEARBOOK_URL}/#${encodeURIComponent(r.student_id)}`} target="_blank" rel="noreferrer">
+                Compare with their yearbook page
+              </a>
               {r.one_word && <p className="mt-2 text-champagne">“{r.one_word}”</p>}
               {r.quote && <p className="mt-1 font-serif italic text-ivory/80">{r.quote}</p>}
               {r.favourite_memory && <p className="mt-2 text-ivory/70"><span className="text-ivory/40">Memory: </span>{r.favourite_memory}</p>}

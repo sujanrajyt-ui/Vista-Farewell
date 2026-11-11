@@ -6,20 +6,29 @@
 import { useSyncExternalStore } from 'react';
 import { api, guestToken, live } from './api';
 import { backendConfigured } from './supabase';
-import type { Location } from './store';
+import { navRef, type Location } from './store';
+import { YEARBOOK_URL } from '../config';
 
 const INSIDE: Location[] = ['entrance', 'whispers', 'ballroom', 'atelier', 'jukebox'];
 
-export const needsRegistration = (l: Location) => backendConfigured && INSIDE.includes(l) && !guestToken.get();
+// dev only: the ?bake tool and ?preview must reach every room
+const params = typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : null;
+const BAKING = import.meta.env.DEV && !!params && (params.has('bake') || params.has('preview'));
+
+export const needsRegistration = (l: Location) => !BAKING && backendConfigured && INSIDE.includes(l) && !guestToken.get();
 
 let ballroomOpen = true;
+// the yearbook stays shut until the organizers open it, so it starts locked until we hear otherwise
+let yearbookOpen = !backendConfigured;
 const ls = new Set<() => void>();
 async function refresh() {
   try {
     const s = await api.eventState();
     const next = s.ballroom_open !== false;
-    if (next !== ballroomOpen) {
+    const nextBook = s.yearbook_open === true;
+    if (next !== ballroomOpen || nextBook !== yearbookOpen) {
       ballroomOpen = next;
+      yearbookOpen = nextBook;
       ls.forEach((l) => l());
     }
   } catch {
@@ -35,6 +44,21 @@ export function watchGate() {
   live('event_state', () => void refresh());
 }
 export const ballroomSealed = (l: Location) => l === 'ballroom' && backendConfigured && !ballroomOpen;
+
+export const YEARBOOK_SEALED = 'The yearbook is still sealed. The organizers will open it soon.';
+/** Every yearbook link goes through here: it opens The Last Rewind, or says it is still sealed.
+ * The yearbook site checks the same switch itself, so a saved link doesn't get round this. */
+export async function openYearbook() {
+  if (backendConfigured && !yearbookOpen) {
+    // ask once more: the organizers may have opened it since the last check
+    await refresh();
+    if (!yearbookOpen) {
+      navRef.notify(YEARBOOK_SEALED);
+      return;
+    }
+  }
+  window.location.href = YEARBOOK_URL;
+}
 export function useBallroomOpen() {
   return useSyncExternalStore(
     (l) => {

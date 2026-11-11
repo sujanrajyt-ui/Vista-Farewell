@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { LOCATION_NAMES, store, useStore, type Location } from '../lib/store';
 import { guestToken } from '../lib/api';
-import { needsRegistration } from '../lib/gate';
+import { needsRegistration, openYearbook } from '../lib/gate';
 
 export function Monogram({ className = '' }: { className?: string }) {
   return (
@@ -23,6 +23,8 @@ export interface Destination {
   key: string;
   loc?: Location;
   href?: string;
+  /** opens The Last Rewind, if the organizers have unlocked it */
+  yearbook?: boolean;
   title: string;
   fr: string;
   note: string;
@@ -39,6 +41,8 @@ export function destinations(registered: boolean): Destination[] {
       : { key: 'guestlist', loc: 'guestlist', title: 'Register', fr: 'Register', note: 'Register in a minute · get your QR pass', num: 'III' },
     { key: 'whispers', loc: 'whispers', title: 'The Whisper Wall', fr: 'The Whisper Wall', note: 'Read anonymous notes · leave your own', num: 'IV' },
     { key: 'ballroom', loc: 'ballroom', title: 'The Grand Ball', fr: 'The Grand Ballroom', note: 'Vote in the Grand Ball Awards', num: 'V' },
+    { key: 'yearbook', yearbook: true, title: 'The Yearbook', fr: 'The Yearbook', note: 'The Last Rewind: our batch, page by page', num: 'VI' },
+    { key: 'hunt', href: '/batchmate-hunt', title: 'Batchmate Hunt', fr: 'Batchmate Hunt', note: 'Find 10 classmates in 60 seconds · leaderboard', num: 'VII' },
   ];
 }
 
@@ -255,6 +259,16 @@ export function MenuDrawer({ open, onClose, go, current }: { open: boolean; onCl
                   <li key={d.key} className="border-b border-ink/[0.07]">
                     {d.loc ? (
                       <button onClick={() => go(d.loc!)} className={cls} aria-current={active ? 'page' : undefined}>
+                        {inner}
+                      </button>
+                    ) : d.yearbook ? (
+                      <button
+                        onClick={() => {
+                          onClose();
+                          void openYearbook();
+                        }}
+                        className={cls}
+                      >
                         {inner}
                       </button>
                     ) : (

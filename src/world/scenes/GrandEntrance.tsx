@@ -11,14 +11,17 @@ import { Candle, Halo, Petals } from '../parts/Atmosphere';
 import { CrystalChandelier } from '../parts/CrystalChandelier';
 import { BallroomDoorway, DOORWAY } from '../parts/BallroomDoorway';
 import { Curtain, GrandDoor, Plaque } from '../parts/Furnishings';
-import { CandleCluster, FarewellLettering, Frame, Inscription, Mirror, NewelLamp, PanelMoulding, Pilaster, RoseArrangement, Sconce, WhisperBoard, mats, type BoardNote, type FrameContent } from '../parts/Gallery';
+import { CandleCluster, FarewellLettering, Frame, Inscription, Mirror, NewelLamp, PanelMoulding, Pilaster, RoseArrangement, Sconce, WhisperBoard, YearbookBoard, mats, type BoardNote, type FrameContent } from '../parts/Gallery';
 import { MergeStatic } from '../parts/MergeStatic';
+import { PaperStarStrings, RibbonSwags } from '../parts/Moodboard';
+import { Baked } from '../parts/Baked';
 import { useFontsReady } from '../parts/Invitation3D';
 import { marble, parchment, walnut } from '../textures';
 import { navRef, store, useStore } from '../../lib/store';
 import { carpetTexture } from '../parts/RedCarpet';
 import { api } from '../../lib/api';
-import { canvas, coffers, creamStone, rng, tex, useWarmEnvironment } from '../hall';
+import { openYearbook } from '../../lib/gate';
+import { canvas, coffers, rng, salonWall, tex, useWarmEnvironment } from '../hall';
 
 const HW = 6.8; // half width of the hall
 const ZF = 17; // front wall
@@ -242,7 +245,6 @@ function Staircase({ high }: { high: boolean }) {
             <boxGeometry args={[0.44, 0.06, 0.44]} />
             <meshStandardMaterial map={marb} color="#e2d6c0" roughness={0.3} />
           </mesh>
-          <NewelLamp position={[0, 1.46, 0]} />
         </group>
       ))}
     </group>
@@ -436,7 +438,7 @@ const gradTex = (() => {
 })();
 
 /** A shading strip: dark (or warm, additive) at its base edge, fading out across its height. */
-function Shade({ position, rotation, size, opacity, color = '#000000', additive = false, kind = 'edge' }: { position: [number, number, number]; rotation: [number, number, number]; size: [number, number]; opacity: number; color?: string; additive?: boolean; kind?: 'edge' | 'pool' }) {
+function Shade({ position, rotation, size, opacity, color = '#150a12', additive = false, kind = 'edge' }: { position: [number, number, number]; rotation: [number, number, number]; size: [number, number]; opacity: number; color?: string; additive?: boolean; kind?: 'edge' | 'pool' }) {
   return (
     <mesh position={position} rotation={rotation} renderOrder={2} userData={{ noMerge: true }}>
       <planeGeometry args={size} />
@@ -503,6 +505,17 @@ const SLOTS: { pos: [number, number, number]; side: -1 | 1; maxW: number; maxH: 
   { pos: [HW - 0.06, 12.7, -16.4], side: 1, maxW: 1.4, maxH: 1.8, art: 'rosesBurgundy' },
 ];
 
+// Paper star strings hanging from the ceiling near the side walls: x, z, top, bottom, turn.
+const PAPER_STRINGS: [number, number, number, number, number][] = [-1, 1].flatMap((s) =>
+  [
+    // four a side: enough to read as garlands without crowding the paintings
+    [5.3, 9.6, 6.4],
+    [4.6, 6.6, 5.6],
+    [5.4, 2.6, 6.3],
+    [4.7, 0.2, 5.6],
+  ].map(([x, z, bottom], i) => [s * x, z + (s > 0 ? 0.5 : 0), CEIL - 0.4, bottom + (s > 0 ? (i % 2 ? -0.3 : 0.3) : 0), i * 0.7] as [number, number, number, number, number]),
+);
+
 // Bays between pilasters on each side wall (z from → to, floor height).
 const BAYS: { z0: number; z1: number; floor: number }[] = [
   { z0: 13, z1: 7.5, floor: 0 },
@@ -553,7 +566,7 @@ export default function GrandEntrance() {
   }, [high]);
 
   const floor = useMemo(() => vestibuleFloor(), []);
-  const stone = useMemo(() => creamStone(), []);
+  const stone = useMemo(() => salonWall(), []);
   const ceiling = useMemo(() => coffers([(HW * 2) / 4, (ZF - ZB) / 4]), []);
   const wallMats = useMemo(() => {
     const side = stone.clone();
@@ -598,12 +611,12 @@ export default function GrandEntrance() {
 
   return (
     <>
-      <color attach="background" args={['#1c1210']} />
-      <fog attach="fog" args={['#e8d6c8', 32, 100]} />
-      {/* less flat yellow fill, more form: a neutral sky/ground fill and a cool light from the
-          entrance side, so pilasters, panels and steps show light and shade */}
-      <hemisphereLight args={['#f8f4f4', '#8e7c88', 1.15]} />
-      <directionalLight position={[-5, 16, 7]} intensity={1.0} color="#fff2e4" />
+      <color attach="background" args={['#140c12']} />
+      <fog attach="fog" args={['#1d1118', 26, 120]} />
+      {/* evening, like the street outside: a low warm fill from the lamps above and a dusky
+          plum from below, so the chandelier, sconces and gilt carry the room */}
+      <hemisphereLight args={['#ffe1bd', '#3a2433', 0.62]} />
+      <directionalLight position={[-5, 16, 7]} intensity={0.42} color="#ffd9ae" />
       <ambientLight intensity={0.03} />
       <BakedLight />
 
@@ -617,7 +630,8 @@ export default function GrandEntrance() {
         )}
       </mesh>
 
-      {/* ── static architecture, batched into a handful of draw calls ── */}
+      {/* ── static architecture, pre-built into a compressed 3D file ── */}
+      <Baked name="vestibule">
       <MergeStatic>
         {/* walls */}
         {[-1, 1].map((s) => (
@@ -713,6 +727,10 @@ export default function GrandEntrance() {
         <Staircase high={high} />
       </MergeStatic>
       <LandingBalustrade />
+      </Baked>
+      {[-1, 1].map((sd) => (
+        <NewelLamp key={sd} position={[sd * 3.35, 1.46, -4.5]} />
+      ))}
 
       {/* ── the farewell wall ── */}
       <BallroomDoorway position={[0, 4, ZB]} onSelect={() => go('ballroom')} />
@@ -769,7 +787,6 @@ export default function GrandEntrance() {
       {/* engraved inscriptions */}
       {fontsReady && (
         <>
-          <Inscription position={[-(3.1 + (HW - 3.1) / 2), 2.0, LANDING + 0.05]} width={HW - 3.1 - 0.9} height={1.0} lines={['We were young here.']} />
           <Inscription position={[HW - 0.05, 12.9, -1.9]} rotationY={-Math.PI / 2} width={4.0} height={1.3} lines={['A thousand memories.', 'One last dance.']} />
           <Inscription position={[-HW + 0.05, 12.9, -8.8]} rotationY={Math.PI / 2} width={6.4} height={0.9} lines={['Some chapters never really end.']} />
           <Inscription position={[HW - 0.05, 12.9, -8.8]} rotationY={-Math.PI / 2} width={6.4} height={0.9} lines={['Tonight, we meet for one last time.']} />
@@ -784,6 +801,8 @@ export default function GrandEntrance() {
       ))}
 
       {/* ── THE WHISPER WALL: mounted on the landing wall right of the stairs, at eye height ── */}
+      {/* ── THE YEARBOOK: facing the Whisper Wall across the stairs ── */}
+      {fontsReady && <YearbookBoard position={[-(3.1 + (HW - 3.1) / 2), 1.85, LANDING + 0.02]} onOpen={() => void openYearbook()} />}
       {fontsReady && <WhisperBoard position={[3.1 + (HW - 3.1) / 2, 1.85, LANDING + 0.02]} notes={boardNotes} onOpen={() => go('whispers')} />}
 
       {/* guestbook lectern */}
@@ -807,6 +826,12 @@ export default function GrandEntrance() {
       {/* the chandelier's light as a soft key: stairs, newels, roses and the lectern cast shadows */}
       {high && <KeyLight position={[0, CEIL - 1.5, 3]} target={[0, 0, -7]} />}
       <Petals count={10} area={[8, 5, 8]} center={[0, 0.5, 2]} color="#7f1526" />
+
+      {/* ── the moodboard: book-page paper stars hanging either side, red and black ribbon swags with silver stars ── */}
+      <PaperStarStrings strings={PAPER_STRINGS} />
+      {[-1, 1].map((s) => (
+        <RibbonSwags key={`sw${s}`} x={s * (HW - 0.16)} zs={[13, 7.5, 0.8, -4.6]} y={9.25} drop={0.85} inward={-s * 0.22} />
+      ))}
     </>
   );
 }

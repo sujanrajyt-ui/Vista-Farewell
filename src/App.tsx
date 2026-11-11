@@ -7,6 +7,7 @@ const Experience = lazy(() => import('./experience/Experience'));
 const Admin = lazy(() => import('./routes/admin/Admin'));
 const Projector = lazy(() => import('./routes/Projector'));
 const Pass = lazy(() => import('./routes/Pass'));
+const Hunt = lazy(() => import('./routes/Hunt'));
 
 export default function App() {
   return (
@@ -15,6 +16,7 @@ export default function App() {
         <Route path="/admin/*" element={<Admin />} />
         <Route path="/projector" element={<Projector />} />
         <Route path="/pass" element={<Pass />} />
+        <Route path="/batchmate-hunt" element={<Hunt />} />
         <Route path="*" element={<Experience />} />
       </Routes>
     </Suspense>

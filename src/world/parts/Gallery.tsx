@@ -14,7 +14,7 @@ import { glow, velvet, walnut } from '../textures';
 import { artworkTexture, artwork } from '../paintings';
 import { Candle, Halo } from './Atmosphere';
 import { WHISPER_CATEGORIES } from '../../lib/api';
-import { useStore } from '../../lib/store';
+import { store, useStore } from '../../lib/store';
 
 /* ───────────── shared materials (one instance each, so MergeStatic can batch them) ───────────── */
 
@@ -638,6 +638,7 @@ export const getFonts = () => (fonts ??= { bold: new FontLoader().parse(boldJson
 
 /** One line of real extruded letters, tracked out like hand-set brass lettering. */
 export function letterLine(font: Font, text: string, width: number, tracking: number, depth: number) {
+  const low = store.get().quality !== 'high';
   const parts: THREE.BufferGeometry[] = [];
   const res = (font.data as any).resolution as number;
   let x = 0;
@@ -647,7 +648,7 @@ export function letterLine(font: Font, text: string, width: number, tracking: nu
       x += 0.36 + tracking;
       continue;
     }
-    const g = new TextGeometry(ch, { font, size: 1, depth, curveSegments: 4, bevelEnabled: true, bevelThickness: depth * 0.3, bevelSize: 0.02, bevelSegments: 1 });
+    const g = new TextGeometry(ch, { font, size: 1, depth, curveSegments: low ? 2 : 4, bevelEnabled: !low, bevelThickness: depth * 0.3, bevelSize: 0.02, bevelSegments: 1 });
     g.translate(x, 0, 0);
     parts.push(g);
     x += glyph.ha / res + tracking;
@@ -663,7 +664,7 @@ export function letterLine(font: Font, text: string, width: number, tracking: nu
   return { geo, height: (bb.max.y - bb.min.y) * s };
 }
 
-/** HAPPY FAREWELL / THE LAST WALTZ / PROM IN PARIS / CLASS OF 2026, halo-lit from behind.
+/** HAPPY FAREWELL / THE LAST WALTZ / PROM IN PARIS / CLASS OF 2027, halo-lit from behind.
  * FAREWELL gets its own line so the letters stay large enough to read on a phone. */
 export function FarewellLettering({ position, top }: { position: [number, number, number]; top: number }) {
   const m = mats();
@@ -673,9 +674,9 @@ export function FarewellLettering({ position, top }: { position: [number, number
       // font, text, width (m), tracking (em), depth (m), gap below (m)
       [f.bold, 'HAPPY', 4.0, 0.42, 0.12, 0.2],
       [f.bold, 'FAREWELL', 8.8, 0.1, 0.18, 0.5],
-      [f.regular, 'THE LAST WALTZ', 7.0, 0.24, 0.1, 0.3],
-      [f.regular, 'PROM IN PARIS', 5.0, 0.22, 0.08, 0.3],
-      [f.bold, 'CLASS OF 2026', 3.0, 0.3, 0.06, 0],
+      // 'Prom in Paris' is left to the marquee over the doors, right below
+      [f.regular, 'THE LAST WALTZ', 7.0, 0.24, 0.1, 0.34],
+      [f.bold, 'CLASS OF 2027', 3.0, 0.3, 0.06, 0],
     ];
     const lines = spec.map(([font, text, width, tracking, depth, gap]) => ({ ...letterLine(font, text, width, tracking, depth), width, gap }));
     let y = top;
@@ -1236,6 +1237,86 @@ export function WhisperBoard({ position, notes, onOpen }: { position: [number, n
       <Wash position={[0, 0.05, 0.08]} width={W * 1.25} height={H * 1.6} opacity={0.34} delay={1.0} />
       <primitive object={target} />
       {high && <spotLight position={[0, H / 2 + 0.9, 1.1]} angle={0.75} penumbra={0.8} intensity={hover ? 13 : 9} distance={4.5} decay={2} color="#ffd3a0" target={target} />}
+    </group>
+  );
+}
+
+function yearbookTexture() {
+  const c = document.createElement('canvas');
+  c.width = 1300;
+  c.height = 953;
+  const x = c.getContext('2d')!;
+  const g = x.createLinearGradient(0, 0, 0, 953);
+  g.addColorStop(0, '#f6eddc');
+  g.addColorStop(1, '#e8dac0');
+  x.fillStyle = g;
+  x.fillRect(0, 0, 1300, 953);
+  x.strokeStyle = '#b8924e';
+  x.lineWidth = 5;
+  x.strokeRect(46, 46, 1208, 861);
+  x.lineWidth = 2;
+  x.strokeRect(62, 62, 1176, 829);
+  x.textAlign = 'center';
+  x.fillStyle = '#6d1724';
+  x.font = '600 128px "Playfair Display", Georgia, serif';
+  (x as any).letterSpacing = '14px';
+  x.fillText('THE YEARBOOK', 657, 370);
+  (x as any).letterSpacing = '0px';
+  x.fillStyle = '#b8924e';
+  x.fillRect(500, 430, 300, 4);
+  x.fillStyle = '#4a3324';
+  x.font = 'italic 84px "Cormorant Garamond", Georgia, serif';
+  x.fillText('We were young here.', 650, 560);
+  x.font = '500 40px "DM Sans", sans-serif';
+  (x as any).letterSpacing = '10px';
+  x.fillStyle = '#8a6426';
+  x.fillText('OPEN THE LAST REWIND', 655, 720);
+  (x as any).letterSpacing = '0px';
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 8;
+  return t;
+}
+
+/** The Yearbook, mounted opposite the Whisper Wall. Opens the batch's yearbook site. */
+export function YearbookBoard({ position, onOpen }: { position: [number, number, number]; onOpen: () => void }) {
+  const m = mats();
+  const W = 3.0;
+  const H = 2.2;
+  const tex = useMemo(() => yearbookTexture(), []);
+  const geo = useMemo(() => ({ walnut: frameGeometry(W, H, 0.17, 0.07), slip: frameGeometry(W, H, 0.035, 0.03) }), []);
+  const wood = useMemo(() => new THREE.MeshStandardMaterial({ map: walnut(), color: '#8a5230', roughness: 0.38 }), []);
+  useEffect(() => () => tex.dispose(), [tex]);
+  return (
+    <group
+      position={position}
+      onClick={(e) => {
+        e.stopPropagation();
+        onOpen();
+      }}
+      onPointerOver={(e) => {
+        e.stopPropagation();
+        document.body.style.cursor = 'pointer';
+      }}
+      onPointerOut={() => {
+        document.body.style.cursor = '';
+      }}
+    >
+      <mesh position={[0, 0, 0.02]}>
+        <planeGeometry args={[W, H]} />
+        <meshStandardMaterial map={tex} roughness={0.8} />
+      </mesh>
+      <mesh geometry={geo.walnut} material={wood} />
+      <mesh geometry={geo.slip} material={m.gilt} position={[0, 0, 0.03]} />
+      {[
+        [-1, -1],
+        [1, -1],
+        [-1, 1],
+        [1, 1],
+      ].map(([sx, sy], i) => (
+        <mesh key={i} geometry={rosette()} material={m.gilt} position={[sx * (W / 2 + 0.085), sy * (H / 2 + 0.085), 0.13]} />
+      ))}
+      <Wash position={[0, 0.05, 0.08]} width={W * 1.25} height={H * 1.6} opacity={0.22} delay={1.0} />
     </group>
   );
 }

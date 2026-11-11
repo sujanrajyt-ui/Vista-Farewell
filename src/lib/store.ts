@@ -128,4 +128,4 @@ export function useStore<T>(sel: (s: State) => T): T {
 }
 
 /** Navigation handle registered by the Experience shell (usable from inside the Canvas). */
-export const navRef: { go: (l: Location) => void } = { go: () => {} };
+export const navRef: { go: (l: Location) => void; notify: (message: string) => void } = { go: () => {}, notify: () => {} };

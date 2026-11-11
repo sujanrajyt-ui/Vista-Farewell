@@ -8,10 +8,12 @@ import { store, useStore, type Location } from '../lib/store';
 import { gfx, sceneLoaders } from './registry';
 import { preloadTower } from './parts/EiffelTower';
 import { installAnimeStyle } from './anime';
+import { loadBaked } from './parts/Baked';
 
 // The tower is the first thing a guest should see: fetch it (and the street) the moment the engine loads.
 installAnimeStyle(store.get().quality !== 'high');
 preloadTower();
+void loadBaked('street');
 if (typeof window !== 'undefined' && window.location.pathname === '/') void sceneLoaders.street();
 export { gfx, sceneLoaders };
 
@@ -233,8 +235,18 @@ export default function WorldCanvas() {
   const wallOpen = useStore((s) => s.wallOpen);
   // On phones, freeze the world while a form is open so typing stays instant.
   const small = typeof window !== 'undefined' && window.innerWidth < 640;
+  // A struggling device only drops resolution. Turning shadows or lights off here (as it used to)
+  // changed the light set, which recompiles every shader at once: three freezes in a row, a few
+  // seconds after the street appeared. Resolution changes cost nothing to compile.
   const [degraded, setDegraded] = useState(false);
-  const high = quality === 'high' && !degraded;
+  const high = quality === 'high';
+  const streetReady = useStore((s) => s.streetReady);
+  const [settled, setSettled] = useState(false);
+  useEffect(() => {
+    // the first room is up (the street, or whichever room the visit began in) and has had a moment
+    const t = window.setTimeout(() => setSettled(true), streetReady ? 4000 : 12000);
+    return () => clearTimeout(t);
+  }, [streetReady]);
   return (
     <Canvas
       className="!fixed inset-0"
@@ -242,11 +254,12 @@ export default function WorldCanvas() {
       style={{ touchAction: 'none' }}
       frameloop={(small && panelOpen) || wallOpen ? 'demand' : 'always'}
       // with real MSAA, 1.75x is as crisp as 2x was and a third cheaper to fill
-      dpr={high ? [1.25, 1.75] : [1, 1.25]}
+      dpr={degraded ? [1, 1.25] : high ? [1.25, 1.75] : [1.5, 1.75]}
       gl={{ antialias: true, powerPreference: 'high-performance', stencil: false }}
       shadows={high}
       camera={{ position: [0, 1.7, 8], fov: 42, near: 0.1, far: 900 }}
       onCreated={({ gl, scene, camera }) => {
+        performance.mark('lw:canvas');
         gfx.gl = gl;
         gfx.scene = scene;
         gfx.camera = camera;
@@ -259,7 +272,8 @@ export default function WorldCanvas() {
         gl.toneMappingExposure = 1.05;
       }}
     >
-      <PerformanceMonitor onDecline={() => setDegraded(true)} flipflops={2} />
+      {/* judged only once the first room has settled: compiling on arrival always looks slow */}
+      {settled && <PerformanceMonitor onDecline={() => setDegraded(true)} flipflops={2} />}
       <AdaptiveDpr pixelated={false} />
       <CameraRig />
       {!high && <PhoneBudget />}

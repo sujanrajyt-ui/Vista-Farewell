@@ -4,7 +4,8 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { useEffect, useRef, useState } from 'react';
-import { useFrame } from '@react-three/fiber';
+import { useFrame, useThree } from '@react-three/fiber';
+import { useStore } from '../../lib/store';
 import { Halo } from './Atmosphere';
 
 // The illuminated Eiffel Tower.
@@ -201,7 +202,7 @@ function friezeTexture() {
   return t;
 }
 
-function ProceduralTower({ sparkle = true }: { sparkle?: boolean }) {
+function ProceduralTower() {
   const geo = useMemo(buildTower, []);
   const mat = useMemo(
     () =>
@@ -264,75 +265,6 @@ function ProceduralTower({ sparkle = true }: { sparkle?: boolean }) {
     { y: 276, w: halfW(276) * 2 + 3, h: 4, frieze: false },
   ];
 
-  const sparkGeo = useMemo(() => {
-    const n = 1600;
-    const pos = new Float32Array(n * 3);
-    const phase = new Float32Array(n);
-    for (let i = 0; i < n; i++) {
-      const y = Math.pow(Math.random(), 1.3) * 276;
-      const hw = halfW(y);
-      const side = Math.floor(Math.random() * 4);
-      const t = Math.random() * 2 - 1;
-      const p = [
-        [t * hw, hw],
-        [t * hw, -hw],
-        [hw, t * hw],
-        [-hw, t * hw],
-      ][side];
-      pos.set([p[0], y, p[1]], i * 3);
-      phase[i] = Math.random() * 100;
-    }
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-    g.setAttribute('phase', new THREE.BufferAttribute(phase, 1));
-    return g;
-  }, []);
-
-  const sparkMat = useMemo(
-    () =>
-      new THREE.ShaderMaterial({
-        transparent: true,
-        depthWrite: false,
-        blending: THREE.AdditiveBlending,
-        fog: false,
-        uniforms: { uTime: { value: 0 }, uOn: { value: 0 } },
-        vertexShader: `
-          attribute float phase; uniform float uTime; uniform float uOn; varying float vA;
-          void main(){
-            float tw = step(0.9, fract(sin(phase*12.9898 + floor(uTime*8.0 + phase))*43758.5453));
-            vA = tw * uOn;
-            vec4 mv = modelViewMatrix * vec4(position,1.0);
-            gl_PointSize = max(1.5, 900.0 / -mv.z) * (0.6 + tw);
-            gl_Position = projectionMatrix * mv;
-          }`,
-        fragmentShader: `varying float vA; void main(){ float d = length(gl_PointCoord-0.5); gl_FragColor = vec4(1.0,0.97,0.92, smoothstep(0.5,0.0,d)*vA); }`,
-      }),
-    [],
-  );
-
-  const beam = useMemo(
-    () =>
-      new THREE.ShaderMaterial({
-        transparent: true,
-        depthWrite: false,
-        blending: THREE.AdditiveBlending,
-        side: THREE.DoubleSide,
-        fog: false,
-        vertexShader: `varying float vY; void main(){ vY = uv.y; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.0);} `,
-        fragmentShader: `varying float vY; void main(){ gl_FragColor = vec4(1.0,0.86,0.62, pow(vY, 10.0) * 0.07); }`,
-      }),
-    [],
-  );
-  const beamRef = useMemo(() => new THREE.Group(), []);
-
-  useFrame(({ clock }) => {
-    const t = clock.elapsedTime;
-    beamRef.rotation.y = t * 0.3;
-    sparkMat.uniforms.uTime.value = t;
-    const cyc = t % 45;
-    sparkMat.uniforms.uOn.value = sparkle ? (cyc < 12 ? Math.min(1, cyc, 12 - cyc) : 0) : 0;
-  });
-
   return (
     <group>
       {/* mist scattering the floodlights around the tower */}
@@ -369,17 +301,6 @@ function ProceduralTower({ sparkle = true }: { sparkle?: boolean }) {
         <sphereGeometry args={[1.4, 8, 8]} />
         <meshBasicMaterial color="#ff4a3a" fog={false} />
       </mesh>
-      {/* rotating beacon */}
-      <primitive object={beamRef} position={[0, 296, 0]}>
-        {[0, Math.PI].map((r) => (
-          <group key={r} rotation={[0, r, -0.02]}>
-            <mesh rotation={[0, 0, Math.PI / 2]} position={[260, 0, 0]} material={beam}>
-              <coneGeometry args={[18, 520, 24, 1, true]} />
-            </mesh>
-          </group>
-        ))}
-      </primitive>
-      <points geometry={sparkGeo} material={sparkMat} frustumCulled={false} />
     </group>
   );
 }
@@ -392,6 +313,8 @@ function ProceduralTower({ sparkle = true }: { sparkle?: boolean }) {
 const GLB_URL = '/models/eiffel/eiffel.gltf';
 let glbPromise: Promise<THREE.Object3D | null> | null = null;
 const towerMats = new Set<THREE.MeshStandardMaterial>();
+/** The loaded model's base width against the real profile's (125 m), so the beacon sits at its summit. */
+let glbFit = 0.92;
 
 /** Fetches and normalises the tower once per page load (started early, shared by all mounts). */
 function loadGlb(): Promise<THREE.Object3D | null> {
@@ -405,6 +328,8 @@ function loadGlb(): Promise<THREE.Object3D | null> {
       root.scale.setScalar(300 / size.y);
       root.updateMatrixWorld(true);
       const b = new THREE.Box3().setFromObject(root);
+      // how wide this model stands against the real profile
+      glbFit = THREE.MathUtils.clamp(Math.max(b.max.x - b.min.x, b.max.z - b.min.z) / 125, 0.7, 1.1);
       root.position.set(-(b.max.x + b.min.x) / 2, -b.min.y, -(b.max.z + b.min.z) / 2);
       root.traverse((o) => {
         const m = o as THREE.Mesh;
@@ -457,11 +382,12 @@ function GoldenTower({ obj }: { obj: THREE.Object3D }) {
   });
   return (
     <group>
-      <primitive object={obj} />
+      {/* `visible`: reused between visits, and a suspended room switch can leave it hidden */}
+      <primitive object={obj} visible />
       <group ref={pulse}>
         {/* soft golden halo around the whole tower */}
-        <Halo position={[0, 150, -30]} scale={420} color="255,180,90" opacity={0.16} />
-        <Halo position={[0, 40, -30]} scale={240} color="255,170,80" opacity={0.12} />
+        <Halo position={[0, 150, -30]} scale={460} color="255,180,90" opacity={0.2} />
+        <Halo position={[0, 40, -30]} scale={260} color="255,170,80" opacity={0.16} />
         <Halo position={[0, 295, 0]} scale={70} color="255,210,140" opacity={0.35} />
       </group>
     </group>
@@ -506,6 +432,171 @@ function settle(root: THREE.Object3D) {
   });
 }
 
+/* ───────────── the show: beacon and fireworks ─────────────
+ * What the real tower does on its best nights. Everything here is points and two cones drawn
+ * additively by small shaders: no lights, nothing computed per frame on the CPU but one clock. */
+
+const SHOW_UNIFORMS = { uTime: { value: 0 }, uPx: { value: 1 } };
+
+/** The lighthouse at the summit: two long beams sweeping the sky. */
+function TowerBeacon() {
+  const turn = useRef<THREE.Group>(null!);
+  const mat = useMemo(
+    () =>
+      new THREE.ShaderMaterial({
+        transparent: true,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+        side: THREE.DoubleSide,
+        fog: false,
+        vertexShader: `varying float vY; void main(){ vY = uv.y; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+        // brightest at the lamp, thinning along the beam
+        fragmentShader: `varying float vY; void main(){ gl_FragColor = vec4(1.0, 0.9, 0.7, pow(vY, 5.0) * 0.16 + pow(vY, 40.0) * 0.5); }`,
+      }),
+    [],
+  );
+  useFrame(({ clock }) => {
+    turn.current.rotation.y = clock.elapsedTime * 0.28;
+  });
+  useEffect(() => () => mat.dispose(), [mat]);
+  return (
+    <group ref={turn} position={[0, 292, 0]}>
+      {[0, Math.PI].map((r) => (
+        <group key={r} rotation={[0, r, 0.05]}>
+          <mesh rotation={[0, 0, Math.PI / 2]} position={[330, 0, 0]} material={mat}>
+            <coneGeometry args={[26, 660, 20, 1, true]} />
+          </mesh>
+        </group>
+      ))}
+    </group>
+  );
+}
+
+/** Fireworks in the sky behind the tower. Each slot sends up a rocket every dozen seconds: a
+ * rising streak, a flash, then a shell of sparks that fly out fast, hang, and fall glittering,
+ * each spark trailing a tail. Gold, champagne or rose, some shells in two colours.
+ * The whole flight is worked out in the vertex shader from one clock.
+ * kind: 0 = spark (with `tail` 0..1 back along its path), 1 = rocket streak, 2 = the flash. */
+function Fireworks({ slots, sparks, tail }: { slots: number; sparks: number; tail: number }) {
+  const geo = useMemo(() => {
+    const rocket = 10;
+    const per = sparks * tail + rocket + 1;
+    const n = slots * per;
+    const dir = new Float32Array(n * 3);
+    const info = new Float32Array(n * 4); // slot, seed, kind, tail
+    const v = new THREE.Vector3();
+    let i = 0;
+    for (let s = 0; s < slots; s++) {
+      for (let k = 0; k < sparks; k++) {
+        v.randomDirection();
+        const seed = Math.random();
+        for (let t = 0; t < tail; t++, i++) {
+          dir.set([v.x, v.y, v.z], i * 3);
+          info.set([s, seed, 0, t / tail], i * 4);
+        }
+      }
+      for (let t = 0; t < rocket; t++, i++) info.set([s, Math.random(), 1, t / rocket], i * 4);
+      info.set([s, 0.5, 2, 0], i++ * 4);
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 3), 3));
+    g.setAttribute('dir', new THREE.BufferAttribute(dir, 3));
+    g.setAttribute('info', new THREE.BufferAttribute(info, 4));
+    return g;
+  }, [slots, sparks, tail]);
+  const mat = useMemo(
+    () =>
+      new THREE.ShaderMaterial({
+        transparent: true,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+        fog: false,
+        uniforms: { uTime: SHOW_UNIFORMS.uTime, uPx: SHOW_UNIFORMS.uPx },
+        vertexShader: `
+          attribute vec3 dir; attribute vec4 info; uniform float uTime; uniform float uPx;
+          varying float vA; varying vec3 vCol; varying float vSoft;
+          float h(float n){ return fract(sin(n) * 43758.5453); }
+          vec3 tint(float x){ return x < 0.4 ? vec3(1.0, 0.76, 0.36) : x < 0.7 ? vec3(1.0, 0.93, 0.8) : vec3(1.0, 0.4, 0.5); }
+          void main(){
+            float slot = info.x; float seed = info.y; float kind = info.z; float back = info.w;
+            float period = 9.0 + slot * 2.3;               // the slots drift out of step
+            float tt = uTime + slot * 4.1 + 6.0;
+            float cyc = floor(tt / period);
+            float age = tt - cyc * period;                 // seconds since this rocket was lit
+            float id = cyc * 7.13 + slot * 31.7;
+            // where it bursts: in the gap of sky the street leaves round the tower
+            vec3 c = vec3(mix(-135.0, 135.0, h(id)), mix(215.0, 400.0, h(id + 1.3)), -120.0 - 90.0 * h(id + 2.1));
+            float rise = 1.25;
+            float life = 3.4;
+            float a = 0.0; float size = 0.0; vec3 p = c; vec3 col = vec3(1.0);
+            vSoft = 0.0;
+            if (kind < 0.5) {
+              // a spark, sampled a little back in time for each step of its tail
+              float t = age - rise - back * 0.28;
+              float R = mix(70.0, 125.0, h(id + 3.7));
+              float k = 1.0 - exp(-max(t, 0.0) * 2.5);     // fast out, then hanging
+              p = c + dir * R * k * (0.7 + 0.3 * seed) - vec3(0.0, 9.5 * t * t, 0.0);
+              a = step(0.0, t) * step(t, life) * (1.0 - smoothstep(life * 0.45, life, t));
+              a *= (1.0 - back * 0.85);
+              // late in the fall the sparks crackle
+              a *= mix(1.0, 0.45 + 0.55 * step(0.5, fract(sin(seed * 91.7 + floor(uTime * 16.0)) * 43758.5453)), smoothstep(1.2, 2.4, t));
+              vec3 main = tint(h(id + 5.5));
+              vec3 other = tint(h(id + 8.9));
+              vec3 body = (h(id + 6.6) > 0.6 && seed > 0.5) ? other : main;
+              col = mix(vec3(1.0, 0.97, 0.9), body, smoothstep(0.0, 0.5, t));   // white hot, then its colour
+              size = (2.6 + 2.0 * seed) * (1.0 - back * 0.6);
+            } else if (kind < 1.5) {
+              // the rocket: a short golden streak climbing to the burst point
+              float t = clamp((age - back * 0.16) / rise, 0.0, 1.0);
+              float e = 1.0 - (1.0 - t) * (1.0 - t);
+              p = vec3(c.x + sin(e * 6.0 + id) * 2.5, mix(40.0, c.y, e), c.z);
+              a = step(back * 0.16, age) * step(age, rise) * (1.0 - back) * 0.9;
+              col = vec3(1.0, 0.82, 0.5);
+              size = 2.4 * (1.0 - back * 0.7);
+            } else {
+              // the flash that lights the smoke for an instant
+              float t = age - rise;
+              a = step(0.0, t) * exp(-t * 7.0) * 0.55;
+              col = mix(vec3(1.0, 0.95, 0.85), tint(h(id + 5.5)), 0.4);
+              size = 70.0;
+              vSoft = 1.0;
+            }
+            vA = a; vCol = col;
+            gl_PointSize = uPx * size * step(0.004, a);
+            gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
+          }`,
+        fragmentShader: `varying float vA; varying vec3 vCol; varying float vSoft;
+          void main(){
+            float d = length(gl_PointCoord - 0.5);
+            float core = smoothstep(0.5, 0.05, d);
+            float glow = exp(-d * d * 18.0);
+            gl_FragColor = vec4(vCol, mix(core, glow, vSoft) * vA);
+          }`,
+      }),
+    [],
+  );
+  useEffect(() => () => (geo.dispose(), mat.dispose()), [geo, mat]);
+  return <points geometry={geo} material={mat} frustumCulled={false} />;
+}
+
+/** The whole show, in the tower's own 300-unit space. Phones get fewer points, the same show. */
+function TowerShow() {
+  const low = useStore((s) => s.quality) !== 'high';
+  const pixelRatio = useThree((s) => s.gl.getPixelRatio());
+  useFrame(({ clock }) => {
+    SHOW_UNIFORMS.uTime.value = clock.elapsedTime;
+    SHOW_UNIFORMS.uPx.value = pixelRatio;
+  });
+  return (
+    <group>
+      <group scale={glbFit}>
+        <TowerBeacon />
+      </group>
+      <Fireworks slots={low ? 4 : 6} sparks={low ? 56 : 90} tail={low ? 4 : 6} />
+    </group>
+  );
+}
+
 /**
  * The tower is in the scene from the very first WebGL frame: a light 3D lattice tower (built in
  * code, no download) stands in place, and the detailed model fades in over it the moment it has
@@ -532,10 +623,11 @@ export function EiffelTower({ sparkle = true }: { sparkle?: boolean }) {
     <>
       {!handedOver && (
         <group ref={fallback}>
-          <ProceduralTower sparkle={sparkle} />
+          <ProceduralTower />
         </group>
       )}
       {ready && <GoldenTower obj={glb.obj} />}
+      {sparkle && <TowerShow />}
     </>
   );
 }

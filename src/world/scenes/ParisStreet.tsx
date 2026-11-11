@@ -5,7 +5,10 @@ import * as THREE from 'three';
 import { Haussmann } from '../parts/Haussmann';
 import { MergeStatic } from '../parts/MergeStatic';
 import { EiffelTower } from '../parts/EiffelTower';
+import { SkyLettering } from '../parts/SkyLettering';
 import { RedCarpet } from '../parts/RedCarpet';
+import { Baked, loadBaked } from '../parts/Baked';
+import { sceneLoaders } from '../registry';
 import { useWarmEnvironment } from '../hall';
 import { lampReflections, paintedRoad } from '../anime';
 import { ContactShadow } from '../parts/Gallery';
@@ -362,7 +365,7 @@ function Cafe() {
 }
 
 /** Seine embankment + distant skyline beyond the end of the street (kept clear of the tower's sight line). */
-function DistantCity() {
+function DistantCity({ glowOnly = false }: { glowOnly?: boolean }) {
   const { boxes, lights } = useMemo(() => {
     const boxes: { p: [number, number, number]; s: [number, number, number] }[] = [];
     const pts: number[] = [];
@@ -393,6 +396,21 @@ function DistantCity() {
     g.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
     return g;
   }, []);
+  // the parts that glow stay live; the solid city is baked
+  if (glowOnly)
+    return (
+      <group>
+        <sprite position={[-16, 4, -426]} scale={[110, 22, 1]}>
+          <spriteMaterial map={glow('255,180,110')} transparent depthWrite={false} blending={THREE.AdditiveBlending} opacity={0.4} fog={false} />
+        </sprite>
+        <points geometry={baseLamps}>
+          <pointsMaterial color="#ffc887" size={1.6} sizeAttenuation transparent opacity={0.9} fog={false} />
+        </points>
+        {[-42, -30, -18, -6, 6, 18, 30, 42].map((x) => (
+          <Halo key={x} position={[x, 3.4, -74]} scale={2.6} opacity={0.55} />
+        ))}
+      </group>
+    );
   return (
     <group>
       {boxes.map((b, i) => (
@@ -518,15 +536,37 @@ export default function ParisStreet() {
   // with its tower (the 3D lattice tower until the detailed model fades in). Capped at 4 s.
   const three = useThree();
   useEffect(() => {
+    // coming back to the street: already compiled, and compiling again races the next room change
+    if (store.get().streetReady) return undefined;
+    performance.mark('lw:street-mount', { detail: { programs: three.gl.info.programs?.length ?? 0 } });
     let alive = true;
-    const reveal = () => alive && requestAnimationFrame(() => requestAnimationFrame(() => alive && store.set({ streetReady: true })));
+    const reveal = () =>
+      alive &&
+      requestAnimationFrame(() =>
+        requestAnimationFrame(() => {
+          if (!alive) return;
+          // readable in any browser's performance tools: how long a guest waited for the street
+          performance.mark('lw:street-ready');
+          store.set({ streetReady: true });
+        }),
+      );
+    // once the street is up, fetch the next rooms so walking in is instant
+    window.setTimeout(() => {
+      void loadBaked('vestibule');
+      void loadBaked('ballroom');
+      void sceneLoaders.entrance();
+      void sceneLoaders.ballroom();
+    }, 1200);
     const compile = (async () => {
-      await new Promise((r) => requestAnimationFrame(r));
+      await loadBaked('street');
+      performance.mark('lw:street-model', { detail: { programs: three.gl.info.programs?.length ?? 0 } });
+      await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
       try {
         await three.gl.compileAsync(three.scene, three.camera);
       } catch {
         /* drivers without parallel compile: the first draw compiles instead */
       }
+      performance.mark('lw:street-compiled', { detail: { programs: three.gl.info.programs?.length ?? 0 } });
     })();
     Promise.race([compile, new Promise((r) => setTimeout(r, 4000))]).then(reveal);
     return () => {
@@ -594,6 +634,7 @@ export default function ParisStreet() {
           <meshStandardMaterial map={road} roughness={0.7} metalness={0.05} />
         )}
       </mesh>
+      {high && (
       <PuddleRipples
         spots={[
           { p: [-1.6, 4.4], r: 0.9 },
@@ -603,6 +644,13 @@ export default function ParisStreet() {
           { p: [-2.6, -9], r: 1.0 },
         ]}
       />
+      )}
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.005, -95]}>
+        <planeGeometry args={[220, 50]} />
+        <meshStandardMaterial map={road} color="#c8c0d0" roughness={0.6} />
+      </mesh>
+
+      <Baked name="street">
       {/* sidewalks & granite kerbs */}
       <MergeStatic>
       {[-1, 1].map((s) => (
@@ -618,19 +666,19 @@ export default function ParisStreet() {
         </group>
       ))}
       </MergeStatic>
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.005, -95]}>
-        <planeGeometry args={[220, 50]} />
-        <meshStandardMaterial map={road} color="#c8c0d0" roughness={0.6} />
-      </mesh>
-
       <MergeStatic>
-      {left.filter((b) => high || b.z < 20).map((b, i) => (
+      {left.map((b, i) => (
         <Haussmann key={`l${i}`} position={[-7, 0, b.z]} facing={1} width={b.w} seed={i + 1} floors={i === 2 ? 7 : 6} merge={false} tint={b.tint} />
       ))}
-      {right.filter((b) => high || b.z < 20).map((b, i) => (
+      {right.map((b, i) => (
         <Haussmann key={`r${i}`} position={[7, 0, b.z]} facing={-1} width={b.w} seed={i + 7} floors={i === 3 ? 7 : 6} shop={i !== 1} litRatio={i === 1 ? 0.45 : 0.3} tint={b.tint} merge={false} />
       ))}
       </MergeStatic>
+        <MergeStatic>
+          <DistantCity />
+        </MergeStatic>
+      </Baked>
+      <DistantCity glowOnly />
       {/* glow from the side street */}
       <Halo position={[-13, 2.8, -24]} scale={7} opacity={0.3} />
 
@@ -644,12 +692,11 @@ export default function ParisStreet() {
       </MergeStatic>
       {high && LAMPS.slice(0, 6).map((p, i) => <LightCone key={i} position={p} opacity={i < 2 ? 0.035 : 0.05} />)}
 
-      <MergeStatic>
-        <DistantCity />
-      </MergeStatic>
       <group position={[-16, -3, -430]} scale={0.36} rotation={[0, 0.42, 0]}>
         <EiffelTower sparkle />
       </group>
+      {/* FAREWELL, in big letters of light stacked down the sky above the tower: there for anyone who looks up */}
+      <SkyLettering text="FAREWELL" position={[-16, 262, -430]} height={250} faces={[0, 1.5, 8.5]} />
 
       <RoadGold />
       {/* the red-carpet arrival: from the invitation down the middle of the street toward the tower */}
@@ -660,7 +707,7 @@ export default function ParisStreet() {
 
       {/* three rain layers: far (fine, dense, faint), mid, near (sparse, long, fast) */}
       {/* prom night, not a storm: the last of an evening shower, caught in the lamplight */}
-      <Rain count={high ? 520 : 260} area={[18, 16, 40]} center={[0, 0, -22]} speed={12} length={0.3} opacity={0.032} lamps={LAMPS} />
+      {high && <Rain count={high ? 520 : 260} area={[18, 16, 40]} center={[0, 0, -22]} speed={12} length={0.3} opacity={0.032} lamps={LAMPS} />}
       <Petals count={high ? 14 : 8} area={[10, 6, 14]} center={[0, 0.3, 1]} />
 
     </>

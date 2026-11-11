@@ -68,6 +68,30 @@ export function creamStone() {
   return tex(c);
 }
 
+/** Salon walls for the evening rooms: deep plum silk in quiet tone-on-tone stripes, so the ivory
+ * joinery, gilt frames and lamplight stand out against it. 512 px = 3.2 m of wall. */
+export function salonWall(base = '#43323f') {
+  const [c, x] = canvas(512, 512);
+  const r = rng(31);
+  x.fillStyle = base;
+  x.fillRect(0, 0, 512, 512);
+  // tone-on-tone stripes, 0.4 m apart
+  for (let px = 0; px < 512; px += 64) {
+    x.fillStyle = 'rgba(255,232,220,0.035)';
+    x.fillRect(px, 0, 32, 512);
+  }
+  // the faintest weave, so the colour isn't dead flat up close
+  const img = x.getImageData(0, 0, 512, 512);
+  for (let i = 0; i < img.data.length; i += 4) {
+    const n = (r() - 0.5) * 5;
+    img.data[i] += n;
+    img.data[i + 1] += n;
+    img.data[i + 2] += n;
+  }
+  x.putImageData(img, 0, 0);
+  return tex(c);
+}
+
 /** Coffered ceiling: 512 px = one 4 m coffer with a gilt rosette. */
 export function coffers(repeat: [number, number]) {
   const [c, x] = canvas(512, 512);

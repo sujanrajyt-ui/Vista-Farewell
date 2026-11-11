@@ -37,6 +37,44 @@ export interface Whisper {
   /** optional: who the letter is written to */
   to_name: string | null;
 }
+export interface HuntRound {
+  round_id: string;
+  seconds: number;
+  /** fresh: not yet in this guest's collection */
+  names: { word: string; name: string; usn: string; fresh: boolean }[];
+}
+export interface HuntResult {
+  found: number;
+  total: number;
+  seconds: number;
+  score: number;
+  best: number;
+  rank: number;
+  new_best: boolean;
+  /** batchmates added to the collection this round */
+  newly: number;
+  collected: number;
+  batch: number;
+}
+export interface HuntMe {
+  collected: number;
+  batch: number;
+  sections: Record<string, { found: number; total: number }> | null;
+  best: number | null;
+}
+export interface HuntCollector {
+  rank: number;
+  name: string;
+  collected: number;
+}
+export interface HuntLeader {
+  rank: number;
+  name: string;
+  score: number;
+  found: number;
+  seconds: number;
+}
+
 export interface Pass {
   guest_code: string;
   full_name: string;
@@ -111,6 +149,8 @@ export interface EventState {
   voting_open: boolean;
   /** organizers open the Grand Ballroom when the evening begins (migration 11) */
   ballroom_open?: boolean;
+  /** organizers open The Last Rewind yearbook when they are ready (migration 15); shut until then */
+  yearbook_open?: boolean;
   background_music_url: string | null;
   background_music_title: string | null;
   background_music_enabled: boolean;
@@ -125,6 +165,11 @@ const MESSAGES: Record<string, string> = {
   EMAIL_INVALID: 'Please use a valid email address.',
   NAME_REQUIRED: 'Please write your full name.',
   STUDENT_ID_REQUIRED: 'Please enter your USN.',
+  USN_NOT_ALLOWED: 'That doesn’t look like a USN. Please enter your full USN, like NNM23IS001.',
+  PHOTO_REQUIRED: 'Please add your profile photo.',
+  PHOTO_UNREADABLE: 'We couldn’t read that photo. Phones sometimes save pictures as HEIC. Please choose a JPG or PNG, or take a screenshot of the photo and use that.',
+  TAGLINE_REQUIRED: 'Please write your yearbook tagline.',
+  TAGLINE_TOO_LONG: 'Your tagline can be up to 120 characters.',
   RATE_LIMITED: 'A little too quickly — please wait a moment and try again.',
   INVALID_TOKEN: 'Your invitation could not be verified on this device. Register, or ask an organizer to re-issue your pass.',
   WHISPERS_CLOSED: 'The Whispering Walls are closed for now.',
@@ -137,6 +182,9 @@ const MESSAGES: Record<string, string> = {
   URL_INVALID: 'Song links must be YouTube or Spotify links.',
   NOT_AUTHORIZED: 'Organizer access only.',
   GUEST_NOT_FOUND: 'No guest with that code.',
+  ROUND_EXPIRED: 'That round ran out before it reached us. Try another one.',
+  ROUND_FINISHED: 'That round is already scored.',
+  ROUND_INVALID: 'That round could not be scored. Try another one.',
 };
 
 export function friendly(e: unknown): string {
@@ -149,7 +197,9 @@ export function friendly(e: unknown): string {
   if (/maximum allowed size|payload too large|entity too large/i.test(raw)) return 'That file is too large.';
   if (/row-level security|not authorized|unauthorized/i.test(raw)) return 'You don’t have permission to do that. Are you signed in as an organizer?';
   if (/already exists|duplicate/i.test(raw)) return 'That file already exists. Please try again.';
-  return 'Something went wrong. Please try again.';
+  // the short reason lets a guest's screenshot say what actually failed
+  console.error(e);
+  return `Something went wrong. Please try again. (${raw.slice(0, 80)})`;
 }
 
 async function rpc<T>(fn: string, args?: Record<string, unknown>): Promise<T> {
@@ -201,14 +251,42 @@ async function upload(bucket: string, prefix: string, file: Blob, ext: string) {
 
 /** Downscale an image client-side before upload (keeps storage and bandwidth small). */
 export async function downscale(file: File, max = 1400, quality = 0.84): Promise<Blob> {
-  const bmp = await createImageBitmap(file);
-  const s = Math.min(1, max / Math.max(bmp.width, bmp.height));
+  const image = await decodePhoto(file);
+  const [w, h] = image instanceof HTMLImageElement ? [image.naturalWidth, image.naturalHeight] : [image.width, image.height];
+  const s = Math.min(1, max / Math.max(w, h));
   const c = document.createElement('canvas');
-  c.width = Math.round(bmp.width * s);
-  c.height = Math.round(bmp.height * s);
-  c.getContext('2d')!.drawImage(bmp, 0, 0, c.width, c.height);
-  return new Promise((res, rej) => c.toBlob((b) => (b ? res(b) : rej(new Error('encode failed'))), 'image/jpeg', quality));
+  c.width = Math.round(w * s);
+  c.height = Math.round(h * s);
+  c.getContext('2d')!.drawImage(image, 0, 0, c.width, c.height);
+  return new Promise((res, rej) => c.toBlob((b) => (b ? res(b) : rej(new Error('PHOTO_UNREADABLE'))), 'image/jpeg', quality));
 }
+
+const asDataUrl = (blob: Blob) =>
+  new Promise<string>((res, rej) => {
+    const reader = new FileReader();
+    reader.onload = () => res(reader.result as string);
+    reader.onerror = () => rej(new Error('PHOTO_UNREADABLE'));
+    reader.readAsDataURL(blob);
+  });
+
+/** Some phones can only decode a photo through an <img>. It's a data: URL because the host's CSP refuses blob: images. */
+async function decodePhoto(file: File): Promise<ImageBitmap | HTMLImageElement> {
+  try {
+    return await createImageBitmap(file);
+  } catch {
+    try {
+      const image = new Image();
+      image.src = await asDataUrl(file);
+      await image.decode();
+      return image;
+    } catch {
+      throw new Error('PHOTO_UNREADABLE');
+    }
+  }
+}
+
+/** A small preview, which also proves the photo can be read before the guest fills in the rest. */
+export const photoThumbnail = async (file: File) => asDataUrl(await downscale(file, 240));
 
 async function signedUrls(bucket: string, paths: string[], expires = 3600) {
   if (!paths.length) return {} as Record<string, string>;
@@ -225,7 +303,10 @@ export const api = {
   stats: () => rpc<{ registered: number; arrived: number; whispers: number; memories: number }>('event_stats'),
 
   // ── Registration & pass
-  async register(input: { full_name: string; email: string; student_id: string; department?: string; batch?: string; dietary?: string; photo?: File | null }) {
+  async register(input: { full_name: string; email: string; student_id: string; department?: string; batch?: string; dietary?: string; photo?: File | null; tagline?: string }) {
+    // same format rule as the database (migration 16), checked first so a typo doesn't upload a photo
+    if (!/^NNM?\d{2}[A-Z]{2,4}\d{2,3}$/.test(input.student_id.replace(/\s+/g, '').toUpperCase()))
+      throw new Error('USN_NOT_ALLOWED');
     let photo_path: string | null = null;
     if (input.photo) photo_path = await upload('portraits', 'portraits', await downscale(input.photo, 800), 'jpg');
     const res = await rpc<Pass & { token: string }>('register_guest', {
@@ -236,6 +317,7 @@ export const api = {
       p_batch: input.batch || null,
       p_dietary: input.dietary || null,
       p_photo_path: photo_path,
+      p_tagline: input.tagline?.trim() || null,
     });
     guestToken.set(res.token);
     return res;
@@ -296,6 +378,13 @@ export const api = {
     return data as { nominee_id: string; poll_id: string; votes: number }[];
   },
   vote: (poll_id: string, nominee_id: string) => rpc('cast_vote', { p_token: requireToken(), p_poll_id: poll_id, p_nominee_id: nominee_id }),
+
+  // ── Batchmate Hunt
+  huntStart: (section: string | null) => rpc<HuntRound>('word_hunt_start', { p_token: requireToken(), p_section: section }),
+  huntFinish: (round_id: string, found: string[]) => rpc<HuntResult>('word_hunt_finish', { p_token: requireToken(), p_round: round_id, p_found: found }),
+  huntLeaders: () => rpc<HuntLeader[]>('word_hunt_leaderboard'),
+  huntCollectors: () => rpc<HuntCollector[]>('word_hunt_collectors'),
+  huntMe: () => rpc<HuntMe>('word_hunt_me', { p_token: requireToken() }),
 
   // ── Memories
   async photos() {

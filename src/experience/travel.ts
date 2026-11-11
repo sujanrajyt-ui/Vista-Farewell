@@ -1,6 +1,7 @@
 // Travel director: choreographs the camera push, the veil, the scene swap and
 // the arrival dolly. One coherent beginning and end for every journey.
 import gsap from 'gsap';
+import type { Object3D } from 'three';
 
 // GSAP normally slows its clock when frames are long; on a busy phone that left the black
 // travel veil up for many seconds. Real time, always: the veil lifts on schedule.
@@ -42,7 +43,8 @@ export async function travel(to: Location) {
     veilEl && gsap.to(veilEl, { opacity: 0, duration: 0.4, overwrite: true });
   }, 12000);
   const from = s.scene;
-  const reduced = s.reducedMotion || s.lite;
+  // phones get a quick cut between rooms; the slow choreography alone cost 5-7 s per move
+  const reduced = s.reducedMotion || s.lite || s.quality !== 'high';
   whoosh();
   rainAmbience(to === 'street');
   try {
@@ -51,7 +53,9 @@ export async function travel(to: Location) {
       await rigTo(POSES[to].rest, reduced ? 0.3 : 1.8, 'power2.inOut');
       return;
     }
-    const loading = sceneLoaders[to]();
+    // the room's code and its pre-built model arrive together, behind the veil
+    const bakedName = ({ entrance: 'vestibule', guestlist: 'vestibule', whispers: 'vestibule', ballroom: 'ballroom', street: 'street' } as Partial<Record<Location, string>>)[to];
+    const loading = Promise.all([sceneLoaders[to](), s.lite || !bakedName ? null : import('../world/parts/Baked').then((m) => m.loadBaked(bakedName))]);
     if (!reduced) {
       const portal = HALL.includes(from) ? ENTRANCE_PORTALS[to] : null;
       if (portal && to === 'ballroom') {
@@ -69,12 +73,15 @@ export async function travel(to: Location) {
       }
       await veil(1, 1.0);
     } else await veil(1, 0.2);
-    await loading;
+    const [, model] = await loading;
     rigSet(reduced ? POSES[to].rest : POSES[to].arrival);
     store.set({ scene: to, focus: null });
-    await new Promise((r) => setTimeout(r, reduced ? 50 : 180));
-    await precompile();
-    veil(0, reduced ? 0.25 : 1.1);
+    if (reduced) await roomDrawn(model);
+    else {
+      await new Promise((r) => setTimeout(r, 180));
+      await precompile();
+    }
+    veil(0, reduced ? 0.2 : 1.1);
     if (!reduced) await rigTo(POSES[to].rest, 2.0, 'power3.out');
   } finally {
     clearTimeout(watchdog);
@@ -83,6 +90,17 @@ export async function travel(to: Location) {
     queued = null;
     if (next && next !== store.get().scene) void travel(next);
   }
+}
+
+/** Holds until the new room is really on screen: its pre-built model attached and a frame drawn
+ * with it. The veil lifts on that, not on a timer, so nobody sees a half-built room. */
+async function roomDrawn(model: Object3D | null) {
+  const frame = () => new Promise<void>((r) => requestAnimationFrame(() => r()));
+  const giveUp = performance.now() + 5000;
+  await frame();
+  while (model && !model.parent && performance.now() < giveUp) await frame();
+  await frame();
+  await frame();
 }
 
 /** Compile the new room's shaders while the veil still hides it, so the reveal never stutters.
@@ -107,7 +125,7 @@ export function playIntro() {
     return;
   }
   rigSet(POSES.street.intro!);
-  rigTo(POSES.street.rest, 4.5, 'power2.inOut').then(() => store.set({ introDone: true }));
+  rigTo(POSES.street.rest, store.get().quality === 'high' ? 4.5 : 1.8, 'power2.inOut').then(() => store.set({ introDone: true }));
 }
 
 export function skipIntro() {

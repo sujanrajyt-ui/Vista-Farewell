@@ -8,6 +8,7 @@ import * as THREE from 'three';
 import { walnut, velvet, glow } from '../textures';
 import { mats } from './Gallery';
 import { useStore } from '../../lib/store';
+import { Bulbs } from './Starlight';
 
 function arch(w: number, h: number) {
   const s = new THREE.Shape();
@@ -47,35 +48,81 @@ function beadGeo(w: number, h: number, t = 0.022) {
   return new THREE.ExtrudeGeometry(s, { depth: 0.015, bevelEnabled: true, bevelThickness: 0.01, bevelSize: 0.008, bevelSegments: 1 });
 }
 
-function plateTexture() {
+/** The moodboard's entrance: a dark marquee board, PROM NIGHT glowing in cream, 2026 in gold. */
+function marqueeTexture() {
   const c = document.createElement('canvas');
   c.width = 1024;
-  c.height = 300;
+  c.height = 368;
   const x = c.getContext('2d')!;
-  const g = x.createLinearGradient(0, 0, 0, 300);
-  g.addColorStop(0, '#e6c88a');
-  g.addColorStop(0.5, '#b4853f');
-  g.addColorStop(1, '#dcb977');
-  x.fillStyle = g;
-  x.fillRect(0, 0, 1024, 300);
-  x.strokeStyle = 'rgba(70,40,10,.65)';
-  x.lineWidth = 5;
-  x.strokeRect(14, 14, 996, 272);
-  x.lineWidth = 2;
-  x.strokeRect(26, 26, 972, 248);
-  x.textAlign = 'center';
-  x.fillStyle = '#3a220a';
-  x.font = '600 86px "Playfair Display", serif';
-  (x as any).letterSpacing = '14px';
-  x.fillText('THE GRAND BALLROOM', 519, 140);
-  (x as any).letterSpacing = '8px';
-  x.font = 'italic 56px "Cormorant Garamond", serif';
-  x.fillText('Prom in Paris', 516, 224);
-  (x as any).letterSpacing = '0px';
+  const draw = () => {
+    const g = x.createLinearGradient(0, 0, 0, 368);
+    g.addColorStop(0, '#2b1b12');
+    g.addColorStop(1, '#160c08');
+    x.fillStyle = g;
+    x.fillRect(0, 0, 1024, 368);
+    x.strokeStyle = '#d9b46a';
+    x.lineWidth = 8;
+    x.strokeRect(22, 22, 980, 324);
+    x.lineWidth = 2;
+    x.strokeRect(40, 40, 944, 288);
+    x.textAlign = 'center';
+    (x as any).letterSpacing = '10px';
+    x.font = '800 138px "Playfair Display", Georgia, serif';
+    const tg = x.createLinearGradient(0, 70, 0, 190);
+    tg.addColorStop(0, '#fff6e2');
+    tg.addColorStop(1, '#f1cf8f');
+    x.shadowColor = 'rgba(255,198,118,.9)';
+    x.shadowBlur = 28;
+    x.fillStyle = tg;
+    x.fillText('PROM NIGHT', 517, 178);
+    x.shadowBlur = 0;
+    x.strokeStyle = 'rgba(120,70,20,.55)';
+    x.lineWidth = 2;
+    x.strokeText('PROM NIGHT', 517, 178);
+    // 2026 large enough to read from the foot of the stairs
+    (x as any).letterSpacing = '26px';
+    x.font = '800 112px "Playfair Display", Georgia, serif';
+    x.shadowColor = 'rgba(255,190,100,.7)';
+    x.shadowBlur = 16;
+    x.fillStyle = '#ecc46c';
+    x.fillText('2026', 525, 306);
+    x.shadowBlur = 0;
+    x.fillStyle = '#d9b46a';
+    x.fillRect(150, 262, 200, 4);
+    x.fillRect(674, 262, 200, 4);
+    (x as any).letterSpacing = '0px';
+  };
+  draw();
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
   t.anisotropy = 8;
+  // redraw once the display font has loaded, so the sign never keeps the fallback face
+  document.fonts
+    ?.load('800 146px "Playfair Display"')
+    .then(() => {
+      draw();
+      t.needsUpdate = true;
+    })
+    .catch(() => {});
   return t;
+}
+
+const SIGN_W = 3.9;
+const SIGN_H = 1.4;
+
+/** Bulbs round the marquee board, in order, so the chase runs round the frame. */
+function marqueeBulbs() {
+  const pts: number[] = [];
+  const w = SIGN_W / 2 + 0.06;
+  const h = SIGN_H / 2 + 0.06;
+  const corners: [number, number][] = [[-w, -h], [w, -h], [w, h], [-w, h], [-w, -h]];
+  for (let i = 0; i < 4; i++) {
+    const [ax, ay] = corners[i];
+    const [bx, by] = corners[i + 1];
+    const n = Math.round(Math.hypot(bx - ax, by - ay) / 0.17);
+    for (let k = 0; k < n; k++) pts.push(ax + ((bx - ax) * k) / n, ay + ((by - ay) * k) / n, 0);
+  }
+  return pts;
 }
 
 /** Herringbone parquet for the glimpse of the ballroom floor. */
@@ -118,7 +165,8 @@ export function BallroomDoorway({ position, onSelect }: { position: [number, num
   const wood = useMemo(() => new THREE.MeshStandardMaterial({ map: walnut(), color: '#b06e40', roughness: 0.4 }), []);
   const woodDeep = useMemo(() => new THREE.MeshStandardMaterial({ map: walnut(), color: '#8a5230', roughness: 0.45 }), []);
   const stone = useMemo(() => new THREE.MeshStandardMaterial({ color: '#e3d7c0', roughness: 0.7 }), []);
-  const plate = useMemo(() => plateTexture(), []);
+  const marquee = useMemo(() => marqueeTexture(), []);
+  const marqueeLights = useMemo(() => marqueeBulbs(), []);
   const floor = useMemo(() => parquet(), []);
   const geo = useMemo(() => {
     const r = OPEN_W / 2;
@@ -237,12 +285,21 @@ export function BallroomDoorway({ position, onSelect }: { position: [number, num
       <mesh geometry={geo.lightArc} position={[0, LEAF_H, 0.16]}>
         <meshBasicMaterial color="#ffe6b8" toneMapped={false} />
       </mesh>
-      {/* tympanum: dark walnut with the brass plaque */}
+      {/* tympanum: dark walnut, with the PROM NIGHT 2026 marquee mounted in front of it */}
       <mesh geometry={geo.tympanum} material={woodDeep} position={[0, 0, -0.02]} />
-      <mesh position={[0, LEAF_H + 0.72, 0.01]}>
-        <planeGeometry args={[2.6, 0.76]} />
-        <meshStandardMaterial map={plate} metalness={0.55} roughness={0.32} />
-      </mesh>
+      <group position={[0, LEAF_H + 0.98, 0.3]}>
+        <mesh position={[0, 0, -0.05]} material={m.gilt}>
+          <boxGeometry args={[SIGN_W + 0.32, SIGN_H + 0.32, 0.08]} />
+        </mesh>
+        <mesh>
+          <planeGeometry args={[SIGN_W, SIGN_H]} />
+          {/* lit from within: unshaded so it reads at any distance, like the real sign */}
+          <meshBasicMaterial map={marquee} toneMapped={false} />
+        </mesh>
+        <group position={[0, 0, 0.03]}>
+          <Bulbs points={marqueeLights} color="255,226,170" size={0.28} chase />
+        </group>
+      </group>
       <mesh position={[0, LEAF_H + 0.06, 0.02]} material={m.gilt}>
         <boxGeometry args={[OPEN_W, 0.12, 0.14]} />
       </mesh>

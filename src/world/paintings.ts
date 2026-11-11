@@ -532,7 +532,7 @@ function programme() {
   x.fillText('Prom in Paris', 260, 500);
   x.font = '500 15px "DM Sans", sans-serif';
   (x as any).letterSpacing = '6px';
-  x.fillText('CLASS OF 2026', 263, 590);
+  x.fillText('CLASS OF 2027', 263, 590);
   (x as any).letterSpacing = '0px';
   // the tower in gold line inside the arch
   x.strokeStyle = '#e2c38a';

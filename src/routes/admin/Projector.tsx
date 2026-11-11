@@ -99,6 +99,7 @@ export function Projector() {
               <Toggle checked={s.whispers_open} onChange={(v) => void patch({ whispers_open: v }, v ? 'Whispers open' : 'Whispers closed')} label="Whispers open" />
               <Toggle checked={s.voting_open} onChange={(v) => void patch({ voting_open: v }, v ? 'Voting open' : 'Voting closed')} label="Voting open" />
               <Toggle checked={s.ballroom_open !== false} onChange={(v) => void patch({ ballroom_open: v }, v ? 'Ballroom doors open' : 'Ballroom sealed')} label="Ballroom open" />
+              <Toggle checked={s.yearbook_open === true} onChange={(v) => void patch({ yearbook_open: v }, v ? 'Yearbook unlocked' : 'Yearbook locked')} label="Yearbook open" />
             </div>
           </Card>
 
