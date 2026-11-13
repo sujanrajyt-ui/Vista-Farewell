@@ -9,12 +9,13 @@ import { gfx, sceneLoaders } from './registry';
 import { preloadTower } from './parts/EiffelTower';
 import { installAnimeStyle } from './anime';
 import { loadBaked } from './parts/Baked';
+import { stripBase } from '../lib/base';
 
 // The tower is the first thing a guest should see: fetch it (and the street) the moment the engine loads.
 installAnimeStyle(store.get().quality !== 'high');
 preloadTower();
 void loadBaked('street');
-if (typeof window !== 'undefined' && window.location.pathname === '/') void sceneLoaders.street();
+if (typeof window !== 'undefined' && (stripBase(window.location.pathname) === '/' || store.get().overStreet)) void sceneLoaders.street();
 export { gfx, sceneLoaders };
 
 const Lazy: Record<string, React.LazyExoticComponent<React.ComponentType>> = {};
@@ -220,7 +221,10 @@ function PhoneBudget() {
 }
 
 function SceneSwitch() {
-  const scene = useStore((s) => s.scene);
+  const room = useStore((s) => s.scene);
+  const overStreet = useStore((s) => s.overStreet);
+  // Register over the street keeps the street in 3D
+  const scene = room === 'guestlist' && overStreet ? 'street' : room;
   const Scene = lazyScene(scene);
   return (
     <Suspense fallback={null}>

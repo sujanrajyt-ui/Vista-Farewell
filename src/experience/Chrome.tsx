@@ -6,6 +6,7 @@ import { Link } from 'react-router-dom';
 import { LOCATION_NAMES, store, useStore, type Location } from '../lib/store';
 import { guestToken } from '../lib/api';
 import { needsRegistration, openYearbook } from '../lib/gate';
+import { asset } from "../lib/base";
 
 export function Monogram({ className = '' }: { className?: string }) {
   return (
@@ -32,18 +33,21 @@ export interface Destination {
 }
 
 /** The public map of the evening, in the order a guest experiences it. */
+const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'];
 export function destinations(registered: boolean): Destination[] {
-  return [
+  const list: (Destination | null)[] = [
     { key: 'home', loc: 'street', title: 'Home', fr: 'Farewell Street', note: 'The street where the invitation waits', num: 'I' },
     { key: 'entrance', loc: 'entrance', title: 'Grand Entrance', fr: 'The Grand Vestibule', note: 'Every door opens from here', num: 'II' },
     registered
       ? { key: 'pass', href: '/pass', title: 'My Invitation', fr: 'Arrival in Paris', note: 'Your QR pass — show it at the door', num: 'III' }
       : { key: 'guestlist', loc: 'guestlist', title: 'Register', fr: 'Register', note: 'Register in a minute · get your QR pass', num: 'III' },
+    registered ? { key: 'profile', href: '/profile', title: 'My Profile', fr: 'My Profile', note: 'Your photo and yearbook tagline · change them', num: 'IV' } : null,
     { key: 'whispers', loc: 'whispers', title: 'The Whisper Wall', fr: 'The Whisper Wall', note: 'Read anonymous notes · leave your own', num: 'IV' },
     { key: 'ballroom', loc: 'ballroom', title: 'The Grand Ball', fr: 'The Grand Ballroom', note: 'Vote in the Grand Ball Awards', num: 'V' },
     { key: 'yearbook', yearbook: true, title: 'The Yearbook', fr: 'The Yearbook', note: 'The Last Rewind: our batch, page by page', num: 'VI' },
     { key: 'hunt', href: '/batchmate-hunt', title: 'Batchmate Hunt', fr: 'Batchmate Hunt', note: 'Find 10 classmates in 60 seconds · leaderboard', num: 'VII' },
   ];
+  return list.filter((d): d is Destination => !!d).map((d, i) => ({ ...d, num: ROMAN[i] ?? d.num }));
 }
 
 function Icon({ d, className = 'h-5 w-5' }: { d: string; className?: string }) {
@@ -87,13 +91,14 @@ export function TopBar({ scene, onMenu, go }: { scene: Location; onMenu: () => v
               <span className="text-[11px] uppercase tracking-[0.18em]">{parent === 'street' ? 'Home' : 'Entrance'}</span>
             </button>
           ) : (
-            <span className="flex items-center gap-2.5 text-champagne">
-              <Monogram className="h-10 w-10" />
-              <span className="hidden leading-none sm:block">
-                <span className="block font-display text-[13px] tracking-[0.28em] text-ivory">THE LAST WALTZ</span>
-                <span className="mt-1 block font-script text-lg text-champagne">Prom in Paris</span>
-              </span>
-            </span>
+            <img
+              src={asset('brand/nmamit.png')}
+              alt="NITTE · NMAM Institute of Technology"
+              width={656}
+              height={80}
+              decoding="async"
+              className="mt-1.5 h-[22px] w-auto drop-shadow-[0_1px_6px_rgba(0,0,0,.7)] sm:h-[34px]"
+            />
           )}
           {/* breadcrumb: where am I */}
           {!atHome && (
@@ -111,6 +116,14 @@ export function TopBar({ scene, onMenu, go }: { scene: Location; onMenu: () => v
           )}
         </div>
         <div className="pointer-events-auto flex items-center gap-1">
+          <img
+            src={asset('brand/vista.png')}
+            alt="VISTA"
+            width={511}
+            height={122}
+            decoding="async"
+            className="mr-1 h-[20px] w-auto drop-shadow-[0_1px_6px_rgba(0,0,0,.7)] sm:mr-2 sm:h-[30px]"
+          />
           <button
             onClick={() => store.set({ sound: !sound })}
             className="grid h-11 w-11 place-items-center rounded-sm text-ivory/80 hover:bg-white/5 hover:text-ivory"

@@ -75,6 +75,12 @@ export interface HuntLeader {
   seconds: number;
 }
 
+export interface MyProfile {
+  photo_url: string | null;
+  tagline: string | null;
+  yearbook_status: 'pending' | 'approved' | 'rejected' | null;
+}
+
 export interface Pass {
   guest_code: string;
   full_name: string;
@@ -160,8 +166,12 @@ export interface EventState {
 const MESSAGES: Record<string, string> = {
   BACKEND_NOT_CONFIGURED: 'The ballroom’s ledger is not connected yet. (Supabase URL and anon key are missing.)',
   ALREADY_REGISTERED: 'This guest is already on the list.',
-  ALREADY_REGISTERED_EMAIL: 'That email is already on the guest list. Lost your pass? Ask an organizer at the door.',
-  ALREADY_REGISTERED_ID: 'That USN is already registered.',
+  ALREADY_REGISTERED_EMAIL: 'That email is already on the guest list. Tap “Already registered?” below to get your pass back on this phone.',
+  EMAIL_NOT_REGISTERED: 'That email isn’t on the guest list. Check the spelling, or register first.',
+  CODE_WRONG:'That code isn’t right. Check the latest email and try again.',
+  CODE_EXPIRED: 'That code has expired. Ask for a new one.',
+  EMAIL_NOT_READY: 'Email codes aren’t switched on yet. Please ask an organizer to re-issue your pass.',
+  ALREADY_REGISTERED_ID: 'That USN is already registered. If it’s yours, tap “Already registered?” below to get your pass back.',
   EMAIL_INVALID: 'Please use a valid email address.',
   NAME_REQUIRED: 'Please write your full name.',
   STUDENT_ID_REQUIRED: 'Please enter your USN.',
@@ -182,6 +192,7 @@ const MESSAGES: Record<string, string> = {
   URL_INVALID: 'Song links must be YouTube or Spotify links.',
   NOT_AUTHORIZED: 'Organizer access only.',
   GUEST_NOT_FOUND: 'No guest with that code.',
+  NOTHING_TO_CHANGE: 'Nothing changed yet.',
   ROUND_EXPIRED: 'That round ran out before it reached us. Try another one.',
   ROUND_FINISHED: 'That round is already scored.',
   ROUND_INVALID: 'That round could not be scored. Try another one.',
@@ -303,7 +314,18 @@ export const api = {
   stats: () => rpc<{ registered: number; arrived: number; whispers: number; memories: number }>('event_stats'),
 
   // ── Registration & pass
-  async register(input: { full_name: string; email: string; student_id: string; department?: string; batch?: string; dietary?: string; photo?: File | null; tagline?: string }) {
+  /** Step 1 of registering: checks the USN and email are free, then emails a 6-digit code. */
+  async requestSignupCode(email: string, student_id: string) {
+    const res = await rpc<{ sent: boolean; reason?: string }>('request_signup_code', { p_email: email.trim(), p_student_id: student_id.trim() });
+    if (!res.sent) throw new Error(res.reason === 'usn_registered' ? 'ALREADY_REGISTERED_ID' : 'ALREADY_REGISTERED_EMAIL');
+  },
+  /** Step 2: is the code right? Checked before the photo uploads. */
+  async checkSignupCode(email: string, code: string) {
+    const res = await rpc<{ ok?: boolean; error?: string; tries_left?: number }>('check_signup_code', { p_email: email.trim(), p_code: code });
+    if (res.error === 'CODE_WRONG') throw new Error((res.tries_left ?? 0) > 0 ? `CODE_WRONG:${res.tries_left}` : 'CODE_EXPIRED');
+    if (res.error) throw new Error(res.error);
+  },
+  async register(input: { full_name: string; email: string; student_id: string; department?: string; batch?: string; dietary?: string; photo?: File | null; tagline?: string; code: string }) {
     // same format rule as the database (migration 16), checked first so a typo doesn't upload a photo
     if (!/^NNM?\d{2}[A-Z]{2,4}\d{2,3}$/.test(input.student_id.replace(/\s+/g, '').toUpperCase()))
       throw new Error('USN_NOT_ALLOWED');
@@ -318,11 +340,33 @@ export const api = {
       p_dietary: input.dietary || null,
       p_photo_path: photo_path,
       p_tagline: input.tagline?.trim() || null,
+      p_code: input.code,
     });
     guestToken.set(res.token);
     return res;
   },
+  /** Emails a 6-digit code to a registered email; throws EMAIL_NOT_REGISTERED for any other. */
+  async requestPassCode(email: string) {
+    const res = await rpc<{ sent: boolean; reason?: string }>('request_pass_code', { p_email: email.trim() });
+    if (!res.sent) throw new Error('EMAIL_NOT_REGISTERED');
+    return res;
+  },
+  /** Exchanges the code for a pass key on this device; other devices stay signed in. */
+  async redeemPassCode(email: string, code: string) {
+    const res = await rpc<(Pass & { token: string }) | { error: 'CODE_WRONG'; tries_left: number }>('redeem_pass_code', { p_email: email.trim(), p_code: code });
+    if ('error' in res) throw new Error(res.tries_left > 0 ? `CODE_WRONG:${res.tries_left}` : 'CODE_EXPIRED');
+    guestToken.set(res.token);
+    return res as Pass & { token: string };
+  },
   myPass: () => rpc<Pass>('get_my_pass', { p_token: requireToken() }),
+  /** The guest's own photo (a 1-hour link), tagline and yearbook status. */
+  myProfile: () => rpc<MyProfile>('my_profile', { p_token: requireToken() }),
+  /** Change their own photo and/or tagline; the yearbook entry goes back to pending approval. */
+  async updateMyProfile(change: { photo?: File | null; tagline?: string | null }) {
+    const token = requireToken();
+    const photo_path = change.photo ? await upload('portraits', 'portraits', await downscale(change.photo, 800), 'jpg') : null;
+    return rpc<MyProfile>('update_my_profile', { p_token: token, p_photo_path: photo_path, p_tagline: change.tagline ?? null });
+  },
   myAppreciations: () => rpc<{ body: string; created_at: string }[]>('my_appreciations', { p_token: requireToken() }),
   sendAppreciation: (guest_code: string, body: string) => rpc('send_appreciation', { p_guest_code: guest_code, p_body: body }),
 

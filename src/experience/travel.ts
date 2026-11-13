@@ -42,12 +42,22 @@ export async function travel(to: Location) {
     busy = false;
     veilEl && gsap.to(veilEl, { opacity: 0, duration: 0.4, overwrite: true });
   }, 12000);
-  const from = s.scene;
+  // Register shown over the street counts as being on the street
+  const from: Location = s.overStreet ? 'street' : s.scene;
   // phones get a quick cut between rooms; the slow choreography alone cost 5-7 s per move
   const reduced = s.reducedMotion || s.lite || s.quality !== 'high';
   whoosh();
   rainAmbience(to === 'street');
   try {
+    // an unregistered guest: Register opens over the street at once, no trip to the hall
+    if (from === 'street' && to === 'guestlist') {
+      store.set({ scene: 'guestlist', overStreet: true, focus: null });
+      return;
+    }
+    if (s.overStreet && to === 'street') {
+      store.set({ scene: 'street', overStreet: false, focus: null });
+      return;
+    }
     if (sameRoom(from, to)) {
       store.set({ scene: to, focus: null });
       await rigTo(POSES[to].rest, reduced ? 0.3 : 1.8, 'power2.inOut');
@@ -75,7 +85,7 @@ export async function travel(to: Location) {
     } else await veil(1, 0.2);
     const [, model] = await loading;
     rigSet(reduced ? POSES[to].rest : POSES[to].arrival);
-    store.set({ scene: to, focus: null });
+    store.set({ scene: to, focus: null, overStreet: false });
     if (reduced) await roomDrawn(model);
     else {
       await new Promise((r) => setTimeout(r, 180));

@@ -13,6 +13,9 @@ import { extname, join, normalize, resolve, sep } from 'node:path';
 
 const ROOT = resolve('dist');
 const PORT = Number(process.env.PORT) || 3000;
+// The app is built for /farewell/ now and lives behind vistanmamit.in; this server (the embarko
+// link) only forwards. Deploy it to Embarko only once vistanmamit.in/farewell/ is live.
+const HANDOFF = true;
 
 const TYPES = {
   '.html': 'text/html; charset=utf-8',
@@ -86,6 +89,18 @@ const server = createServer(async (req, res) => {
     } catch {
       res.writeHead(400).end();
       return;
+    }
+    // The site moved to vistanmamit.in/farewell/. This old address only serves the hand-off page,
+    // which forwards every path there and carries the guest's pass along (public/moved.html).
+    if (HANDOFF) {
+      const page = join(ROOT, 'moved.html');
+      const s = await fileAt(page);
+      if (s) {
+        res.writeHead(200, { 'Content-Type': TYPES['.html'], 'Cache-Control': 'no-store', 'Content-Length': String(s.size), 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer' });
+        if (req.method === 'HEAD') res.end();
+        else createReadStream(page).pipe(res);
+        return;
+      }
     }
     // never outside dist/
     let file = normalize(join(ROOT, pathname));

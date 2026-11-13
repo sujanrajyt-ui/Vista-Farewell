@@ -1,20 +1,52 @@
-// The first frame of the site: the tower in gold line and the event's name, shown while
-// the 3D world downloads, so Paris is there before anything else.
+import { useEffect, useState } from 'react';
+import { asset } from '../lib/base';
+
+// Load progress, 1 to 100, from the milestones the street already records:
+//   page code arriving -> up to 30, 3D engine started (lw:canvas) -> up to 70,
+//   street model in (lw:street-model) -> up to 95, street drawn (lw:street-ready) -> 100.
+// Within a stage the number keeps easing toward that stage's ceiling, so it never sits still,
+// and it never goes backwards. Shared by every mount of the loader (it is shown in a few places).
+let pct = 1;
+const reached = (m: string) => typeof performance !== 'undefined' && performance.getEntriesByName(m).length > 0;
+function step() {
+  const cap = reached('lw:street-ready') ? 100 : reached('lw:street-model') ? 95 : reached('lw:canvas') ? 70 : 30;
+  pct = cap === 100 ? Math.min(100, pct + 12) : pct + Math.max(0.15, (cap - pct) * 0.05);
+  pct = Math.min(pct, cap === 100 ? 100 : cap - 0.5);
+  return Math.max(1, Math.floor(pct));
+}
+
+// The first frame of the site: the VISTA logo, the event's name and the load counter on the purple
+// night, shown while the 3D world downloads. index.html preloads the logo so it is there at once.
 export function TowerLoader() {
+  const [shown, setShown] = useState(() => Math.max(1, Math.floor(pct)));
+  useEffect(() => {
+    const t = window.setInterval(() => setShown(step()), 80);
+    return () => clearInterval(t);
+  }, []);
   return (
-    // the very first frame already says Paris: the tower in gold line while the world loads
     <div className="fixed inset-0 grid place-items-center bg-midnight" style={{ background: 'radial-gradient(ellipse at 50% 70%, #3a2440 0%, #111522 70%)' }}>
-      <div className="flex flex-col items-center">
-        <svg viewBox="0 0 120 220" className="h-[38vh] max-h-[320px] w-auto drop-shadow-[0_0_24px_rgba(232,190,110,.45)]" aria-hidden>
-          <g fill="none" stroke="#e2be7a" strokeWidth="1.6" strokeLinejoin="round">
-            <path d="M60 4 L60 18 M57 18 h6 L66 60 L54 60 Z M48 60 h24 L80 110 L40 110 Z M34 110 h52 L104 214 L84 214 Q60 168 36 214 L16 214 Z" />
-            <path d="M54 60 L80 110 M66 60 L40 110 M40 110 L96 170 M80 110 L24 170 M44 30 h32" opacity=".55" />
-          </g>
-        </svg>
-        <p className="mt-6 font-sans text-[11px] uppercase tracking-[0.42em] text-champagne/85">The Last Waltz</p>
+      <div className="flex flex-col items-center px-8">
+        <img
+          src={asset('brand/vista.png')}
+          alt="VISTA"
+          width={511}
+          height={122}
+          className="lw-breathe w-[min(72vw,380px)] drop-shadow-[0_0_28px_rgba(232,190,140,.35)]"
+        />
+        <p className="mt-8 font-sans text-[11px] uppercase tracking-[0.42em] text-champagne/85">presents · The Last Waltz</p>
         <p className="mt-2 font-script text-4xl text-champagne">Prom in Paris</p>
+        <div className="mt-7 flex flex-col items-center gap-2" role="progressbar" aria-label="Loading" aria-valuemin={1} aria-valuemax={100} aria-valuenow={shown}>
+          <span className="font-display text-[22px] tabular-nums tracking-[0.12em] text-ivory/90">{shown}%</span>
+          <div className="h-px w-44 bg-champagne/15">
+            <div className="h-full bg-champagne/80 transition-[width] duration-100 ease-linear" style={{ width: `${shown}%` }} />
+          </div>
+        </div>
       </div>
+      <style>{`
+        @keyframes lw-breathe { 0%,100% { opacity: .88; transform: scale(1) } 50% { opacity: 1; transform: scale(1.015) } }
+        .lw-breathe { animation: lw-breathe 2.6s ease-in-out infinite }
+        @media (prefers-reduced-motion: reduce) { .lw-breathe { animation: none } }
+      `}</style>
     </div>
   );
 }
-

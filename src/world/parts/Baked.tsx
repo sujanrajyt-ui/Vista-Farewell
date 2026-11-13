@@ -11,6 +11,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { store } from '../../lib/store';
+import { asset } from '../../lib/base';
 
 export const BAKE_MODE = import.meta.env.DEV && typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('bake');
 
@@ -24,7 +25,7 @@ export function loadBaked(name: string): Promise<THREE.Group | null> {
   if (!p) {
     p = new GLTFLoader()
       .setMeshoptDecoder(MeshoptDecoder)
-      .loadAsync(`/models/baked/${name}/${name}.gltf`)
+      .loadAsync(asset(`models/baked/${name}/${name}.gltf`))
       .then((gltf) => {
         const high = store.get().quality === 'high';
         gltf.scene.traverse((o) => {

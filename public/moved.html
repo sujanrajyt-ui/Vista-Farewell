@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="robots" content="noindex" />
+  <title>The Last Waltz has moved</title>
+  <style>
+    html, body { margin: 0; height: 100%; background: #1d1118; color: #f3ebdd; font-family: Georgia, 'Times New Roman', serif; }
+    main { min-height: 100%; display: grid; place-content: center; text-align: center; padding: 24px; box-sizing: border-box; }
+    p { margin: 0 0 12px; font-size: 18px; line-height: 1.4; }
+    small { color: #c9a66b; letter-spacing: .3em; font: 12px/1 system-ui, sans-serif; text-transform: uppercase; }
+    a { color: #e8c98f; font-size: 18px; }
+  </style>
+  <script>
+    // Old addresses (vistafarwell.in, the embarko link) serve this page for every path.
+    // It forwards to the same room at the new address and carries the guest's pass along in the
+    // #fragment, which browsers never send to a server; the new site stores it and cleans the address.
+    (function () {
+      var NEW = 'https://vistanmamit.in/farewell';
+      var path = location.pathname.replace(/^\/farewell(?=\/|$)/, '') || '/';
+      if (path === '/moved.html' || path === '/index.html') path = '/';
+      var url = NEW + (path === '/' ? '/' : path) + location.search;
+      var pass = null;
+      try { pass = localStorage.getItem('lw:guest-token'); } catch (e) {}
+      if (pass && /^[0-9a-f]{64}$/.test(pass)) url += '#lw-pass=' + pass;
+      location.replace(url);
+      document.addEventListener('DOMContentLoaded', function () {
+        var a = document.getElementById('go');
+        if (a) a.href = NEW + '/';
+      });
+    })();
+  </script>
+</head>
+<body>
+  <main>
+    <small>The Last Waltz</small>
+    <p style="margin-top:18px">The ballroom has moved to <b>vistanmamit.in/farewell</b>.</p>
+    <a id="go" href="https://vistanmamit.in/farewell/">Take me there</a>
+  </main>
+</body>
+</html>

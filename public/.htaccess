@@ -1,0 +1,11 @@
+# The Last Waltz lives in /farewell/ (vistanmamit.in/farewell/ via the Cloudflare Worker).
+# Any address without a file extension (/farewell/entrance, /farewell/pass ...) is the app's
+# index.html; paths with an extension stay real 404s.
+RewriteEngine On
+# always the secure address
+RewriteCond %{HTTPS} !on
+RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [R=301,L]
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteCond %{REQUEST_FILENAME} !-d
+RewriteCond %{REQUEST_URI} !\.[A-Za-z0-9]+$
+RewriteRule ^ /farewell/index.html [L]

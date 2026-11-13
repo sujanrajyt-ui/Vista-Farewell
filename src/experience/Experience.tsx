@@ -11,24 +11,27 @@ import { BackgroundMusic } from './BackgroundMusic';
 import { TowerLoader } from '../components/TowerLoader';
 import { ballroomSealed, needsRegistration, watchGate } from '../lib/gate';
 import { Toast } from '../components/ui';
+import { stripBase, withBase } from '../lib/base';
 
 const WorldCanvas = lazy(() => import('../world/WorldCanvas'));
 
 // First paint: place the camera for whatever URL we landed on (runs once, before render).
 {
-  let first = locationFromPath(window.location.pathname);
+  let first = locationFromPath(stripBase(window.location.pathname));
   if (first === 'jukebox' || first === 'atelier') {
     first = 'entrance';
-    window.history.replaceState(null, '', LOCATION_PATHS.entrance);
+    window.history.replaceState(null, '', withBase(LOCATION_PATHS.entrance));
   }
   // deep link into a room without registering: start at Register instead
   if (needsRegistration(first)) {
     first = 'guestlist';
-    window.history.replaceState(null, '', LOCATION_PATHS.guestlist);
+    window.history.replaceState(null, '', withBase(LOCATION_PATHS.guestlist));
   }
-  store.set({ scene: first, invitationOpen: first !== 'street' ? true : store.get().invitationOpen });
+  // landing on Register (not registered yet): show it over the street, which loads fastest
+  const overStreet = first === 'guestlist' && needsRegistration('entrance');
+  store.set({ scene: first, overStreet, invitationOpen: first !== 'street' ? true : store.get().invitationOpen });
   if (first === 'street') playIntro();
-  else rigSet(POSES[first].rest);
+  else rigSet(POSES[overStreet ? 'street' : first].rest);
 }
 
 const overlays: Record<Location, React.LazyExoticComponent<React.ComponentType<{ go: (l: Location) => void }>>> = {
@@ -55,6 +58,22 @@ export default function Experience() {
   useEffect(() => watchGate(), []);
 
   useEffect(() => registerVeil(veilRef.current), []);
+
+  // Fetch every room's panel quietly once the first screen is up (about 30 KB in all), so tapping
+  // Register, the Whisper Wall or the ballroom shows its panel at once instead of waiting on the
+  // network; on phones each missing file cost a round trip, and Register needed two in a row.
+  useEffect(() => {
+    const t = window.setTimeout(() => {
+      void Promise.allSettled([
+        import('./overlays/Entrance'),
+        import('./overlays/GuestList'),
+        import('../components/RestorePass'),
+        import('./overlays/Whispers'),
+        import('./overlays/Ballroom'),
+      ]);
+    }, streetReady ? 1500 : 6000);
+    return () => clearTimeout(t);
+  }, [streetReady]);
 
   // URL is the source of truth for back/forward.
   useEffect(() => {
@@ -145,7 +164,7 @@ export default function Experience() {
               key={scene === 'guestlist' ? 'guestlist' : scene}
               className="h-full"
               initial={{ opacity: 0 }}
-              animate={{ opacity: 1, transition: quality === 'high' ? { duration: 0.8, delay: 0.3 } : { duration: 0.2 } }}
+              animate={{ opacity: 1, transition: quality === 'high' ? { duration: 0.45, delay: 0.1 } : { duration: 0.2 } }}
               exit={{ opacity: 0, transition: { duration: 0.3 } }}
             >
               <ErrorBoundary label={scene}>

@@ -55,6 +55,8 @@ interface State {
   doorsOpen: boolean;
   /** the street has drawn its first frame (the tower loader can fade away) */
   streetReady: boolean;
+  /** Register is shown over the street (a guest who hasn't registered never waits for the hall to load) */
+  overStreet: boolean;
 }
 
 const prefersReduced =
@@ -83,11 +85,13 @@ function webglAvailable() {
 
 let state: State = {
   scene: 'street',
+  overStreet: false,
   travelling: false,
   veil: 0,
   invitationOpen: false,
   introDone: false,
-  sound: savedPrefs.sound ?? false,
+  // music on by default; a guest who turns it off stays off (saved in lw:prefs)
+  sound: savedPrefs.sound ?? true,
   reducedMotion: savedPrefs.reducedMotion ?? !!prefersReduced,
   quality: savedPrefs.quality ?? (isSmall || isWeak ? 'low' : 'high'),
   lite: savedPrefs.lite ?? (typeof window !== 'undefined' ? !webglAvailable() : false),

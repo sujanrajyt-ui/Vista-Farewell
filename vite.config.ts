@@ -21,11 +21,16 @@ const bakeEndpoint = (): Plugin => ({
 });
 
 export default defineConfig({
+  // served at vistanmamit.in/farewell/ (a Cloudflare Worker passes that folder on to the VPS)
+  base: '/farewell/',
   plugins: [react(), bakeEndpoint()],
   server: { port: 5173, host: true },
   build: {
     target: 'es2020',
     chunkSizeWarningLimit: 1200,
+    // the gzip-size report is only a printout (scripts/precompress.mjs makes the real copies), and
+    // on this laptop it ran out of memory and failed a build
+    reportCompressedSize: false,
     rollupOptions: {
       output: {
         manualChunks: {

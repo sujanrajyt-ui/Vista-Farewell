@@ -3,6 +3,8 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api, friendly, guestToken, type Pass as PassT } from '../lib/api';
 import { Notice, Spinner } from '../components/ui';
+import { RestorePass } from '../components/RestorePass';
+import { asset } from '../lib/base';
 
 type Status = 'loading' | 'none' | 'invalid' | 'error' | 'ready';
 
@@ -14,6 +16,7 @@ export default function Pass() {
   const [qr, setQr] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [restoring, setRestoring] = useState(false);
 
   // Organizer re-issue link: /pass?t=<token>
   useEffect(() => {
@@ -88,17 +91,30 @@ export default function Pass() {
           </div>
         )}
 
-        {status === 'none' && (
-          <Message title="No invitation yet" body="You haven’t replied to the invitation on this device.">
-            <Link to="/guest-list" className="plate">Reply to the invitation</Link>
+        {(status === 'none' || status === 'invalid') && !restoring && (
+          <Message
+            title={status === 'none' ? 'No invitation on this phone' : 'We couldn’t verify this invitation'}
+            body={status === 'none' ? 'Registered on another phone? Get your pass back with a code sent to your email.' : 'This phone’s invitation is no longer valid. Get it back with a code sent to your email.'}
+          >
+            <button className="plate" onClick={() => setRestoring(true)}>Get my pass back</button>
+            <Link to="/guest-list" onClick={() => guestToken.clear()} className="mt-4 text-[13px] text-ink/70 underline underline-offset-4">
+              Not registered yet? Register
+            </Link>
           </Message>
         )}
 
-        {status === 'invalid' && (
-          <Message title="We couldn’t verify this invitation" body={api.configured ? 'Your invitation could not be verified on this device. Register again, or ask an organizer at the door.' : 'Not verified.'}>
-            <Link to="/guest-list" onClick={() => guestToken.clear()} className="plate">Register again</Link>
-            <p className="mt-4 text-[13px] text-ink/60">Lost your pass? Ask an organizer at the door — they can re-issue it.</p>
-          </Message>
+        {(status === 'none' || status === 'invalid') && restoring && (
+          <div className="paper mt-16 rounded-md px-6 py-8">
+            <h1 className="mb-4 text-center font-display text-2xl italic text-ink">Welcome back</h1>
+            <RestorePass
+              onDone={() => {
+                setRestoring(false);
+                setStatus('loading');
+                load();
+              }}
+              onCancel={() => setRestoring(false)}
+            />
+          </div>
         )}
 
         {status === 'error' && (
@@ -121,8 +137,9 @@ export default function Pass() {
                 <div className="absolute -right-3 -top-4 grid h-12 w-12 rotate-12 place-items-center rounded-full bg-burgundy shadow-[inset_0_0_0_2px_rgba(0,0,0,.25),0_2px_4px_rgba(0,0,0,.3)]" aria-hidden>
                   <span className="font-display text-[22px] italic leading-none text-[#f1d3c8]/90">W</span>
                 </div>
-                <h1 className="font-display text-[22px] uppercase leading-none tracking-[0.16em] text-ink sm:text-[26px] sm:tracking-[0.18em]">The Last Waltz</h1>
-                <p className="mt-1 font-script text-[30px] leading-tight text-burgundy">Prom in Paris</p>
+                <h1 className="sr-only">The Last Waltz</h1>
+                <img src={asset("brand/last-waltz.webp")} alt="" width={720} height={549} decoding="async" className="mx-auto -mt-2 h-auto w-[210px] drop-shadow-[0_3px_6px_rgba(90,60,10,.25)]" />
+                <p className="-mt-1 font-script text-[26px] leading-tight text-burgundy">Prom in Paris</p>
                 <div className="mx-auto my-3 h-px w-16 bg-champagne" aria-hidden />
                 <p className="font-sans text-[10px] uppercase tracking-[0.3em] text-ink/55">Invitation for</p>
                 <h2 className="mt-1 font-serif text-[34px] font-medium leading-tight text-ink">{pass.full_name}</h2>
@@ -164,6 +181,10 @@ export default function Pass() {
               </div>
               <div className="paper rounded-b-md px-6 py-4 text-center">
                 <p className="font-sans text-[10px] uppercase tracking-[0.22em] text-ink/70 sm:text-[11px] sm:tracking-[0.3em]">Admit one · Grand Ballroom · Tonight</p>
+                <p className="mt-2 flex items-center justify-center gap-2 font-sans text-[9px] uppercase tracking-[0.3em] text-ink/55">
+                  Presented by
+                  <img src={asset("brand/vista.png")} alt="VISTA" width={511} height={122} decoding="async" className="h-[20px] w-auto" />
+                </p>
               </div>
             </article>
 
@@ -174,6 +195,14 @@ export default function Pass() {
               <Link to="/entrance" className="plate-ghost min-h-[44px] justify-center self-center">Back to Paris</Link>
             </div>
             {err && <div className="mt-3"><Notice tone="error">{err}</Notice></div>}
+
+            <Link to="/profile" className="mt-10 flex items-center justify-between gap-3 rounded-sm border border-champagne/30 bg-white/5 px-4 py-3 text-ivory hover:border-champagne">
+              <span>
+                <span className="block text-[10px] uppercase tracking-[0.24em] text-champagne/80">My profile</span>
+                <span className="block font-serif text-[17px]">Your photo and yearbook tagline · change them</span>
+              </span>
+              <span aria-hidden className="text-champagne">→</span>
+            </Link>
 
             <Notes code={pass.guest_code} />
           </>
@@ -310,16 +339,23 @@ async function drawAndDownload(pass: PassT, qrUrl: string) {
   const mid = W / 2;
   g.textAlign = 'center';
   g.textBaseline = 'alphabetic';
-  g.fillStyle = '#2a1d1a';
-  g.font = '700 58px "Playfair Display", Georgia, serif';
-  (g as any).letterSpacing = '10px';
-  g.fillText('THE LAST WALTZ', mid, top + 130);
-  (g as any).letterSpacing = '0px';
+  // the gold The Last Waltz logo, then the script line under it (text title if the logo can't load)
+  const logo = await loadImage(asset('brand/last-waltz.webp'));
+  if (logo) {
+    const lw = 280, lh = Math.round((lw * logo.naturalHeight) / logo.naturalWidth);
+    g.drawImage(logo, mid - lw / 2 - 8, top + 22, lw, lh);
+  } else {
+    g.fillStyle = '#2a1d1a';
+    g.font = '700 58px "Playfair Display", Georgia, serif';
+    (g as any).letterSpacing = '10px';
+    g.fillText('THE LAST WALTZ', mid, top + 130);
+    (g as any).letterSpacing = '0px';
+  }
   g.fillStyle = '#8B2332';
-  g.font = '84px "Pinyon Script", cursive';
-  g.fillText('Prom in Paris', mid, top + 225);
+  g.font = '64px "Pinyon Script", cursive';
+  g.fillText('Prom in Paris', mid, top + 272);
   g.fillStyle = '#C9A66B';
-  g.fillRect(mid - 70, top + 262, 140, 3);
+  g.fillRect(mid - 70, top + 294, 140, 3);
 
   g.fillStyle = 'rgba(42,29,26,.55)';
   g.font = '500 24px "DM Sans", sans-serif';
@@ -361,8 +397,20 @@ async function drawAndDownload(pass: PassT, qrUrl: string) {
   g.fillStyle = 'rgba(42,29,26,.75)';
   g.font = '500 28px "DM Sans", sans-serif';
   (g as any).letterSpacing = '7px';
-  g.fillText('ADMIT ONE · GRAND BALLROOM · TONIGHT', mid, py + 120);
+  g.fillText('ADMIT ONE · GRAND BALLROOM · TONIGHT', mid, py + 100);
   (g as any).letterSpacing = '0px';
+  const vista = await loadImage(asset('brand/vista.png'));
+  if (vista) {
+    g.fillStyle = 'rgba(42,29,26,.55)';
+    g.font = '500 20px "DM Sans", sans-serif';
+    (g as any).letterSpacing = '6px';
+    g.textAlign = 'right';
+    g.fillText('PRESENTED BY', mid - 10, py + 162);
+    g.textAlign = 'center';
+    (g as any).letterSpacing = '0px';
+    const vh = 44, vw = Math.round((vh * vista.naturalWidth) / vista.naturalHeight);
+    g.drawImage(vista, mid + 4, py + 130, vw, vh);
+  }
 
   // wax seal
   const sx = cx + cw - 100, sy = top + 100;
@@ -390,6 +438,17 @@ async function drawAndDownload(pass: PassT, qrUrl: string) {
   a.click();
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 4000);
+}
+
+async function loadImage(src: string): Promise<HTMLImageElement | null> {
+  try {
+    const img = new Image();
+    img.src = src;
+    await img.decode();
+    return img;
+  } catch {
+    return null;
+  }
 }
 
 function rr(g: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {

@@ -2,12 +2,14 @@ import { useMemo, useState } from 'react';
 import { listYearbook, setYearbookStatus, type ModStatus } from '../../lib/adminApi';
 import { Empty, ErrorBox, PageHeader, Spinner, Tabs, fmtTime, useLoad, useToast } from './ui';
 import { YEARBOOK_URL } from '../../config';
+import { ProfileEditor, type ProfileTarget } from './ProfileEditor';
 
 export function Yearbook() {
   const [tab, setTab] = useState<ModStatus>('pending');
   // yearbook_entries is not in the realtime publication, so this view refreshes on demand.
   const list = useLoad(listYearbook, []);
   const toast = useToast();
+  const [editing, setEditing] = useState<ProfileTarget | null>(null);
 
   const counts = useMemo(() => {
     const c = { pending: 0, approved: 0, rejected: 0 };
@@ -15,6 +17,26 @@ export function Yearbook() {
     return c;
   }, [list.data]);
   const rows = (list.data ?? []).filter((r) => r.status === tab);
+
+  // Organizer preview: opens The Last Rewind in a new tab and hands it every entry that isn't
+  // rejected (pending ones too) with the photo links signed for this session. That tab unseals for
+  // this organizer only; guests still see the sealed screen. See cassette/js/preview.js.
+  function preview(usn?: string) {
+    const target = new URL(YEARBOOK_URL).origin;
+    const tab = window.open(`${YEARBOOK_URL}/#preview${usn ? '/' + encodeURIComponent(usn) : ''}`, '_blank');
+    if (!tab) return toast.err(new Error('The browser blocked the new tab. Allow pop-ups for this site and try again.'));
+    const entries = (list.data ?? [])
+      .filter((r) => r.status !== 'rejected')
+      .map((r) => ({ usn: r.student_id.toUpperCase(), tagline: r.quote ?? '', photo: r.photo_url ?? '', status: r.status }));
+    const onMessage = (e: MessageEvent) => {
+      if (e.origin !== target || e.source !== tab || e.data?.type !== 'lw-yearbook-preview-ready') return;
+      tab.postMessage({ type: 'lw-yearbook-preview', entries }, target);
+      stop();
+    };
+    const stop = () => window.removeEventListener('message', onMessage);
+    window.addEventListener('message', onMessage);
+    window.setTimeout(stop, 30000);
+  }
 
   async function set(guestId: string, status: ModStatus) {
     try {
@@ -31,6 +53,9 @@ export function Yearbook() {
       <PageHeader title="Yearbook" sub="Approved photos and taglines appear on The Last Rewind under that USN. Registration doesn't prove identity, so check each one is really that student.">
         <button className="btn" onClick={() => void list.reload()}>
           Refresh
+        </button>
+        <button className="btn-solid" disabled={!list.data} onClick={() => preview()} title="Opens the sealed yearbook for you only, pending entries included">
+          Preview the yearbook (only you)
         </button>
       </PageHeader>
       <Tabs
@@ -61,6 +86,9 @@ export function Yearbook() {
               <a className="text-xs text-champagne underline" href={`${YEARBOOK_URL}/#${encodeURIComponent(r.student_id)}`} target="_blank" rel="noreferrer">
                 Compare with their yearbook page
               </a>
+              <button className="ml-3 text-xs text-champagne underline" onClick={() => preview(r.student_id)}>
+                Preview their page with this entry
+              </button>
               {r.one_word && <p className="mt-2 text-champagne">“{r.one_word}”</p>}
               {r.quote && <p className="mt-1 font-serif italic text-ivory/80">{r.quote}</p>}
               {r.favourite_memory && <p className="mt-2 text-ivory/70"><span className="text-ivory/40">Memory: </span>{r.favourite_memory}</p>}
@@ -76,6 +104,9 @@ export function Yearbook() {
                     Reject
                   </button>
                 )}
+                <button className="btn" onClick={() => setEditing({ id: r.guest_id, full_name: r.display_name, student_id: r.student_id, photo_path: r.photo_path, tagline: r.quote })}>
+                  Edit photo & tagline
+                </button>
                 {r.status !== 'pending' && (
                   <button className="btn" onClick={() => void set(r.guest_id, 'pending')}>
                     Back to pending
@@ -86,6 +117,7 @@ export function Yearbook() {
           </li>
         ))}
       </ul>
+      <ProfileEditor guest={editing} onClose={() => setEditing(null)} onSaved={() => void list.reload()} />
     </>
   );
 }

@@ -2,6 +2,15 @@
 import { store } from './store';
 
 let ctx: AudioContext | null = null;
+
+// sound effects and the rain go quiet with the page too (another tab, another app, screen off)
+if (typeof document !== 'undefined') {
+  document.addEventListener('visibilitychange', () => {
+    if (!ctx) return;
+    if (document.hidden) void ctx.suspend();
+    else if (store.get().sound) void ctx.resume();
+  });
+}
 function ac() {
   if (!ctx) ctx = new (window.AudioContext || (window as any).webkitAudioContext)();
   if (ctx.state === 'suspended') ctx.resume();

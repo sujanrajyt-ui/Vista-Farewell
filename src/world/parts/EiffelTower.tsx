@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import { useStore } from '../../lib/store';
 import { Halo } from './Atmosphere';
+import { asset } from '../../lib/base';
 
 // The illuminated Eiffel Tower.
 // Geometry follows the real profile: four splayed legs (exponential curve) that
@@ -310,7 +311,7 @@ function ProceduralTower() {
  * every camera pose and the street placement keep working. Falls back to the procedural tower. */
 // Split glTF (+ .bin + texture files) rather than one .glb: hosts with a strict Content-Security-Policy
 // (e.g. Embarko blocks blob: URLs) can't decode textures embedded in a .glb, which made the tower flat gold.
-const GLB_URL = '/models/eiffel/eiffel.gltf';
+const GLB_URL = asset('models/eiffel/eiffel.gltf');
 let glbPromise: Promise<THREE.Object3D | null> | null = null;
 const towerMats = new Set<THREE.MeshStandardMaterial>();
 /** The loaded model's base width against the real profile's (125 m), so the beacon sits at its summit. */

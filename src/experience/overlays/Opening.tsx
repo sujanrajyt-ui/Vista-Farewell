@@ -4,6 +4,7 @@ import { store, useStore, type Location } from '../../lib/store';
 import { skipIntro } from '../travel';
 import { needsRegistration, useBallroomOpen } from '../../lib/gate';
 import { Link } from 'react-router-dom';
+import { asset } from '../../lib/base';
 
 const ease = [0.22, 1, 0.36, 1] as const;
 const openInvite = () => !store.get().invitationOpen && store.set({ invitationOpen: true, introDone: true });
@@ -21,7 +22,7 @@ export default function Opening({ go }: { go: (l: Location) => void }) {
     const quick = lite || store.get().reducedMotion;
     const t = setTimeout(() => setRevealed(true), quick ? 0 : 3300);
     // the evening's order: invitation -> register -> ballroom
-    const t2 = needsRegistration('entrance') ? setTimeout(() => go('guestlist'), quick ? 900 : 5600) : undefined;
+    const t2 = needsRegistration('entrance') ? setTimeout(() => go('guestlist'), quick ? 700 : 2500) : undefined;
     return () => {
       clearTimeout(t);
       clearTimeout(t2);
@@ -61,15 +62,23 @@ export default function Opening({ go }: { go: (l: Location) => void }) {
             animate={{ opacity: 1, y: 0, transition: fast ? { duration: 0.25 } : { duration: 1.4, delay: 0.8, ease } }}
             exit={{ opacity: 0, y: -8, transition: { duration: 0.5 } }}
           >
-            <p className="font-display text-[1.72rem] leading-[1.08] tracking-[0.17em] text-ivory [text-shadow:0_2px_14px_rgba(30,16,70,.65)] sm:text-[2.6rem]">THE LAST WALTZ</p>
-            <p className="mt-2.5 flex items-center gap-3 font-sans text-[11px] uppercase tracking-[0.42em] text-champagne [text-shadow:0_1px_8px_rgba(30,16,70,.8)]">
+            {/* sized by width and by height, so it never climbs into the top bar on short windows */}
+            <img
+              src={asset("brand/last-waltz.webp")}
+              alt="The Last Waltz"
+              width={720}
+              height={549}
+              decoding="async"
+              className="-ml-2 h-auto w-[210px] drop-shadow-[0_6px_18px_rgba(0,0,0,.55)] sm:w-[min(260px,32vh)] xl:w-[min(340px,36vh)]"
+            />
+            <p className="mt-1 flex items-center gap-3 font-sans text-[11px] uppercase tracking-[0.42em] text-champagne [text-shadow:0_1px_8px_rgba(30,16,70,.8)]">
               Prom in Paris
               <span className="h-px w-12 bg-champagne/70" aria-hidden />
             </p>
             <h1 className="mt-3 font-serif text-[1.3rem] font-normal italic leading-snug text-ivory/95 [text-shadow:0_2px_12px_rgba(30,16,70,.7)] sm:text-[1.7rem]">
               Tonight, Paris is dressed for our prom.
             </h1>
-            <p className="mt-3 hidden max-w-[26rem] font-serif text-[18px] leading-snug text-ivory/85 sm:block sm:text-[19px]">
+            <p className="mt-3 hidden max-w-[26rem] font-serif text-[18px] leading-snug text-ivory/85 sm:block sm:text-[19px] [@media(max-height:820px)]:!hidden">
               Your invitation waits on the marble table, sealed in burgundy wax. It bears your name.
             </p>
             <div className="pointer-events-auto mt-4 flex flex-wrap items-center gap-x-5 gap-y-3 sm:mt-6">

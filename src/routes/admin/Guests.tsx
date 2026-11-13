@@ -8,6 +8,8 @@ import {
   type AdminGuest,
 } from '../../lib/adminApi';
 import { ConfirmDialog, Empty, ErrorBox, Modal, PageHeader, Spinner, Tabs, fmtTime, useLoad, useToast, type ConfirmState } from './ui';
+import { withBase } from '../../lib/base';
+import { ProfileEditor, type ProfileTarget } from './ProfileEditor';
 
 type Filter = 'all' | 'arrived' | 'pending';
 
@@ -22,6 +24,7 @@ export function Guests() {
   const [debounced, setDebounced] = useState('');
   const [filter, setFilter] = useState<Filter>('all');
   const [confirm, setConfirm] = useState<ConfirmState | null>(null);
+  const [editing, setEditing] = useState<ProfileTarget | null>(null);
   const [link, setLink] = useState<{ guest: AdminGuest; url: string } | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [exporting, setExporting] = useState(false);
@@ -81,7 +84,7 @@ export function Guests() {
       danger: true,
       onConfirm: async () => {
         const { token } = await reissuePass(g.id);
-        setLink({ guest: g, url: `${location.origin}/pass?t=${token}` });
+        setLink({ guest: g, url: `${location.origin}${withBase('/pass')}?t=${token}` });
       },
     });
 
@@ -120,6 +123,9 @@ export function Guests() {
       )}
       <button className="btn" disabled={busyId === g.id} onClick={() => reissue(g)}>
         Re-issue pass
+      </button>
+      <button className="btn" disabled={busyId === g.id} onClick={() => setEditing({ id: g.id, full_name: g.full_name, student_id: g.student_id, photo_path: g.photo_path, tagline: g.tagline ?? null })}>
+        Edit photo & tagline
       </button>
     </div>
   );
@@ -210,6 +216,7 @@ export function Guests() {
       )}
 
       <ConfirmDialog state={confirm} onClose={() => setConfirm(null)} />
+      <ProfileEditor guest={editing} onClose={() => setEditing(null)} onSaved={() => void guests.reload()} />
 
       <Modal open={!!link} title="New pass issued" onClose={() => setLink(null)}>
         {link && <PassLink guest={link.guest} url={link.url} onClose={() => setLink(null)} />}

@@ -1,5 +1,6 @@
 // Site-wide background music. Controlled by organizers in /admin/music.
-// Browsers block autoplay, so it starts only after a guest turns sound on.
+// On by default: browsers only allow sound after the visitor's first tap or key press, so it starts
+// then, and keeps playing across rooms until the guest turns it off with the speaker button.
 import { useEffect, useRef } from 'react';
 import { api, live } from '../lib/api';
 import { backendConfigured } from '../lib/supabase';
@@ -17,8 +18,18 @@ export function BackgroundMusic() {
   // Other audio playing right now (voice whispers, recording previews): the music waits for them.
   const voices = useRef(new Set<HTMLMediaElement>());
   const resume = () => {
-    if (store.get().sound && voices.current.size === 0) void audio.current?.play().catch(() => {});
+    if (store.get().sound && voices.current.size === 0 && !document.hidden) void audio.current?.play().catch(() => {});
   };
+
+  // Another tab, another app or the screen off: the music pauses, and picks up again on return.
+  useEffect(() => {
+    const onVisibility = () => {
+      if (document.hidden) audio.current?.pause();
+      else resume();
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => document.removeEventListener('visibilitychange', onVisibility);
+  }, []);
 
   useEffect(() => {
     // media events don't bubble, so listen in the capture phase for every player on the page
@@ -80,6 +91,20 @@ export function BackgroundMusic() {
       off();
       audio.current?.pause();
     };
+  }, []);
+
+  // The first tap or key press anywhere is the gesture browsers need: start the music then
+  // (unless the guest has turned sound off). Listening stops once it is actually playing.
+  useEffect(() => {
+    const events = ['pointerdown', 'touchend', 'keydown'] as const;
+    const stop = () => events.forEach((e) => window.removeEventListener(e, unlock, true));
+    const unlock = () => {
+      const a = audio.current;
+      if (!a || !store.get().sound || voices.current.size) return;
+      a.play().then(stop).catch(() => {});
+    };
+    events.forEach((e) => window.addEventListener(e, unlock, { capture: true, passive: true }));
+    return stop;
   }, []);
 
   // Sound toggle is the user gesture that allows playback.

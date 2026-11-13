@@ -307,6 +307,33 @@ export async function addGalleryPhoto(file: File, caption: string) {
   }
 }
 
+// ─── Profile photo and tagline (organizer edit) ──────────────────────────────
+/**
+ * Changes a guest's profile photo and/or yearbook tagline everywhere they appear (registration and
+ * yearbook entry). A new photo is shrunk, uploaded first, and the old file removed only after the
+ * change is saved; if saving fails, the new upload is removed again.
+ */
+export async function updateProfile(guestId: string, change: { photo?: File | null; tagline?: string | null }) {
+  let newPath: string | null = null;
+  if (change.photo) {
+    const blob = await downscale(change.photo, 800);
+    newPath = `portraits/${crypto.randomUUID()}.jpg`;
+    const { error } = await supabase.storage.from('portraits').upload(newPath, blob, { contentType: 'image/jpeg', upsert: false });
+    if (error) throw new Error(error.message);
+  }
+  try {
+    const res = await rpc<{ replaced_photo: string | null }>('admin_update_profile', {
+      p_guest_id: guestId,
+      p_photo_path: newPath,
+      p_tagline: change.tagline ?? null,
+    });
+    await removeObjects('portraits', res.replaced_photo);
+  } catch (e) {
+    await removeObjects('portraits', newPath);
+    throw e;
+  }
+}
+
 // ─── Yearbook ────────────────────────────────────────────────────────────────
 export interface AdminYearbookRow {
   guest_id: string;

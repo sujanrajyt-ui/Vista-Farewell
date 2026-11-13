@@ -1,8 +1,9 @@
 import { motion } from 'framer-motion';
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { api, friendly, guestToken, photoThumbnail, type Pass } from '../../lib/api';
+import { api, downscale, friendly, guestToken, photoThumbnail, type Pass } from '../../lib/api';
 import { Button, Field, inputCls, Notice, Panel, Spinner } from '../../components/ui';
+import { RestorePass } from '../../components/RestorePass';
 import type { Location } from '../../lib/store';
 
 const DEPARTMENTS = ['Computer Science', 'Electronics', 'Mechanical', 'Civil', 'Electrical', 'Information Technology', 'Business Administration', 'Commerce', 'Arts', 'Science'];
@@ -20,13 +21,13 @@ function validate(v: Values): Errors {
   const e: Errors = {};
   if (v.full_name.trim().length < 2) e.full_name = 'Please write your full name.';
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v.email.trim())) e.email = 'Please use a valid email address.';
-  if (v.student_id.trim().length < 2) e.student_id = 'Please enter your USN (e.g. 1AB22CS045).';
+  if (!/^NNM?\d{2}[A-Z]{2,4}\d{2,3}$/.test(v.student_id.replace(/\s+/g, '').toUpperCase())) e.student_id = 'Please enter your full USN, e.g. NNM23IS001.';
   if (v.tagline.trim().length < 2) e.tagline = 'Please write your yearbook tagline.';
   return e;
 }
 
 export default function GuestList({ go }: { go: (l: Location) => void }) {
-  const [state, setState] = useState<'checking' | 'form' | 'listed'>(guestToken.get() ? 'checking' : 'form');
+  const [state, setState] = useState<'checking' | 'form' | 'restore' | 'listed'>(guestToken.get() ? 'checking' : 'form');
   const [pass, setPass] = useState<Pass | null>(null);
 
   useEffect(() => {
@@ -52,8 +53,8 @@ export default function GuestList({ go }: { go: (l: Location) => void }) {
   return (
     <Panel
       eyebrow="III · Register"
-      title="Register"
-      intro={state === 'listed' ? undefined : 'Write your name in the guestbook and receive your invitation, a pass to show at the door.'}
+      title={state === 'restore' ? 'Welcome back' : 'Register'}
+      intro={state === 'listed' || state === 'restore' ? undefined : 'Write your name in the guestbook and receive your invitation, a pass to show at the door.'}
     >
       {state === 'checking' ? (
         <div className="flex justify-center py-10 text-ink/50" role="status" aria-label="Checking the list">
@@ -61,8 +62,28 @@ export default function GuestList({ go }: { go: (l: Location) => void }) {
         </div>
       ) : state === 'listed' && pass ? (
         <Listed pass={pass} go={go} />
+      ) : state === 'restore' ? (
+        <RestorePass
+          onDone={(p) => {
+            setPass(p);
+            setState('listed');
+          }}
+          onCancel={() => setState('form')}
+        />
       ) : (
-        <Form />
+        <>
+          <button
+            type="button"
+            onClick={() => setState('restore')}
+            className="mb-5 flex w-full min-h-[48px] items-center justify-between gap-3 rounded-sm border border-ink/20 bg-ink/[0.03] px-4 text-left text-[14px] text-ink/80 hover:border-ink/40"
+          >
+            <span>
+              <b className="font-medium text-ink">Already registered?</b> Get your pass back on this phone
+            </span>
+            <span aria-hidden className="text-ink/50">→</span>
+          </button>
+          <Form />
+        </>
       )}
     </Panel>
   );
@@ -131,10 +152,38 @@ function Form() {
     if (f.size > MAX_PHOTO) return setPhotoErr('That photo is larger than 8 MB. Please choose a smaller one.');
     try {
       setPreview(await photoThumbnail(f));
-      setPhoto(f);
+      // Keep our own small copy now: Android stops letting the page read a picked file once the
+      // form gives way to the code step, and the upload happens after the code.
+      const small = await downscale(f, 800);
+      setPhoto(new File([small], 'portrait.jpg', { type: 'image/jpeg' }));
     } catch (err) {
       e.target.value = ''; // so choosing the same file again still fires
       setPhotoErr(friendly(err));
+    }
+  };
+
+  // step 1: the form; step 2: the 6-digit code emailed to them (registering needs a proven email)
+  const [codeSentTo, setCodeSentTo] = useState<string | null>(null);
+  const [code, setCode] = useState('');
+  const [wait, setWait] = useState(0);
+  useEffect(() => {
+    if (wait <= 0) return;
+    const t = window.setTimeout(() => setWait((w) => w - 1), 1000);
+    return () => clearTimeout(t);
+  }, [wait]);
+
+  const sendCode = async () => {
+    setError(null);
+    setBusy(true);
+    try {
+      await api.requestSignupCode(v.email, v.student_id);
+      setCodeSentTo(v.email.trim());
+      setCode('');
+      setWait(45);
+    } catch (err) {
+      setError(friendly(err));
+    } finally {
+      setBusy(false);
     }
   };
 
@@ -144,17 +193,64 @@ function Form() {
     setTouched({ full_name: true, email: true, student_id: true, tagline: true });
     if (!photo) setPhotoErr('Please add your profile photo.');
     if (Object.keys(errs).length || !photo) return;
+    await sendCode();
+  };
+
+  const confirm = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    if (!photo || !codeSentTo) return;
+    if (code.length !== 6) return setError('The code has 6 digits.');
     setBusy(true);
     try {
-      await api.register({ full_name: v.full_name.trim(), email: v.email.trim(), student_id: v.student_id.trim(), photo, tagline: v.tagline.trim() });
+      await api.checkSignupCode(codeSentTo, code);
+      await api.register({ full_name: v.full_name.trim(), email: codeSentTo, student_id: v.student_id.trim(), photo, tagline: v.tagline.trim(), code });
       setDone(true);
       // straight on into the ballroom; the QR pass lives under My Invitation
       window.setTimeout(() => nav('/entrance'), 1800);
     } catch (err) {
-      setError(friendly(err));
+      const raw = String((err as Error)?.message);
+      const left = raw.match(/CODE_WRONG:(\d+)/)?.[1];
+      setError(left ? `That code isn’t right. ${left} ${left === '1' ? 'try' : 'tries'} left.` : friendly(err));
+      if (raw.includes('CODE_EXPIRED')) setCode('');
       setBusy(false);
     }
   };
+
+  if (codeSentTo && !done)
+    return (
+      <form onSubmit={confirm} noValidate className="space-y-4">
+        <p className="font-serif text-[17px] leading-snug text-ink/75">
+          We sent a 6-digit code to <b className="font-medium text-ink">{codeSentTo}</b>. Type it here to finish registering. It works for 10 minutes. Check spam too.
+        </p>
+        <Field id="gl-code" label="6-digit code">
+          <input
+            id="gl-code"
+            inputMode="numeric"
+            autoComplete="one-time-code"
+            pattern="[0-9]*"
+            maxLength={6}
+            autoFocus
+            className={`${inputCls} text-center text-[22px] tracking-[0.5em]`}
+            value={code}
+            onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+            required
+          />
+        </Field>
+        {error && <Notice tone="error">{error}</Notice>}
+        <Button type="submit" busy={busy} className="w-full">
+          Confirm and register
+        </Button>
+        <div className="flex justify-between gap-3 text-[12px] uppercase tracking-[0.16em] text-ink/60">
+          <button type="button" className="min-h-[44px] underline underline-offset-4" onClick={() => { setCodeSentTo(null); setError(null); }}>
+            Edit my details
+          </button>
+          <button type="button" className="min-h-[44px] underline underline-offset-4 disabled:no-underline disabled:opacity-50" disabled={wait > 0 || busy} onClick={() => void sendCode()}>
+            {wait > 0 ? `Send again in ${wait}s` : 'Send again'}
+          </button>
+        </div>
+      </form>
+    );
 
   if (done)
     return (
@@ -171,11 +267,11 @@ function Form() {
       <Field id="gl-full_name" label="Full name" error={show('full_name')}>
         <input ref={first} id="gl-full_name" className={inputCls} value={v.full_name} onChange={set('full_name')} onBlur={blur('full_name')} autoComplete="name" required {...aria('full_name')} />
       </Field>
-      <Field id="gl-email" label="College email" error={show('email')}>
-        <input id="gl-email" type="email" inputMode="email" className={inputCls} value={v.email} onChange={set('email')} onBlur={blur('email')} autoComplete="email" required {...aria('email')} />
+      <Field id="gl-email" label="Email" hint="Use one you check: it’s how you get your pass back on a new phone." error={show('email')}>
+        <input id="gl-email" type="email" inputMode="email" className={inputCls} value={v.email} onChange={set('email')} onBlur={blur('email')} autoComplete="email" required {...aria('email', true)} />
       </Field>
-      <Field id="gl-student_id" label="USN" hint="Your University Seat Number, e.g. 1AB22CS045" error={show('student_id')}>
-        <input id="gl-student_id" className={inputCls} value={v.student_id} onChange={set('student_id')} onBlur={blur('student_id')} autoComplete="off" autoCapitalize="characters" placeholder="1AB22CS045" required {...aria('student_id')} />
+      <Field id="gl-student_id" label="USN" hint="Your University Seat Number, e.g. NNM23IS001" error={show('student_id')}>
+        <input id="gl-student_id" className={inputCls} value={v.student_id} onChange={set('student_id')} onBlur={blur('student_id')} autoComplete="off" autoCapitalize="characters" placeholder="NNM23IS001" required {...aria('student_id')} />
       </Field>
       <Field id="gl-tagline" label="Yearbook tagline" hint="The line you want to be remembered by. Up to 120 characters." error={show('tagline')}>
         {/* two visible lines; the text wraps, and Enter doesn't add a third */}
@@ -193,7 +289,8 @@ function Form() {
           {...aria('tagline', true)}
         />
       </Field>
-      <Field id="gl-photo" label="Profile photo" error={photoErr} hint="A portrait for The Last Rewind yearbook. Max 8 MB.">
+      <Field id="gl-photo" label="Profile photo" error={photoErr} hint="Max 8 MB.">
+        <p className="-mt-0.5 text-[13px] font-semibold leading-snug text-ink">This same photo will be used for your page in The Last Rewind yearbook, so pick one you love.</p>
         <div className="flex items-center gap-3">
           {preview && <img src={preview} alt="Your chosen portrait" className="h-14 w-14 shrink-0 rounded-sm border border-ink/20 object-cover" />}
           <input
@@ -215,6 +312,7 @@ function Form() {
         <Button type="submit" busy={busy} className="w-full">
           Register
         </Button>
+        <p className="text-center text-[12px] text-ink/55">Next, we email you a 6-digit code to confirm it’s you.</p>
         <p className="flex gap-2 text-[12px] leading-snug text-ink/60">
           <svg viewBox="0 0 24 24" className="mt-0.5 h-4 w-4 shrink-0" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden>
             <path d="M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6z" />

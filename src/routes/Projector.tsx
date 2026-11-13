@@ -8,6 +8,7 @@ import { awards, useAwards } from '../lib/awards';
 import { store } from '../lib/store';
 import { POSES, rigSet, rigTo } from '../world/rig';
 import { liveMode } from '../lib/api';
+import { BASE } from '../lib/base';
 
 // Organizer screens get true live updates over websockets.
 liveMode.realtime = true;
@@ -112,7 +113,7 @@ function Corner() {
 }
 
 function Ambient({ subtitle }: { subtitle?: string }) {
-  const site = (import.meta.env.VITE_SITE_URL as string) || location.origin;
+  const site = (import.meta.env.VITE_SITE_URL as string) || location.origin + BASE.replace(/\/$/, '');
   return (
     <div className="flex h-full flex-col items-center justify-center text-center">
       <p className="font-sans text-sm uppercase tracking-[0.5em] text-champagne">Prom in Paris</p>
