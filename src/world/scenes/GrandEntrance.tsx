@@ -638,7 +638,8 @@ export default function GrandEntrance() {
       .then((list) => {
         if (!alive) return;
         const sorted = [...list].sort((a, b) => Number(b.featured) - Number(a.featured) || b.created_at.localeCompare(a.created_at));
-        setPhotos(sorted.slice(0, SLOTS.length).map((p) => ({ url: (high ? p.url : p.thumb) ?? p.url })));
+        // the full image on every device: a 420 px thumbnail stretched over a 3 m frame looked blurred
+        setPhotos(sorted.slice(0, SLOTS.length).map((p) => ({ url: p.url ?? p.thumb })));
       })
       .catch(() => alive && setPhotos([]));
     return () => {

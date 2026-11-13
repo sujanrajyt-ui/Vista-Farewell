@@ -2,7 +2,7 @@
 // Gilt frames (real batch photographs when the organizers have added them, Parisian
 // artwork otherwise), arched mirrors, sconces, dimensional gold lettering, engraved
 // inscriptions, rose arrangements and the Whisper Wall's notice board.
-import { useFrame } from '@react-three/fiber';
+import { useFrame, useThree } from '@react-three/fiber';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { FontLoader, type Font } from 'three/examples/jsm/loaders/FontLoader.js';
@@ -158,6 +158,10 @@ export function Frame({
 }) {
   const [photo, setPhoto] = useState<{ tex: THREE.Texture; aspect: number } | null>(null);
   const url = content.kind === 'photo' ? content.url : null;
+  // pictures hang on the side walls and are seen at a steep angle: the strongest texture
+  // filtering the device has keeps them sharp there (most do 16x)
+  const gl = useThree((s) => s.gl);
+  const aniso = Math.min(16, gl.capabilities.getMaxAnisotropy());
   useEffect(() => {
     if (!url) return;
     let alive = true;
@@ -168,7 +172,7 @@ export function Frame({
       (t) => {
         if (!alive) return t.dispose();
         t.colorSpace = THREE.SRGBColorSpace;
-        t.anisotropy = 4;
+        t.anisotropy = aniso;
         const img = t.image as HTMLImageElement;
         setPhoto({ tex: t, aspect: img.width / img.height });
       },
@@ -183,7 +187,7 @@ export function Frame({
 
   // artwork while a photo is loading or if it failed: never an empty frame
   const fallback = content.kind === 'art' ? content.name : 'nocturne';
-  const art = useMemo(() => (photo ? null : { tex: artworkTexture(fallback), aspect: artwork(fallback).aspect }), [photo, fallback]);
+  const art = useMemo(() => (photo ? null : { tex: artworkTexture(fallback, aniso), aspect: artwork(fallback).aspect }), [photo, fallback, aniso]);
   const pic = photo ?? art!;
   const w = Math.min(maxW, maxH * pic.aspect);
   const h = w / pic.aspect;
@@ -201,7 +205,9 @@ export function Frame({
       )}
       <mesh position={[0, 0, 0.02]}>
         <planeGeometry args={[w, h]} />
-        <meshStandardMaterial map={pic.tex} roughness={photo ? 0.42 : 0.6} metalness={0} />
+        {/* the picture itself skips the painted shading the rest of the room gets (it would
+            posterise and tint it): shown as it is, evenly lit as if by its picture lamp */}
+        <meshBasicMaterial map={pic.tex} color="#e6ddd2" />
       </mesh>
       <mesh geometry={geo} material={m.gilt} position={[0, 0, -0.01]} />
       {/* picture lamp */}

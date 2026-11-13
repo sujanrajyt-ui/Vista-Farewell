@@ -2,6 +2,7 @@
 // They hang only where no real batch photograph has been added yet. None of them
 // depicts a person, so nothing here can pass for a fake memory.
 import * as THREE from 'three';
+import { store } from '../lib/store';
 
 function rng(seed: number) {
   let s = seed >>> 0;
@@ -11,11 +12,18 @@ function rng(seed: number) {
   };
 }
 
+// Paintings are drawn in a 512-wide design space and rendered 1.5x larger on capable devices, so
+// they stay sharp up close; slow phones keep the original size to save memory.
+const SCALE = () => (store.get().quality === 'high' ? 1.5 : 1);
+
 function canvas(w: number, h: number) {
+  const s = SCALE();
   const c = document.createElement('canvas');
-  c.width = w;
-  c.height = h;
-  return [c, c.getContext('2d')!] as const;
+  c.width = Math.round(w * s);
+  c.height = Math.round(h * s);
+  const x = c.getContext('2d')!;
+  x.scale(s, s);
+  return [c, x] as const;
 }
 
 /** Oil-paint finish: brush-direction streaks, a warm varnish and a soft vignette. */
@@ -577,10 +585,10 @@ export function artwork(name: string): Artwork {
   return cache.get(name)!;
 }
 
-export function artworkTexture(name: string) {
+export function artworkTexture(name: string, anisotropy = 8) {
   const a = artwork(name);
   const t = new THREE.CanvasTexture(a.canvas);
   t.colorSpace = THREE.SRGBColorSpace;
-  t.anisotropy = 4;
+  t.anisotropy = anisotropy;
   return t;
 }
