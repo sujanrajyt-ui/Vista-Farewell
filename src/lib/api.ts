@@ -75,6 +75,22 @@ export interface HuntLeader {
   seconds: number;
 }
 
+export interface WordleState {
+  available: boolean;
+  phase: 'before' | 'on' | 'after';
+  number: number;
+  total: number;
+  guesses: { word: string; marks: string }[];
+  solved: boolean;
+  finished: boolean;
+  answer: string | null;
+  played: number;
+  won: number;
+}
+export interface WordleLeader { rank: number; name: string; solved: number; guesses: number }
+export interface HiddenState { found: string[]; total: number }
+export interface HiddenLeader { rank: number; name: string; found: number; finished_at: string | null }
+
 export interface MyProfile {
   photo_url: string | null;
   tagline: string | null;
@@ -193,6 +209,10 @@ const MESSAGES: Record<string, string> = {
   NOT_AUTHORIZED: 'Organizer access only.',
   GUEST_NOT_FOUND: 'No guest with that code.',
   NOTHING_TO_CHANGE: 'Nothing changed yet.',
+  WORDLE_DONE: 'You have finished today’s word. A new one comes at midnight.',
+  WORDLE_FIVE_LETTERS: 'Guesses are five letters.',
+  WORDLE_CLOSED: 'There’s no word today.',
+  HIDDEN_UNKNOWN: 'That isn’t one of the hidden things.',
   ROUND_EXPIRED: 'That round ran out before it reached us. Try another one.',
   ROUND_FINISHED: 'That round is already scored.',
   ROUND_INVALID: 'That round could not be scored. Try another one.',
@@ -427,6 +447,14 @@ export const api = {
   huntStart: (section: string | null) => rpc<HuntRound>('word_hunt_start', { p_token: requireToken(), p_section: section }),
   huntFinish: (round_id: string, found: string[]) => rpc<HuntResult>('word_hunt_finish', { p_token: requireToken(), p_round: round_id, p_found: found }),
   huntLeaders: () => rpc<HuntLeader[]>('word_hunt_leaderboard'),
+
+  // ── Farewell Wordle and Hidden in Paris
+  wordleState: () => rpc<WordleState>('wordle_state', { p_token: requireToken() }),
+  wordleGuess: (guess: string) => rpc<WordleState>('wordle_guess', { p_token: requireToken(), p_guess: guess }),
+  wordleLeaders: () => rpc<WordleLeader[]>('wordle_leaderboard'),
+  hiddenMine: () => rpc<HiddenState>('hidden_mine', { p_token: requireToken() }),
+  hiddenFind: (item: string) => rpc<HiddenState>('hidden_find', { p_token: requireToken(), p_item: item }),
+  hiddenLeaders: () => rpc<HiddenLeader[]>('hidden_leaderboard'),
   huntCollectors: () => rpc<HuntCollector[]>('word_hunt_collectors'),
   huntMe: () => rpc<HuntMe>('word_hunt_me', { p_token: requireToken() }),
 

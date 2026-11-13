@@ -10,6 +10,7 @@ import { preloadTower } from './parts/EiffelTower';
 import { installAnimeStyle } from './anime';
 import { loadBaked } from './parts/Baked';
 import { stripBase } from '../lib/base';
+import { HiddenItems } from './parts/HiddenItems';
 
 // The tower is the first thing a guest should see: fetch it (and the street) the moment the engine loads.
 installAnimeStyle(store.get().quality !== 'high');
@@ -282,6 +283,7 @@ export default function WorldCanvas() {
       <CameraRig />
       {!high && <PhoneBudget />}
       <SceneSwitch />
+      <HiddenItems />
     </Canvas>
   );
 }

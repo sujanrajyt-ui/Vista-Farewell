@@ -57,6 +57,8 @@ interface State {
   streetReady: boolean;
   /** Register is shown over the street (a guest who hasn't registered never waits for the hall to load) */
   overStreet: boolean;
+  /** Hidden in Paris: the keys this guest has found (null until loaded) */
+  hiddenFound: string[] | null;
 }
 
 const prefersReduced =
@@ -86,6 +88,7 @@ function webglAvailable() {
 let state: State = {
   scene: 'street',
   overStreet: false,
+  hiddenFound: null,
   travelling: false,
   veil: 0,
   invitationOpen: false,
@@ -132,4 +135,5 @@ export function useStore<T>(sel: (s: State) => T): T {
 }
 
 /** Navigation handle registered by the Experience shell (usable from inside the Canvas). */
-export const navRef: { go: (l: Location) => void; notify: (message: string) => void } = { go: () => {}, notify: () => {} };
+/** Set by the Experience: move between rooms, show a notice, or open a page such as /wordle (no reload). */
+export const navRef: { go: (l: Location) => void; notify: (message: string) => void; open: (path: string) => void } = { go: () => {}, notify: () => {}, open: () => {} };

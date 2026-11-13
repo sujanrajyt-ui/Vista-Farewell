@@ -1,6 +1,7 @@
 import { Html } from '@react-three/drei';
+import { GAMES } from '../../lib/games';
 import { useFrame } from '@react-three/fiber';
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { velvet, walnut } from '../textures';
 import { chime } from '../../lib/audio';
@@ -50,6 +51,50 @@ export function Plaque({ position, fr, en, onSelect, distanceFactor = 8 }: { pos
         <span className="block font-display text-[15px] uppercase tracking-[0.18em] text-ivory">{fr}</span>
         <span className="mt-0.5 block font-serif text-[14px] italic text-champagne">{en}</span>
       </button>
+    </Html>
+  );
+}
+
+
+/** The Games plaque, the Register plaque's twin on the right of the vestibule. Tapping it (or the
+ *  games table under it) opens the three games upward, clear of the room buttons below. */
+export const GAMES_TOGGLE = 'lw-games-toggle';
+export function GamesPlaque({ position, onOpen, distanceFactor = 8 }: { position: [number, number, number]; onOpen: (path: string) => void; distanceFactor?: number }) {
+  const visible = useStore((s) => s.scene === 'entrance');
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    const t = () => setOpen((o) => !o);
+    window.addEventListener(GAMES_TOGGLE, t);
+    return () => window.removeEventListener(GAMES_TOGGLE, t);
+  }, []);
+  if (!visible) return null;
+  return (
+    <Html position={position} center distanceFactor={distanceFactor} zIndexRange={[20, 0]}>
+      <div className="relative">
+        {open && (
+          <div className="absolute bottom-full left-1/2 mb-1.5 grid w-[250px] -translate-x-1/2 gap-1 border border-champagne/70 bg-[#1b0d12]/90 p-1.5 shadow-[0_10px_30px_rgba(0,0,0,0.6)]">
+            {GAMES.map((g) => (
+              <button
+                key={g.path}
+                onClick={() => onOpen(g.path)}
+                className="flex items-center justify-between gap-3 whitespace-nowrap border border-champagne/25 px-3 py-1.5 text-left transition-colors hover:border-champagne hover:bg-[#3a0f19]/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-champagne"
+              >
+                <span className="font-serif text-[14px] text-ivory">{g.title}</span>
+                <span className="text-[10px] uppercase tracking-[0.14em] text-champagne/75">{g.note}</span>
+              </button>
+            ))}
+          </div>
+        )}
+        <button
+          onClick={() => setOpen((o) => !o)}
+          aria-expanded={open}
+          className="group block min-w-[220px] select-none border border-champagne/70 bg-[#1b0d12]/85 px-5 py-2.5 text-center shadow-[0_10px_30px_rgba(0,0,0,0.6)] transition-all duration-300 hover:-translate-y-0.5 hover:border-champagne hover:bg-[#3a0f19]/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-champagne"
+          style={{ boxShadow: 'inset 0 0 0 3px rgba(17,21,34,.5), inset 0 0 0 4px rgba(201,166,107,.35)' }}
+        >
+          <span className="block font-display text-[15px] uppercase tracking-[0.18em] text-ivory">Games</span>
+          <span className="mt-0.5 block font-serif text-[14px] italic text-champagne">{open ? 'Pick one to play' : 'Play before the big night'}</span>
+        </button>
+      </div>
     </Html>
   );
 }

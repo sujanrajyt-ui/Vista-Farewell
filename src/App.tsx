@@ -9,6 +9,8 @@ const Projector = lazy(() => import('./routes/Projector'));
 const Pass = lazy(() => import('./routes/Pass'));
 const Hunt = lazy(() => import('./routes/Hunt'));
 const Profile = lazy(() => import('./routes/Profile'));
+const Wordle = lazy(() => import('./routes/Wordle'));
+const Hidden = lazy(() => import('./routes/Hidden'));
 
 export default function App() {
   return (
@@ -18,6 +20,8 @@ export default function App() {
         <Route path="/projector" element={<Projector />} />
         <Route path="/pass" element={<Pass />} />
         <Route path="/profile" element={<Profile />} />
+        <Route path="/wordle" element={<Wordle />} />
+        <Route path="/hidden" element={<Hidden />} />
         <Route path="/batchmate-hunt" element={<Hunt />} />
         <Route path="*" element={<Experience />} />
       </Routes>

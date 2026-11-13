@@ -4,18 +4,19 @@ import { useNavigate } from 'react-router-dom';
 import { useStore, type Location } from '../../lib/store';
 import { api } from '../../lib/api';
 import { openYearbook } from '../../lib/gate';
+import { GAMES } from '../../lib/games';
 
-const DOORS: { loc?: Location; yearbook?: boolean; path?: string; fr: string; en: string; key: string }[] = [
+const DOORS: { loc?: Location; yearbook?: boolean; games?: boolean; fr: string; en: string; key: string }[] = [
   { loc: 'guestlist', fr: 'Register', en: 'Get a pass', key: '1' },
   { loc: 'whispers', fr: 'Whispers', en: 'The wall', key: '2' },
   { loc: 'ballroom', fr: 'Ballroom', en: 'Awards', key: '3' },
   { yearbook: true, fr: 'Yearbook', en: 'Last Rewind', key: '4' },
-  { path: '/batchmate-hunt', fr: 'Hunt', en: 'Name game', key: '5' },
+  { games: true, fr: 'Games', en: '3 to play', key: '5' },
 ];
 
-const openDoor = (d: (typeof DOORS)[number], go: (l: Location) => void, nav: (p: string) => void) => {
+const openDoor = (d: (typeof DOORS)[number], go: (l: Location) => void, toggleGames: () => void) => {
   if (d.yearbook) void openYearbook();
-  else if (d.path) nav(d.path);
+  else if (d.games) toggleGames();
   else go(d.loc!);
 };
 
@@ -23,17 +24,20 @@ export default function Entrance({ go }: { go: (l: Location) => void }) {
   const fast = useStore((st) => st.quality) !== 'high';
   const nav = useNavigate();
   const [stats, setStats] = useState<{ registered: number; arrived: number } | null>(null);
+  const [games, setGames] = useState(false);
+  const toggleGames = () => setGames((g) => !g);
   useEffect(() => {
     api.stats().then(setStats).catch(() => setStats(null));
     const k = (e: KeyboardEvent) => {
       const tag = (e.target as HTMLElement)?.tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA') return;
       const d = DOORS.find((d) => d.key === e.key);
-      if (d) openDoor(d, go, nav);
+      if (d) openDoor(d, go, toggleGames);
+      if (e.key === 'Escape') setGames(false);
     };
     window.addEventListener('keydown', k);
     return () => window.removeEventListener('keydown', k);
-  }, [go, nav]);
+  }, [go]);
 
   return (
     <div className="pointer-events-none relative h-full">
@@ -58,11 +62,30 @@ export default function Entrance({ go }: { go: (l: Location) => void }) {
             {stats.arrived} of {stats.registered} guests have arrived
           </p>
         )}
+        {/* the fifth door's choices, opening upward over its corner */}
+        {games && (
+          <div className="relative mx-auto max-w-3xl">
+            <div className="absolute bottom-2 right-0 z-20 grid w-[min(270px,calc(100vw-24px))] gap-1 border border-champagne/60 bg-[#140c10]/95 p-1.5 shadow-[0_10px_30px_rgba(0,0,0,0.6)]" role="menu" aria-label="Games">
+              {GAMES.map((g) => (
+                <button
+                  key={g.path}
+                  role="menuitem"
+                  onClick={() => nav(g.path)}
+                  className="flex min-h-[46px] items-center justify-between gap-3 whitespace-nowrap border border-champagne/25 px-3 text-left transition-colors hover:border-champagne hover:bg-[#3a0f19]/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-champagne"
+                >
+                  <span className="font-serif text-[16px] text-ivory">{g.title}</span>
+                  <span className="text-[10px] uppercase tracking-[0.14em] text-champagne/75">{g.note}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
         <ul className="mx-auto grid max-w-3xl grid-cols-5 gap-px border border-champagne/30 bg-champagne/30">
           {DOORS.map((d) => (
             <li key={d.key} className="min-w-0">
               <button
-                onClick={() => openDoor(d, go, nav)}
+                onClick={() => openDoor(d, go, toggleGames)}
+                aria-expanded={d.games ? games : undefined}
                 className="group flex h-full min-h-[60px] w-full flex-col items-center justify-center bg-[#140c10]/85 px-1 py-2 text-center sm:px-3 sm:py-3 transition-colors hover:bg-[#3a0f19]/90 focus-visible:bg-[#3a0f19] focus-visible:outline-none"
               >
                 <span className="hidden font-display text-[10px] text-champagne/60 sm:block">{d.key}</span>

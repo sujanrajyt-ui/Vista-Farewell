@@ -10,7 +10,7 @@ import * as THREE from 'three';
 import { Candle, Halo, Petals } from '../parts/Atmosphere';
 import { CrystalChandelier } from '../parts/CrystalChandelier';
 import { BallroomDoorway, DOORWAY } from '../parts/BallroomDoorway';
-import { Curtain, GrandDoor, Plaque } from '../parts/Furnishings';
+import { Curtain, GAMES_TOGGLE, GamesPlaque, GrandDoor, Plaque } from '../parts/Furnishings';
 import { CandleCluster, FarewellLettering, Frame, Inscription, Mirror, NewelLamp, PanelMoulding, Pilaster, RoseArrangement, Sconce, WhisperBoard, YearbookBoard, mats, type BoardNote, type FrameContent } from '../parts/Gallery';
 import { MergeStatic } from '../parts/MergeStatic';
 import { PaperStarStrings, RibbonSwags } from '../parts/Moodboard';
@@ -343,6 +343,87 @@ function GuestLectern() {
         </mesh>
       </group>
       <Candle position={[0.32, 1.17, -0.18]} height={0.16} intensity={2.2} />
+    </group>
+  );
+}
+
+/** The souvenir table: the guest lectern's twin on the right, with a chessboard, dice, a little Eiffel
+ *  Tower and a snow globe. Tapping it opens the three games (see GamesPlaque).
+ *  No candle here on purpose: one more light would recompile every material on phones. */
+function GamesTable({ onTap }: { onTap: () => void }) {
+  const board = useMemo(() => {
+    const c = document.createElement('canvas');
+    c.width = c.height = 256;
+    const g = c.getContext('2d')!;
+    for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) {
+      g.fillStyle = (x + y) % 2 ? '#5e1420' : '#efe2c8';
+      g.fillRect(x * 32, y * 32, 32, 32);
+    }
+    const t = new THREE.CanvasTexture(c);
+    t.colorSpace = THREE.SRGBColorSpace;
+    return t;
+  }, []);
+  return (
+    <group
+      position={[4.6, 0, 1.6]}
+      rotation={[0, -0.5, 0]}
+      onClick={(e) => {
+        e.stopPropagation();
+        onTap();
+      }}
+      onPointerOver={() => (document.body.style.cursor = 'pointer')}
+      onPointerOut={() => (document.body.style.cursor = '')}
+    >
+      <mesh position={[0, 0.55, 0]} castShadow>
+        <boxGeometry args={[0.55, 1.1, 0.42]} />
+        <meshStandardMaterial map={walnut()} color="#6a3d26" roughness={0.35} />
+      </mesh>
+      <mesh position={[0, 1.125, 0]}>
+        <boxGeometry args={[0.8, 0.05, 0.6]} />
+        <meshStandardMaterial map={walnut()} color="#5a3220" roughness={0.3} />
+      </mesh>
+      <mesh position={[-0.06, 1.155, 0.02]} rotation={[-Math.PI / 2, 0, 0.12]}>
+        <planeGeometry args={[0.42, 0.42]} />
+        <meshStandardMaterial map={board} roughness={0.5} />
+      </mesh>
+      {[
+        [0.27, 0.2, 0.4],
+        [0.33, 0.08, 1.1],
+      ].map(([x, z, r], i) => (
+        <mesh key={i} position={[x, 1.185, z]} rotation={[0, r, 0]}>
+          <boxGeometry args={[0.06, 0.06, 0.06]} />
+          <meshStandardMaterial color="#f3ebdd" roughness={0.4} />
+        </mesh>
+      ))}
+      {/* souvenirs: a little gilded Eiffel Tower and a Paris snow globe */}
+      <group position={[0.25, 1.15, -0.17]}>
+        <mesh position={[0, 0.02, 0]}>
+          <boxGeometry args={[0.1, 0.04, 0.1]} />
+          <meshStandardMaterial color="#2a1a14" roughness={0.5} />
+        </mesh>
+        <mesh position={[0, 0.17, 0]} rotation={[0, Math.PI / 4, 0]}>
+          <coneGeometry args={[0.055, 0.28, 4]} />
+          <meshStandardMaterial color="#d8b25c" metalness={0.8} roughness={0.28} />
+        </mesh>
+        <mesh position={[0, 0.33, 0]}>
+          <cylinderGeometry args={[0.004, 0.006, 0.06, 6]} />
+          <meshStandardMaterial color="#d8b25c" metalness={0.8} roughness={0.28} />
+        </mesh>
+      </group>
+      <group position={[-0.28, 1.15, -0.2]}>
+        <mesh position={[0, 0.025, 0]}>
+          <cylinderGeometry args={[0.06, 0.07, 0.05, 20]} />
+          <meshStandardMaterial map={walnut()} color="#5a3220" roughness={0.35} />
+        </mesh>
+        <mesh position={[0, 0.06, 0]}>
+          <cylinderGeometry args={[0.035, 0.05, 0.03, 12]} />
+          <meshStandardMaterial color="#efe2c8" roughness={0.6} />
+        </mesh>
+        <mesh position={[0, 0.115, 0]}>
+          <sphereGeometry args={[0.07, 20, 14]} />
+          <meshStandardMaterial color="#cfe0f0" transparent opacity={0.28} roughness={0.05} metalness={0.1} depthWrite={false} />
+        </mesh>
+      </group>
     </group>
   );
 }
@@ -817,6 +898,9 @@ export default function GrandEntrance() {
         <GuestLectern />
       </group>
       <Plaque position={[-4.6, 2.35, 1.6]} fr="Register" en="Get your invitation pass" onSelect={() => go('guestlist')} distanceFactor={7} />
+      {/* its twin on the right: the games to play before the night */}
+      <GamesTable onTap={() => window.dispatchEvent(new Event(GAMES_TOGGLE))} />
+      <GamesPlaque position={[4.6, 2.35, 1.6]} onOpen={(path) => navRef.open(path)} distanceFactor={7} />
 
       {/* one extraordinary chandelier, hung from a ceiling rose */}
       <mesh position={[0, CEIL - 0.05, -7]} material={m.paint}>

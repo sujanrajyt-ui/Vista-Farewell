@@ -124,6 +124,7 @@ export default function Experience() {
 
   navRef.go = go;
   navRef.notify = setNotice;
+  navRef.open = (path: string) => nav(path);
   const Overlay = overlays[scene];
 
   return (
