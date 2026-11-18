@@ -6,6 +6,7 @@ import { Haussmann } from '../parts/Haussmann';
 import { MergeStatic } from '../parts/MergeStatic';
 import { EiffelTower } from '../parts/EiffelTower';
 import { SkyLettering } from '../parts/SkyLettering';
+import { PoleStar } from '../parts/PoleStar';
 import { RedCarpet } from '../parts/RedCarpet';
 import { Baked, loadBaked } from '../parts/Baked';
 import { sceneLoaders } from '../registry';
@@ -697,6 +698,8 @@ export default function ParisStreet() {
       </group>
       {/* FAREWELL, in big letters of light stacked down the sky above the tower: there for anyone who looks up */}
       <SkyLettering text="FAREWELL" position={[-16, 262, -430]} height={250} faces={[0, 1.5, 8.5]} />
+      {/* one bright star with the guest's own name: everyone sees only their own */}
+      <PoleStar />
 
       <RoadGold />
       {/* the red-carpet arrival: from the invitation down the middle of the street toward the tower */}

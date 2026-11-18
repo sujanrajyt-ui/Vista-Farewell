@@ -55,7 +55,7 @@ export function MyProfile({ heading = 'Your profile' }: { heading?: string }) {
     const t = tagline.trim();
     const taglineChanged = t !== (profile?.tagline ?? '').trim();
     if (!photo && !taglineChanged) return setError('Nothing changed yet.');
-    if (taglineChanged && t.length < 2) return setError('Please write your yearbook tagline.');
+    if (taglineChanged && t.length === 1) return setError('A tagline needs at least two characters, or leave it empty.');
     setBusy(true);
     setError(null);
     try {
@@ -106,7 +106,7 @@ export function MyProfile({ heading = 'Your profile' }: { heading?: string }) {
             </label>
           </div>
           <label className="block">
-            <span className="mb-1 block text-[13px] text-ivory/80">Yearbook tagline ({tagline.length}/120)</span>
+            <span className="mb-1 block text-[13px] text-ivory/80">Yearbook tagline, optional ({tagline.length}/120)</span>
             <textarea className={`${field} min-h-[72px] resize-none`} maxLength={120} value={tagline} onChange={(e) => setTagline(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && e.preventDefault()} />
           </label>
           <p className="text-[12px] leading-snug text-ivory/55">Changes go back to an organizer for approval before they appear in the yearbook.</p>

@@ -22,7 +22,8 @@ function validate(v: Values): Errors {
   if (v.full_name.trim().length < 2) e.full_name = 'Please write your full name.';
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v.email.trim())) e.email = 'Please use a valid email address.';
   if (!/^NNM?\d{2}[A-Z]{2,4}\d{2,3}$/.test(v.student_id.replace(/\s+/g, '').toUpperCase())) e.student_id = 'Please enter your full USN, e.g. NNM23IS001.';
-  if (v.tagline.trim().length < 2) e.tagline = 'Please write your yearbook tagline.';
+  // the tagline is optional; if written, at least two characters
+  if (v.tagline.trim().length === 1) e.tagline = 'A tagline needs at least two characters, or leave it empty.';
   return e;
 }
 
@@ -190,7 +191,7 @@ function Form() {
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
-    setTouched({ full_name: true, email: true, student_id: true, tagline: true });
+    setTouched({ full_name: true, email: true, student_id: true, tagline: true }); // tagline only errors if 1 character
     if (!photo) setPhotoErr('Please add your profile photo.');
     if (Object.keys(errs).length || !photo) return;
     await sendCode();
@@ -273,7 +274,7 @@ function Form() {
       <Field id="gl-student_id" label="USN" hint="Your University Seat Number, e.g. NNM23IS001" error={show('student_id')}>
         <input id="gl-student_id" className={inputCls} value={v.student_id} onChange={set('student_id')} onBlur={blur('student_id')} autoComplete="off" autoCapitalize="characters" placeholder="NNM23IS001" required {...aria('student_id')} />
       </Field>
-      <Field id="gl-tagline" label="Yearbook tagline" hint="The line you want to be remembered by. Up to 120 characters." error={show('tagline')}>
+      <Field id="gl-tagline" label="Yearbook tagline (optional)" hint="The line you want to be remembered by. Up to 120 characters. You can add it later in My Profile." error={show('tagline')}>
         {/* two visible lines; the text wraps, and Enter doesn't add a third */}
         <textarea
           id="gl-tagline"
@@ -285,7 +286,6 @@ function Form() {
           onKeyDown={(e) => e.key === 'Enter' && e.preventDefault()}
           maxLength={120}
           autoComplete="off"
-          required
           {...aria('tagline', true)}
         />
       </Field>

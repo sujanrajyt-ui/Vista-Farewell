@@ -58,7 +58,7 @@ export function ProfileEditor({ guest, onClose, onSaved }: { guest: ProfileTarge
     const t = tagline.trim();
     const taglineChanged = t !== (guest.tagline ?? '').trim();
     if (!photo && !taglineChanged) return setError('Nothing changed yet.');
-    if (taglineChanged && t.length < 2) return setError('The tagline needs at least 2 characters.');
+    if (taglineChanged && t.length === 1) return setError('A tagline needs at least 2 characters (or empty to clear it).');
     setBusy(true);
     setError(null);
     try {
