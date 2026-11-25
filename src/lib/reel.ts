@@ -1,6 +1,6 @@
 // The Last Rewind's reel photos (film strip and Polaroids), managed by organizers.
 // Guests read them on the yearbook site through the reel_feed view once the yearbook is open;
-// see supabase/migrations/20261125000026_reel_photos.sql.
+// see supabase/migrations/20261125000046_reel_photos.sql.
 import { supabase } from './supabase';
 
 export const REEL_MAX = 70;
