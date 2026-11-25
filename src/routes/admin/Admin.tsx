@@ -16,6 +16,7 @@ import { Announcements } from './Announcements';
 import { Projector } from './Projector';
 import { BackgroundMusic } from './BackgroundMusic';
 import { Photos } from './Photos';
+import { ReelPhotos } from './ReelPhotos';
 import './admin.css';
 import { liveMode } from '../../lib/api';
 
@@ -71,6 +72,7 @@ function Shell({ session }: { session: Session }) {
     { to: 'guests', label: 'Guests', fr: 'Guests' },
     { to: 'whispers', label: 'Whispers', fr: 'Whispers', badge: s?.pendingWhispers },
     { to: 'yearbook', label: 'Yearbook', fr: 'The Last Rewind approvals', badge: s?.pendingYearbook },
+    { to: 'reel', label: 'Reel photos', fr: 'The Last Rewind reel' },
     { to: 'awards', label: 'Awards', fr: 'Awards' },
     { to: 'photos', label: 'Gallery photos', fr: 'Vestibule frames' },
     { to: 'music', label: 'Site music', fr: 'Music' },
@@ -142,6 +144,7 @@ function Shell({ session }: { session: Session }) {
           <Route path="whispers" element={<Whispers />} />
           <Route path="yearbook" element={<Yearbook />} />
           <Route path="awards" element={<Awards />} />
+          <Route path="reel" element={<ReelPhotos />} />
           <Route path="photos" element={<Photos />} />
           <Route path="music" element={<BackgroundMusic />} />
           <Route path="announcements" element={<Announcements />} />

@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { listYearbook, setYearbookStatus, type ModStatus } from '../../lib/adminApi';
 import { Empty, ErrorBox, PageHeader, Spinner, Tabs, fmtTime, useLoad, useToast } from './ui';
 import { YEARBOOK_URL } from '../../config';
+import { reelForPreview } from '../../lib/reel';
 import { ProfileEditor, type ProfileTarget } from './ProfileEditor';
 
 export function Yearbook() {
@@ -28,10 +29,15 @@ export function Yearbook() {
     const entries = (list.data ?? [])
       .filter((r) => r.status !== 'rejected')
       .map((r) => ({ usn: r.student_id.toUpperCase(), tagline: r.quote ?? '', photo: r.photo_url ?? '', status: r.status }));
+    // The uploaded reel photos too (Reel photos page), with links signed for this session.
+    // If they can't be loaded the preview still opens, with the yearbook's built-in reel.
+    const reel = reelForPreview().catch(() => undefined);
+    let sent = false;
     const onMessage = (e: MessageEvent) => {
-      if (e.origin !== target || e.source !== tab || e.data?.type !== 'lw-yearbook-preview-ready') return;
-      tab.postMessage({ type: 'lw-yearbook-preview', entries }, target);
+      if (sent || e.origin !== target || e.source !== tab || e.data?.type !== 'lw-yearbook-preview-ready') return;
+      sent = true;
       stop();
+      void reel.then((r) => tab.postMessage({ type: 'lw-yearbook-preview', entries, ...(r ? { reel: r } : {}) }, target));
     };
     const stop = () => window.removeEventListener('message', onMessage);
     window.addEventListener('message', onMessage);

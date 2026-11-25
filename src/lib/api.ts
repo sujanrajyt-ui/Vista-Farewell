@@ -207,6 +207,7 @@ const MESSAGES: Record<string, string> = {
   ALREADY_VOTED: 'You have already cast your ballot here.',
   URL_INVALID: 'Song links must be YouTube or Spotify links.',
   NOT_AUTHORIZED: 'Organizer access only.',
+  REEL_FULL: 'The reel already holds 70 photos. Delete one to make room for another.',
   GUEST_NOT_FOUND: 'No guest with that code.',
   NOTHING_TO_CHANGE: 'Nothing changed yet.',
   WORDLE_DONE: 'You have finished today’s word. A new one comes at midnight.',
