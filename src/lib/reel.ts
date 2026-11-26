@@ -2,8 +2,11 @@
 // Guests read them on the yearbook site through the reel_feed view once the yearbook is open;
 // see supabase/migrations/20261125000046_reel_photos.sql.
 import { supabase } from './supabase';
+import { asset } from './base';
 
 export const REEL_MAX = 70;
+/** How many photos the yearbook shipped with (public/reel-import, copied from its data/reel.json). */
+export const YEARBOOK_REEL_COUNT = 24;
 export const REEL_CAPTION_MAX = 80;
 const BUCKET = 'reel';
 
@@ -177,3 +180,23 @@ export async function deleteReelPhotos(list: Pick<ReelPhoto, 'id' | 'photo_path'
 }
 
 export const deleteReelPhoto = (p: Pick<ReelPhoto, 'id' | 'photo_path' | 'thumb_path'>) => deleteReelPhotos([p]);
+
+/**
+ * Copies the yearbook's original reel (the 24 photos it shipped with, kept in public/reel-import
+ * because the yearbook site doesn't allow cross-site reads) into the uploader, in the same order,
+ * so organizers can reorder or remove them like any other photo.
+ */
+export async function importYearbookReel(onProgress: (done: number, total: number) => void) {
+  const res = await fetch(asset('reel-import/manifest.json'), { cache: 'no-cache' });
+  if (!res.ok) throw new Error('The original reel photos could not be loaded.');
+  const list = (await res.json()) as { file: string; caption: string }[];
+  let done = 0;
+  onProgress(0, list.length);
+  for (const item of list) {
+    const r = await fetch(asset(`reel-import/${item.file}`));
+    if (!r.ok) throw new Error(`Could not load ${item.file} from the original reel.`);
+    await addReelPhoto(new File([await r.blob()], item.file, { type: 'image/jpeg' }), item.caption);
+    onProgress(++done, list.length);
+  }
+  return done;
+}

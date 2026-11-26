@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { REEL_CAPTION_MAX, REEL_MAX, addReelPhoto, deleteReelPhoto, deleteReelPhotos, listReel, reorderReel, setReelCaption, type ReelPhoto } from '../../lib/reel';
+import { REEL_CAPTION_MAX, REEL_MAX, YEARBOOK_REEL_COUNT, addReelPhoto, importYearbookReel, deleteReelPhoto, deleteReelPhotos, listReel, reorderReel, setReelCaption, type ReelPhoto } from '../../lib/reel';
 import { ConfirmDialog, Empty, ErrorBox, PageHeader, Spinner, useLoad, useToast, type ConfirmState } from './ui';
 
 /** The Last Rewind's reel: the film strip and Polaroids that scroll past on the yearbook site. */
@@ -35,6 +35,31 @@ export function ReelPhotos() {
     });
   }
 
+  const [importing, setImporting] = useState<string | null>(null);
+  const roomForOriginals = rows.length + YEARBOOK_REEL_COUNT <= REEL_MAX;
+
+  async function runImport() {
+    try {
+      const n = await importYearbookReel((done, total) => setImporting(`Bringing in ${done + 1 > total ? total : done + 1} of ${total}…`));
+      toast.ok(`The yearbook's ${n} original photos are in the reel`);
+    } catch (e) {
+      toast.err(e);
+    } finally {
+      setImporting(null);
+      await list.reload();
+    }
+  }
+
+  function importOriginals() {
+    if (rows.length === 0) return void runImport();
+    setConfirm({
+      title: `Add the original ${YEARBOOK_REEL_COUNT} photos`,
+      body: `This adds the yearbook's original ${YEARBOOK_REEL_COUNT} reel photos after the ${rows.length} already here. If you brought them in before, they'll appear twice.`,
+      confirmLabel: 'Add them',
+      onConfirm: () => void runImport(),
+    });
+  }
+
   async function move(from: number, to: number) {
     if (to < 0 || to >= rows.length || from === to) return;
     const next = rows.slice();
@@ -60,9 +85,27 @@ export function ReelPhotos() {
         </button>
       </PageHeader>
       <ReelUpload count={list.data ? rows.length : null} onDone={() => void list.reload()} />
+      {list.data && (
+        <section className="mb-6 rounded-sm border border-ivory/10 bg-charcoal/60 p-4">
+          <h2 className="font-display text-lg">The yearbook's original {YEARBOOK_REEL_COUNT} photos</h2>
+          <p className="mt-1 text-sm text-ivory/60">
+            {rows.length === 0
+              ? `The yearbook still shows the ${YEARBOOK_REEL_COUNT} photos it was built with. Bring them in here to reorder, caption or remove any of them. Once the reel below has photos, the yearbook shows only these.`
+              : `To keep some of the ${YEARBOOK_REEL_COUNT} photos the yearbook was built with, bring them in and remove the ones you don't want.`}
+          </p>
+          <div className="mt-3 flex flex-wrap items-center gap-3">
+            <button className={rows.length === 0 ? 'btn-solid' : 'btn'} disabled={!!importing || !roomForOriginals} onClick={importOriginals}>
+              {importing ?? `Bring in the original ${YEARBOOK_REEL_COUNT}`}
+            </button>
+            {!roomForOriginals && (
+              <span className="text-sm text-ivory/60">There isn't room: the reel holds {REEL_MAX} and has {rows.length}. Remove {rows.length + YEARBOOK_REEL_COUNT - REEL_MAX} first.</span>
+            )}
+          </div>
+        </section>
+      )}
       {list.error && <ErrorBox message={list.error} onRetry={list.reload} />}
       {list.loading && !list.data && <Spinner />}
-      {list.data && rows.length === 0 && <Empty>No reel photos yet. Until there are some, the yearbook shows its own built-in reel.</Empty>}
+      {list.data && rows.length === 0 && <Empty>No reel photos here yet, so the yearbook shows its original {YEARBOOK_REEL_COUNT}.</Empty>}
       {rows.length > 0 && (
         <div className="mb-3 flex flex-wrap items-center gap-2">
           <button className="btn" onClick={() => setSelected(picked.length === rows.length ? new Set() : new Set(rows.map((r) => r.id)))}>
