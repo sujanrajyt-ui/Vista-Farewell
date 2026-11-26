@@ -883,8 +883,6 @@ export default function GrandEntrance() {
       ))}
 
       {/* ── THE WHISPER WALL: mounted on the landing wall right of the stairs, at eye height ── */}
-      {/* ── THE YEARBOOK: facing the Whisper Wall across the stairs ── */}
-      {fontsReady && <YearbookBoard position={[-(3.1 + (HW - 3.1) / 2), 1.85, LANDING + 0.02]} onOpen={() => void openYearbook()} />}
       {fontsReady && <WhisperBoard position={[3.1 + (HW - 3.1) / 2, 1.85, LANDING + 0.02]} notes={boardNotes} onOpen={() => go('whispers')} />}
 
       {/* guestbook lectern */}

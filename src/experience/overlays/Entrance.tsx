@@ -10,8 +10,7 @@ const DOORS: { loc?: Location; yearbook?: boolean; games?: boolean; fr: string; 
   { loc: 'guestlist', fr: 'Register', en: 'Get a pass', key: '1' },
   { loc: 'whispers', fr: 'Whispers', en: 'The wall', key: '2' },
   { loc: 'ballroom', fr: 'Ballroom', en: 'Awards', key: '3' },
-  { yearbook: true, fr: 'Yearbook', en: 'Last Rewind', key: '4' },
-  { games: true, fr: 'Games', en: '3 to play', key: '5' },
+  { games: true, fr: 'Games', en: '3 to play', key: '4' },
 ];
 
 const openDoor = (d: (typeof DOORS)[number], go: (l: Location) => void, toggleGames: () => void) => {
@@ -80,7 +79,7 @@ export default function Entrance({ go }: { go: (l: Location) => void }) {
             </div>
           </div>
         )}
-        <ul className="mx-auto grid max-w-3xl grid-cols-5 gap-px border border-champagne/30 bg-champagne/30">
+        <ul className="mx-auto grid max-w-3xl grid-cols-4 gap-px border border-champagne/30 bg-champagne/30">
           {DOORS.map((d) => (
             <li key={d.key} className="min-w-0">
               <button

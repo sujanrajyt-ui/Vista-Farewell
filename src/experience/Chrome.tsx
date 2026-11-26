@@ -44,7 +44,6 @@ export function destinations(registered: boolean): Destination[] {
     registered ? { key: 'profile', href: '/profile', title: 'My Profile', fr: 'My Profile', note: 'Your photo and yearbook tagline · change them', num: 'IV' } : null,
     { key: 'whispers', loc: 'whispers', title: 'The Whisper Wall', fr: 'The Whisper Wall', note: 'Read anonymous notes · leave your own', num: 'IV' },
     { key: 'ballroom', loc: 'ballroom', title: 'The Grand Ball', fr: 'The Grand Ballroom', note: 'Vote in the Grand Ball Awards', num: 'V' },
-    { key: 'yearbook', yearbook: true, title: 'The Yearbook', fr: 'The Yearbook', note: 'The Last Rewind: our batch, page by page', num: 'VI' },
     { key: 'hunt', href: '/batchmate-hunt', title: 'Batchmate Hunt', fr: 'Batchmate Hunt', note: 'Find 10 classmates in 60 seconds · leaderboard', num: 'VII' },
     { key: 'wordle', href: '/wordle', title: 'Farewell Wordle', fr: 'Farewell Wordle', note: 'A college word a day until the farewell', num: 'VIII' },
     { key: 'hidden', href: '/hidden', title: 'Hidden in Paris', fr: 'Hidden in Paris', note: 'Ten things hidden in the street and the hall', num: 'IX' },
