@@ -7,6 +7,8 @@ import { LOCATION_NAMES, store, useStore, type Location } from '../lib/store';
 import { guestToken } from '../lib/api';
 import { needsRegistration, openYearbook } from '../lib/gate';
 import { asset } from "../lib/base";
+import { startMusic } from './BackgroundMusic';
+import { AFTERGLOW } from '../lib/afterglow';
 
 export function Monogram({ className = '' }: { className?: string }) {
   return (
@@ -32,23 +34,49 @@ export interface Destination {
   num: string;
 }
 
+/** After the night, the same map reads as a keepsake. */
+const AFTER_NOTES: Record<string, Partial<Destination>> = {
+  home: { note: 'The street where it all began' },
+  entrance: { note: 'Where we gathered, one last time' },
+  pass: { title: 'My Keepsake', note: 'Your invitation, kept as a souvenir' },
+  guestlist: { title: 'Sign in', fr: 'Sign in', note: 'Enter your email · receive a code' },
+  profile: { note: 'Your photo and yearbook tagline' },
+  whispers: { note: 'The notes we left each other' },
+  ballroom: { note: 'Where we danced the last waltz' },
+  hunt: { note: 'How many names do you still remember?' },
+  unofficial: { title: 'The Winners', fr: 'The Winners', note: 'Who took home the 2026 awards' },
+  wordle: { note: 'The college words, one more time' },
+  hidden: { note: 'Ten things still hidden in Paris' },
+  bingo: { note: 'The card we filled that day' },
+  capsule: { note: 'Sealed · arrives 28 November 2027' },
+  passport: { note: 'The stamps you collected' },
+};
+
 /** The public map of the evening, in the order a guest experiences it. */
-const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'];
+const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII', 'XIII', 'XIV'];
 export function destinations(registered: boolean): Destination[] {
   const list: (Destination | null)[] = [
     { key: 'home', loc: 'street', title: 'Home', fr: 'Farewell Street', note: 'The street where the invitation waits', num: 'I' },
     { key: 'entrance', loc: 'entrance', title: 'Grand Entrance', fr: 'The Grand Vestibule', note: 'Every door opens from here', num: 'II' },
     registered
       ? { key: 'pass', href: '/pass', title: 'My Invitation', fr: 'Arrival in Paris', note: 'Your QR pass — show it at the door', num: 'III' }
-      : { key: 'guestlist', loc: 'guestlist', title: 'Register', fr: 'Register', note: 'Register in a minute · get your QR pass', num: 'III' },
+      : AFTERGLOW
+        ? { key: 'guestlist', loc: 'guestlist', title: 'Sign in', fr: 'Sign in', note: 'Enter your email · receive a code', num: 'III' }
+        : { key: 'guestlist', loc: 'guestlist', title: 'Register', fr: 'Register', note: 'Register in a minute · get your QR pass', num: 'III' },
     registered ? { key: 'profile', href: '/profile', title: 'My Profile', fr: 'My Profile', note: 'Your photo and yearbook tagline · change them', num: 'IV' } : null,
     { key: 'whispers', loc: 'whispers', title: 'The Whisper Wall', fr: 'The Whisper Wall', note: 'Read anonymous notes · leave your own', num: 'IV' },
-    { key: 'ballroom', loc: 'ballroom', title: 'The Grand Ball', fr: 'The Grand Ballroom', note: 'Vote in the Grand Ball Awards', num: 'V' },
+    { key: 'ballroom', loc: 'ballroom', title: 'The Grand Ball', fr: 'The Grand Ballroom', note: 'Opens on the night · the award show plays here', num: 'V' },
     { key: 'hunt', href: '/batchmate-hunt', title: 'Batchmate Hunt', fr: 'Batchmate Hunt', note: 'Find 10 classmates in 60 seconds · leaderboard', num: 'VII' },
+    { key: 'unofficial', href: '/unofficial-awards', title: 'Awards', fr: 'The Awards', note: 'Nominate a batchmate for 11 cheeky awards', num: 'VIII' },
     { key: 'wordle', href: '/wordle', title: 'Farewell Wordle', fr: 'Farewell Wordle', note: 'A college word a day until the farewell', num: 'VIII' },
     { key: 'hidden', href: '/hidden', title: 'Hidden in Paris', fr: 'Hidden in Paris', note: 'Ten things hidden in the street and the hall', num: 'IX' },
+    { key: 'bingo', href: '/bingo', title: 'Farewell Bingo', fr: 'Farewell Bingo', note: 'Do it, snap it, tick it · fill all nine to win', num: 'X' },
+    { key: 'capsule', href: '/time-capsule', title: 'Time Capsule', fr: 'Time Capsule', note: 'A letter to yourself · arrives 28 Nov 2027', num: 'XI' },
+    registered ? { key: 'passport', href: '/passport', title: 'Paris Passport', fr: 'Paris Passport', note: 'Collect stamps · earn your badge', num: 'XII' } : null,
   ];
-  return list.filter((d): d is Destination => !!d).map((d, i) => ({ ...d, num: ROMAN[i] ?? d.num }));
+  return list
+    .filter((d): d is Destination => !!d)
+    .map((d, i) => ({ ...d, ...(AFTERGLOW ? AFTER_NOTES[d.key] : null), num: ROMAN[i] ?? d.num }));
 }
 
 function Icon({ d, className = 'h-5 w-5' }: { d: string; className?: string }) {
@@ -74,6 +102,17 @@ const I = {
 /** Top bar: brand + breadcrumb/back on the left, sound/settings/Menu on the right. */
 export function TopBar({ scene, onMenu, go }: { scene: Location; onMenu: () => void; go: (l: Location) => void }) {
   const sound = useStore((s) => s.sound);
+  // sound is on but the browser has not let the song start yet: the speaker's tap plays it
+  const waitingForTap = useStore((s) => s.sound && s.musicPresent && !s.musicStarted);
+  // phones: when the song starts, a note says to turn the volume up (a page can't set the phone's volume)
+  const musicStarted = useStore((s) => s.musicStarted);
+  const [volumeNote, setVolumeNote] = useState(false);
+  useEffect(() => {
+    if (!musicStarted || window.innerWidth >= 640) return;
+    setVolumeNote(true);
+    const t = window.setTimeout(() => setVolumeNote(false), 5000);
+    return () => clearTimeout(t);
+  }, [musicStarted]);
   const [settings, setSettings] = useState(false);
   const atHome = scene === 'street';
   // unregistered guests on Register go back to the street (the hall is behind registration)
@@ -126,14 +165,28 @@ export function TopBar({ scene, onMenu, go }: { scene: Location; onMenu: () => v
             className="mr-1 h-[20px] w-auto drop-shadow-[0_1px_6px_rgba(0,0,0,.7)] sm:mr-2 sm:h-[30px]"
           />
           <button
-            onClick={() => store.set({ sound: !sound })}
-            className="grid h-11 w-11 place-items-center rounded-sm text-ivory/80 hover:bg-white/5 hover:text-ivory"
+            onClick={() => (waitingForTap ? startMusic() : store.set({ sound: !sound }))}
+            className={`grid h-11 w-11 place-items-center rounded-sm text-ivory/80 hover:bg-white/5 hover:text-ivory${waitingForTap ? ' animate-pulse' : ''}`}
             aria-pressed={sound}
-            aria-label={sound ? 'Mute sound' : 'Turn sound on'}
-            title={sound ? 'Sound on' : 'Sound off'}
+            aria-label={waitingForTap ? 'Play music' : sound ? 'Mute sound' : 'Turn sound on'}
+            title={waitingForTap ? 'Tap to play music' : sound ? 'Sound on' : 'Sound off'}
           >
             <Icon d={sound ? I.soundOn : I.soundOff} />
           </button>
+          <AnimatePresence>
+            {volumeNote && (
+              <motion.p
+                key="volume-note"
+                role="status"
+                className="pointer-events-none fixed right-3 top-[64px] z-50 rounded-full border border-champagne/40 bg-midnight/85 px-3 py-1.5 font-sans text-[11px] tracking-[0.06em] text-champagne backdrop-blur-sm"
+                initial={{ opacity: 0, y: -6 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -6 }}
+              >
+                Music is on · turn your volume up
+              </motion.p>
+            )}
+          </AnimatePresence>
           <button onClick={() => setSettings((s) => !s)} className="hidden h-11 w-11 place-items-center rounded-sm text-ivory/80 hover:bg-white/5 hover:text-ivory sm:grid" aria-label="Display settings" aria-expanded={settings}>
             <Icon d={I.gear} />
           </button>
@@ -158,10 +211,10 @@ export function TabBar({ scene, go, onMenu }: { scene: Location; go: (l: Locatio
   const tabs: { label: string; icon: string; active: boolean; onClick: () => void; href?: string }[] = [
     { label: 'Home', icon: I.home, active: scene === 'street' || scene === 'entrance', onClick: () => go('entrance') },
     { label: 'Whispers', icon: I.letter, active: scene === 'whispers', onClick: () => go('whispers') },
-    { label: 'Vote', icon: I.crown, active: scene === 'ballroom', onClick: () => go('ballroom') },
+    { label: 'Awards', icon: I.crown, active: false, onClick: () => {}, href: '/unofficial-awards' },
     registered || !['street', 'guestlist'].includes(scene)
       ? { label: 'My pass', icon: I.ticket, active: false, onClick: () => {}, href: '/pass' }
-      : { label: 'Register', icon: I.ticket, active: scene === 'guestlist', onClick: () => go('guestlist') },
+      : { label: AFTERGLOW ? 'Sign in' : 'Register', icon: I.ticket, active: scene === 'guestlist', onClick: () => go('guestlist') },
   ];
   return (
     <nav aria-label="Primary" className="fixed inset-x-0 bottom-0 z-50 border-t border-champagne/25 bg-[#0d0f18]/95 pb-[env(safe-area-inset-bottom)] backdrop-blur sm:hidden">
@@ -242,8 +295,8 @@ export function MenuDrawer({ open, onClose, go, current }: { open: boolean; onCl
               ) : (
                 <button onClick={() => go('guestlist')} className="flex w-full items-center justify-between gap-3 rounded-sm bg-burgundy px-4 py-3 text-left text-ivory hover:bg-burgundy/90">
                   <span>
-                    <span className="block text-[10px] uppercase tracking-[0.24em] text-ivory/70">Not registered yet</span>
-                    <span className="block font-serif text-lg">Reply to the invitation</span>
+                    <span className="block text-[10px] uppercase tracking-[0.24em] text-ivory/70">{AFTERGLOW ? 'Been here that night?' : 'Not registered yet'}</span>
+                    <span className="block font-serif text-lg">{AFTERGLOW ? 'Sign in with your email' : 'Reply to the invitation'}</span>
                   </span>
                   <Icon d={I.ticket} />
                 </button>
@@ -294,6 +347,14 @@ export function MenuDrawer({ open, onClose, go, current }: { open: boolean; onCl
                 );
               })}
             </ol>
+            {AFTERGLOW && (
+              <p className="border-t border-ink/15 px-5 pt-3 text-center font-serif text-[16px] italic leading-snug text-burgundy sm:px-7">
+                We will all miss you. Thank you, batch of 2027.
+              </p>
+            )}
+            <p className="px-5 pt-2 text-center font-serif text-[13px] italic text-ink/55 sm:px-7">
+              Made with love by Sujanraj N <span className="not-italic text-burgundy" aria-hidden>♥</span>
+            </p>
             <div className="flex items-center justify-between border-t border-ink/15 px-5 py-3 text-[12px] text-ink/55 sm:px-7">
               <span>Press <kbd className="rounded border border-ink/20 px-1">M</kbd> to open this menu</span>
               <Link to="/admin" onClick={onClose} className="underline decoration-ink/30 underline-offset-4 hover:text-ink">

@@ -141,8 +141,9 @@ export function Petals({ count = 70, area = [16, 9, 20] as [number, number, numb
 }
 
 /** Midnight sky dome with city glow on the horizon, sparse stars and a veiled moon. */
-/** The sky, painted: ultramarine overhead falling through violet and rose to a gold horizon,
- * with two layers of hand-painted cumulus drifting slowly and the first stars above them. */
+/** The night sky over Paris: near-black navy overhead falling through deep violet to a dim, warm
+ * city glow on the horizon, twinkling stars, and two layers of dark night clouds drifting slowly.
+ * Dark on purpose, so the fireworks and the lit tower shine against it. */
 export function NightSky({ radius = 700 }) {
   const mat = useMemo(
     () =>
@@ -163,17 +164,19 @@ export function NightSky({ radius = 700 }) {
           }
           void main(){
             float h = clamp(vDir.y, -0.1, 1.0);
-            vec3 col = mix(lin(vec3(1.0,0.78,0.52)), lin(vec3(0.95,0.56,0.6)), smoothstep(0.0, 0.1, h));
-            col = mix(col, lin(vec3(0.5,0.4,0.74)), smoothstep(0.08, 0.28, h));
-            col = mix(col, lin(vec3(0.14,0.2,0.5)), smoothstep(0.26, 0.72, h));
-            // the first stars, only where the sky has gone deep
-            float s = step(0.9972, hash(floor(vDir*360.0))) * smoothstep(0.3,0.62,h);
-            col += vec3(s) * 0.7;
+            vec3 col = mix(lin(vec3(0.46,0.26,0.24)), lin(vec3(0.27,0.13,0.24)), smoothstep(0.0, 0.1, h));
+            col = mix(col, lin(vec3(0.11,0.07,0.21)), smoothstep(0.08, 0.3, h));
+            col = mix(col, lin(vec3(0.025,0.03,0.085)), smoothstep(0.26, 0.72, h));
+            // stars, twinkling, wherever the sky has gone dark
+            vec3 cell = floor(vDir*360.0);
+            float s = step(0.9955, hash(cell)) * smoothstep(0.16,0.5,h);
+            s *= 0.55 + 0.45 * sin(uTime * (1.5 + 3.0 * hash(cell + 7.1)) + hash(cell + 3.3) * 6.28);
+            col += vec3(s) * 0.85;
             float u = atan(vDir.x, -vDir.z) / 6.28318 + 0.5;
             vec4 far = layer(u * 4.0 + uTime*0.0012, h, 0.42, -0.01);
-            col = mix(col, far.rgb, far.a * 0.85);
+            col = mix(col, far.rgb * vec3(0.2, 0.19, 0.27), far.a * 0.7);
             vec4 near = layer(u * 2.6 + 0.37 + uTime*0.0024, h, 0.3, -0.03);
-            col = mix(col, near.rgb, near.a);
+            col = mix(col, near.rgb * vec3(0.24, 0.21, 0.3), near.a * 0.85);
             gl_FragColor = vec4(col, 1.0);
             #include <colorspace_fragment>
           }`,

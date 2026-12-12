@@ -21,7 +21,18 @@ function rng(seed: number) {
 
 /** Burgundy velvet: a brushed nap with soft sheen down the centre, and an embroidered
  * champagne border with a repeating lozenge. Tiles along the length. */
-export function carpetTexture() {
+const carpets = new Map<string, THREE.CanvasTexture>();
+/** Burgundy velvet, drawn once per use (key) and kept: a room built in the background or visited
+ * again reuses the same texture, already on the GPU. Each key owns its own repeat. */
+export function carpetTexture(key?: string) {
+  const hit = key ? carpets.get(key) : undefined;
+  if (hit) return hit;
+  const t = drawCarpet();
+  if (key) carpets.set(key, t);
+  return t;
+}
+
+function drawCarpet() {
   const c = document.createElement('canvas');
   c.width = 512;
   c.height = 1024;

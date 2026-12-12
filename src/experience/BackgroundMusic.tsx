@@ -1,6 +1,9 @@
 // Site-wide background music. Controlled by organizers in /admin/music.
-// On by default: browsers only allow sound after the visitor's first tap or key press, so it starts
-// then, and keeps playing across rooms until the guest turns it off with the speaker button.
+// On by default, and keeps playing across rooms until the guest turns it off with the speaker button.
+// It waits for the loader to reach 100% (the street drawn), so the song and the street's fireworks
+// start together: the fireworks fill the sky 6 s after the first note. Browsers only allow sound
+// after a first tap or key press: a tap during loading quietly unlocks the player so the song can
+// start the moment loading ends; with no tap yet, it starts on the first one.
 import { useEffect, useRef } from 'react';
 import { api, live } from '../lib/api';
 import { backendConfigured } from '../lib/supabase';
@@ -8,8 +11,15 @@ import { store, useStore } from '../lib/store';
 import { PUBLIC_CONFIG } from '../config';
 import { ambience, rainAmbience } from '../lib/audio';
 
-// Half the original 0.35, so the music sits under the room rather than over it.
-const MUSIC_VOLUME = 0.175;
+// Loud enough to hear on a phone at an ordinary volume (0.175 was too quiet there), still under the fireworks.
+const MUSIC_VOLUME = 0.45;
+
+let startNow: (() => void) | null = null;
+/** The speaker button's first tap: start the song (a tap is the gesture browsers need), never mute it. */
+export function startMusic() {
+  store.set({ sound: true });
+  startNow?.();
+}
 
 export function BackgroundMusic() {
   const sound = useStore((s) => s.sound);
@@ -17,9 +27,26 @@ export function BackgroundMusic() {
   const src = useRef<string | null>(null);
   // Other audio playing right now (voice whispers, recording previews): the music waits for them.
   const voices = useRef(new Set<HTMLMediaElement>());
+  // the loader has reached 100%: the street is drawn (or the visit began in another room, with no loader)
+  const ready = () => store.get().streetReady || store.get().scene !== 'street';
   const resume = () => {
-    if (store.get().sound && voices.current.size === 0 && !document.hidden) void audio.current?.play().catch(() => {});
+    if (store.get().sound && ready() && voices.current.size === 0 && !document.hidden) void audio.current?.play().catch(() => {});
   };
+  const streetReady = useStore((s) => s.streetReady);
+  useEffect(() => {
+    startNow = () => {
+      const a = audio.current;
+      if (!a || voices.current.size) return;
+      if (ready()) void a.play().catch(() => {});
+    };
+    return () => {
+      startNow = null;
+    };
+  }, []);
+  // 100%: start the song now
+  useEffect(() => {
+    if (streetReady) resume();
+  }, [streetReady]);
 
   // Another tab, another app or the screen off: the music pauses, and picks up again on return.
   useEffect(() => {
@@ -60,8 +87,18 @@ export function BackgroundMusic() {
       audio.current?.pause();
       audio.current = url ? new Audio(url) : null;
       ambience.musicPresent = !!url;
+      store.set({ musicPresent: !!url });
       if (url) rainAmbience(false); // the song replaces the rain
       if (audio.current) {
+        // the first (audible) note is the fireworks' cue on the street
+        const a = audio.current;
+        const cue = () => {
+          if (a.muted) return; // the silent unlock during loading is not the start
+          ambience.musicStartedAt ??= performance.now();
+          if (!store.get().musicStarted) store.set({ musicStarted: true });
+          a.removeEventListener('playing', cue);
+        };
+        a.addEventListener('playing', cue);
         audio.current.loop = true;
         audio.current.volume = MUSIC_VOLUME;
         audio.current.preload = 'auto';
@@ -101,6 +138,22 @@ export function BackgroundMusic() {
     const unlock = () => {
       const a = audio.current;
       if (!a || !store.get().sound || voices.current.size) return;
+      if (!ready()) {
+        // still loading: unlock the player silently inside this tap (phones only allow play() in a
+        // gesture), then rewind, so the song can start on its own the moment loading reaches 100%
+        a.muted = true;
+        a.play()
+          .then(() => {
+            a.pause();
+            a.currentTime = 0;
+            a.muted = false;
+            stop();
+          })
+          .catch(() => {
+            a.muted = false;
+          });
+        return;
+      }
       a.play().then(stop).catch(() => {});
     };
     events.forEach((e) => window.addEventListener(e, unlock, { capture: true, passive: true }));

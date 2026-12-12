@@ -75,9 +75,15 @@ export interface HuntLeader {
   seconds: number;
 }
 
+export interface WordleDay { day: string; number: number; status: 'solved' | 'missed' | 'playing' | 'new' }
 export interface WordleState {
   available: boolean;
   phase: 'before' | 'on' | 'after';
+  /** the day shown (today unless an earlier day was asked for) */
+  day: string;
+  today: boolean;
+  /** every day so far, with this player's result */
+  days: WordleDay[];
   number: number;
   total: number;
   guesses: { word: string; marks: string }[];
@@ -91,6 +97,46 @@ export interface WordleLeader { rank: number; name: string; solved: number; gues
 export interface HiddenState { found: string[]; total: number }
 export interface HiddenLeader { rank: number; name: string; found: number; finished_at: string | null }
 
+export interface NoteRecipient { id: string; name: string; department: string | null }
+export interface BingoTask { pos: number; label: string; free: boolean; done: boolean; photo: string | null }
+export interface PassportStamp { key: string; earned: boolean; at: string | null; progress: string | null }
+export interface Passport { name: string; guest_code: string; stamps: PassportStamp[]; count: number; total: number; complete: boolean }
+export interface TimeCapsule {
+  open: boolean;
+  closes_at: string;
+  delivers_at: string;
+  default_email: string | null;
+  /** body is null once the capsule has closed: the letter is kept until it arrives */
+  letter: { body: string | null; deliver_to: string; updated_at: string; sent_at: string | null } | null;
+  /** every letter, to yourself (to_name null) or to someone else */
+  letters?: CapsuleLetterMine[];
+  max_letters?: number;
+}
+export interface CapsuleLetterMine { id: string; to_name: string | null; deliver_to: string; body: string | null; updated_at: string; sent_at: string | null }
+export interface BingoCard {
+  tasks: BingoTask[];
+  lines: number;
+  done: number;
+  bingo_at: string | null;
+  full_at: string | null;
+  rank: number | null;
+  leaders: { name: string; at: string; full: boolean }[];
+}
+export interface UaFinalist { key: string; name: string; photo: string | null }
+export interface UaAward {
+  id: number; emoji: string; title: string; blurb: string; test?: boolean; mine: string | null;
+  /** voting round only: the top 4 named, and this guest's vote (a finalist key) */
+  finalists?: UaFinalist[] | null; my_vote?: string | null;
+}
+export type UaPhase = 'nominate' | 'vote';
+export interface UaWinner { id: number; emoji: string; title: string; blurb: string; winner: string; photo: string | null }
+export interface UaShowState {
+  award: null | { id: number; emoji: string; title: string; blurb: string; test: boolean; number: number | null; of: number };
+  step?: number;
+  count?: number;
+  nominees?: { name: string; photo: string | null; winner: boolean; votes: number | null }[];
+}
+
 export interface MyProfile {
   photo_url: string | null;
   tagline: string | null;
@@ -103,6 +149,9 @@ export interface Pass {
   department: string;
   batch: string;
   qr_payload: string;
+  /** the food counter's coupon: LWF1:<code>:<secret>, scanned once */
+  food_qr_payload?: string;
+  food_served_at?: string | null;
   checked_in_at: string | null;
   photo_path: string | null;
   voted_poll_ids?: string[];
@@ -162,7 +211,11 @@ export interface Song {
   created_at: string;
 }
 export interface EventState {
-  projector_mode: 'ambient' | 'whispers' | 'awards' | 'reveal' | 'gallery' | 'jukebox' | 'announcement' | 'final_waltz';
+  projector_mode: 'ambient' | 'whispers' | 'awards' | 'reveal' | 'gallery' | 'jukebox' | 'announcement' | 'final_waltz' | 'unofficial';
+  /** Unofficial Awards: nominations open, and the show's current award and step (migration 26) */
+  unofficial_open?: boolean;
+  unofficial_award?: number | null;
+  unofficial_step?: number;
   current_poll_id: string | null;
   current_announcement_id: string | null;
   final_waltz_started_at: string | null;
@@ -214,6 +267,25 @@ const MESSAGES: Record<string, string> = {
   WORDLE_FIVE_LETTERS: 'Guesses are five letters.',
   WORDLE_CLOSED: 'There’s no word today.',
   HIDDEN_UNKNOWN: 'That isn’t one of the hidden things.',
+  UA_CLOSED: 'Nominations are closed. See you at the award show!',
+  UA_SELF: 'Nice try! You can’t nominate yourself.',
+  BINGO_SQUARE: 'That square can’t be ticked.',
+  EGG_UNKNOWN: 'That secret isn’t one we know.',
+  CAPSULE_CLOSED: 'The time capsule has closed: letters can’t be changed any more.',
+  CAPSULE_EMPTY: 'Write a few words first.',
+  CAPSULE_TOO_MANY: 'That’s 20 letters already, the most one person can send.',
+  CAPSULE_NAME: 'Keep their name under 60 characters.',
+  CAPSULE_UNKNOWN: 'That letter isn’t yours, or was removed. Refresh the page.',
+  CAPSULE_TOO_LONG: 'That letter is too long to save in one go. Please shorten it a little.',
+  WORDLE_FUTURE: 'That day’s word isn’t out yet.',
+  UA_NAME: 'Please type a name (2 to 60 characters).',
+  UA_UNKNOWN_PERSON: 'That person isn’t on the batch list. Type their name instead.',
+  UA_UNKNOWN: 'That award doesn’t exist.',
+  UA_VOTING: 'Nominations are over: voting on the finalists has begun. Refresh to vote.',
+  UA_NOT_VOTING: 'Voting hasn’t started yet. Refresh the page.',
+  UA_VOTE_CLOSED: 'Voting is closed. See you at the award show!',
+  UA_NOT_FINALIST: 'That person isn’t a finalist for this award. Refresh the page.',
+  UA_SELF_VOTE: 'Nice try! You can’t vote for yourself.',
   ROUND_EXPIRED: 'That round ran out before it reached us. Try another one.',
   ROUND_FINISHED: 'That round is already scored.',
   ROUND_INVALID: 'That round could not be scored. Try another one.',
@@ -390,6 +462,30 @@ export const api = {
   },
   myAppreciations: () => rpc<{ body: string; created_at: string }[]>('my_appreciations', { p_token: requireToken() }),
   sendAppreciation: (guest_code: string, body: string) => rpc('send_appreciation', { p_guest_code: guest_code, p_body: body }),
+  /** Registered guests whose name matches (2+ letters; never yourself). For addressing a private note. */
+  noteRecipients: (query: string) => rpc<NoteRecipient[]>('note_recipients', { p_token: requireToken(), p_query: query }),
+  /** Send a note by the recipient's id. Like before, the send carries no identity: notes stay anonymous. */
+  sendAppreciationTo: (recipient: string, body: string) => rpc('send_appreciation_to', { p_recipient: recipient, p_body: body }),
+
+  // ── Farewell Bingo
+  bingoCard: () => rpc<BingoCard>('bingo_card', { p_token: requireToken() }),
+  /** the Paris Passport: the stamps this guest has earned */
+  passport: () => rpc<Passport>('my_passport', { p_token: requireToken() }),
+  /** a little secret in the street or the hall was found (counted once per guest) */
+  foundEgg: (egg: string) => rpc<{ new: boolean; found: number; total: number }>('found_egg', { p_token: requireToken(), p_egg: egg }),
+  /** the time capsule: a letter to yourself, emailed back on 28 Nov 2027 */
+  timeCapsule: () => rpc<TimeCapsule>('time_capsule', { p_token: requireToken() }),
+  /** save a letter: id to edit one, otherwise a new one; toName for a letter to someone else */
+  timeCapsuleSave: (body: string, email: string, opts: { id?: string | null; toName?: string | null } = {}) =>
+    rpc<TimeCapsule>('time_capsule_save', { p_token: requireToken(), p_body: body, p_email: email, p_id: opts.id ?? null, p_to_name: opts.toName ?? null, p_new: !opts.id }),
+  timeCapsuleDelete: (id: string) => rpc<TimeCapsule>('time_capsule_delete', { p_token: requireToken(), p_id: id }),
+  /** Tick a square with a photo (shrunk on the phone, stored privately). */
+  async bingoMark(pos: number, file: File) {
+    const token = requireToken();
+    const path = await upload('bingo', 'cards', await downscale(file, 1200), 'jpg');
+    return rpc<BingoCard>('bingo_mark', { p_token: token, p_pos: pos, p_photo_path: path });
+  },
+  bingoUnmark: (pos: number) => rpc<BingoCard>('bingo_unmark', { p_token: requireToken(), p_pos: pos }),
 
   // ── Whispers (anonymous: no token is ever sent)
   async submitWhisper(category: WhisperCategory, body: string, voice?: { blob: Blob; seconds: number } | null, toName?: string) {
@@ -450,12 +546,24 @@ export const api = {
   huntLeaders: () => rpc<HuntLeader[]>('word_hunt_leaderboard'),
 
   // ── Farewell Wordle and Hidden in Paris
-  wordleState: () => rpc<WordleState>('wordle_state', { p_token: requireToken() }),
-  wordleGuess: (guess: string) => rpc<WordleState>('wordle_guess', { p_token: requireToken(), p_guess: guess }),
+  /** a day's game (today when no day is given; earlier days can be played too) */
+  wordleState: (day?: string | null) => rpc<WordleState>('wordle_state', { p_token: requireToken(), p_day: day ?? null }),
+  wordleGuess: (guess: string, day?: string | null) => rpc<WordleState>('wordle_guess', { p_token: requireToken(), p_guess: guess, p_day: day ?? null }),
   wordleLeaders: () => rpc<WordleLeader[]>('wordle_leaderboard'),
   hiddenMine: () => rpc<HiddenState>('hidden_mine', { p_token: requireToken() }),
   hiddenFind: (item: string) => rpc<HiddenState>('hidden_find', { p_token: requireToken(), p_item: item }),
   hiddenLeaders: () => rpc<HiddenLeader[]>('hidden_leaderboard'),
+
+  // ── Unofficial Awards (write-in nominations, migration 26)
+  /** after the night: each award's winner (names and yearbook photos only) */
+  unofficialWinners: () => rpc<UaWinner[]>('unofficial_winners'),
+  unofficialAwards: (includeTest = false) => rpc<{ open: boolean; phase?: UaPhase; awards: UaAward[] }>('unofficial_awards', { p_token: guestToken.get(), p_include_test: includeTest }),
+  unofficialVote: (award: number, key: string) => rpc<{ award: number; my_vote: string }>('unofficial_vote', { p_token: requireToken(), p_award: award, p_key: key }),
+  unofficialRoster: () => rpc<{ usn: string; name: string }[]>('unofficial_roster'),
+  unofficialNominate: (award: number, pick: { usn?: string; name?: string }) =>
+    rpc<{ award: number; mine: string }>('unofficial_nominate', { p_token: requireToken(), p_award: award, p_usn: pick.usn ?? null, p_name: pick.name ?? null }),
+  unofficialWithdraw: (award: number) => rpc<void>('unofficial_withdraw', { p_token: requireToken(), p_award: award }),
+  unofficialShow: () => rpc<UaShowState>('unofficial_show_state'),
   huntCollectors: () => rpc<HuntCollector[]>('word_hunt_collectors'),
   huntMe: () => rpc<HuntMe>('word_hunt_me', { p_token: requireToken() }),
 
@@ -563,3 +671,16 @@ export function live(table: string, onChange: (payload: any) => void, filter?: s
     document.removeEventListener('visibilitychange', onVisible);
   };
 }
+
+// ─── the photobooth page (/photobooth, open to anyone with the link) ─────────
+/** Keep a finished reel in the organisers' album: upload it (a new random file), then note it. */
+export async function boothKeep(session: string, blob: Blob, look: string) {
+  const path = `reels/${session}/${crypto.randomUUID()}.jpg`;
+  const { error } = await supabase.storage.from('photobooth').upload(path, blob, { contentType: 'image/jpeg', upsert: false });
+  if (error) throw new Error(error.message);
+  await rpc<string>('booth_save', { p_session: session, p_path: path, p_look: look });
+  return path;
+}
+/** Email this visit's reels to the guest, attached (base64 JPEGs). */
+export const boothSend = (session: string, email: string, images: string[]) =>
+  rpc<{ sent: boolean; reels: number }>('booth_send', { p_session: session, p_email: email, p_images: images });

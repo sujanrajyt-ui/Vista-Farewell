@@ -10,7 +10,12 @@ const Pass = lazy(() => import('./routes/Pass'));
 const Hunt = lazy(() => import('./routes/Hunt'));
 const Profile = lazy(() => import('./routes/Profile'));
 const Wordle = lazy(() => import('./routes/Wordle'));
+const Bingo = lazy(() => import('./routes/Bingo'));
+const TimeCapsule = lazy(() => import('./routes/TimeCapsule'));
+const Passport = lazy(() => import('./routes/Passport'));
+const Photobooth = lazy(() => import('./routes/Photobooth'));
 const Hidden = lazy(() => import('./routes/Hidden'));
+const Unofficial = lazy(() => import('./routes/Unofficial'));
 
 export default function App() {
   return (
@@ -21,7 +26,12 @@ export default function App() {
         <Route path="/pass" element={<Pass />} />
         <Route path="/profile" element={<Profile />} />
         <Route path="/wordle" element={<Wordle />} />
+        <Route path="/bingo" element={<Bingo />} />
+        <Route path="/time-capsule" element={<TimeCapsule />} />
+        <Route path="/passport" element={<Passport />} />
+        <Route path="/photobooth" element={<Photobooth />} />
         <Route path="/hidden" element={<Hidden />} />
+        <Route path="/unofficial-awards" element={<Unofficial />} />
         <Route path="/batchmate-hunt" element={<Hunt />} />
         <Route path="*" element={<Experience />} />
       </Routes>

@@ -7,6 +7,8 @@ import { playIntro, registerVeil, travel } from './travel';
 import { rainAmbience } from '../lib/audio';
 import { HoverLabel, MenuDrawer, TabBar, TopBar } from './Chrome';
 import { ErrorBoundary } from '../components/ui';
+import { AfterglowFilm } from './Afterglow';
+import { AFTERGLOW } from '../lib/afterglow';
 import { BackgroundMusic } from './BackgroundMusic';
 import { TowerLoader } from '../components/TowerLoader';
 import { ballroomSealed, needsRegistration, watchGate } from '../lib/gate';
@@ -140,6 +142,8 @@ export default function Experience() {
       )}
 
       <div aria-hidden className="pointer-events-none fixed inset-0" style={{ background: 'radial-gradient(ellipse 85% 75% at 50% 48%, transparent 58%, rgba(30,16,58,.34))' }} />
+      {/* after the night: the world as an old photograph */}
+      <AfterglowFilm />
 
       {/* first frame: the gold tower holds the screen until the street has drawn itself */}
       <AnimatePresence>
@@ -182,6 +186,7 @@ export default function Experience() {
       <BackgroundMusic />
       {/* Model credit (CC BY 4.0 requires attribution) */}
       {scene === 'street' && <p className="pointer-events-none fixed bottom-1 right-2 z-30 hidden text-[10px] text-ivory/35 sm:block">Model credit: “La tour Eiffel” by SDC PERFORMANCE, CC BY 4.0</p>}
+      {scene === 'street' && <p className="pointer-events-none fixed bottom-1 left-3 z-30 hidden font-serif text-[12px] italic text-ivory/55 sm:block">Made with love by Sujanraj N ♥</p>}
       <HoverLabel />
       <Toast message={notice} onDone={() => setNotice(null)} />
       <MenuDrawer open={menuOpen} onClose={() => setMenuOpen(false)} go={go} current={scene} />

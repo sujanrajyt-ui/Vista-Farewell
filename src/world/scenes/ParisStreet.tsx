@@ -4,12 +4,13 @@ import { useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { Haussmann } from '../parts/Haussmann';
 import { MergeStatic } from '../parts/MergeStatic';
-import { EiffelTower } from '../parts/EiffelTower';
+import { EiffelTower, SKY_FLASH } from '../parts/EiffelTower';
 import { SkyLettering } from '../parts/SkyLettering';
-import { PoleStar } from '../parts/PoleStar';
+import { StringLights } from '../parts/StringLights';
+import { CatEgg, LampEggs, TowerEgg } from '../parts/EasterEggs';
 import { RedCarpet } from '../parts/RedCarpet';
 import { Baked, loadBaked } from '../parts/Baked';
-import { sceneLoaders } from '../registry';
+import { gfx, sceneLoaders } from '../registry';
 import { useWarmEnvironment } from '../hall';
 import { lampReflections, paintedRoad } from '../anime';
 import { ContactShadow } from '../parts/Gallery';
@@ -543,6 +544,7 @@ export default function ParisStreet() {
     let alive = true;
     const reveal = () =>
       alive &&
+      (store.set({ bootHold: false }), true) &&
       requestAnimationFrame(() =>
         requestAnimationFrame(() => {
           if (!alive) return;
@@ -562,6 +564,22 @@ export default function ParisStreet() {
       await loadBaked('street');
       performance.mark('lw:street-model', { detail: { programs: three.gl.info.programs?.length ?? 0 } });
       await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+      // the light set the street will be drawn with, so the shaders built now are the ones used
+      gfx.budget?.(three.scene);
+      // the street's pictures go up to the GPU now, not on the first visible frame
+      three.scene.traverse((o) => {
+        const mat = (o as THREE.Mesh).material as THREE.Material | THREE.Material[] | undefined;
+        if (!mat) return;
+        for (const m of Array.isArray(mat) ? mat : [mat])
+          for (const v of Object.values(m))
+            if ((v as THREE.Texture | null)?.isTexture) {
+              try {
+                three.gl.initTexture(v as THREE.Texture);
+              } catch {
+                /* uploaded on first draw instead */
+              }
+            }
+      });
       try {
         await three.gl.compileAsync(three.scene, three.camera);
       } catch {
@@ -602,14 +620,14 @@ export default function ParisStreet() {
 
   return (
     <>
-      <color attach="background" args={['#5a4f96']} />
-      {/* aerial perspective: distant streets dissolve into rose, as in a background painting */}
-      <fogExp2 attach="fog" args={['#c58fa6', 0.0135]} />
+      <color attach="background" args={['#090816']} />
+      {/* aerial perspective: distant streets dissolve into the dark plum of the night */}
+      <fogExp2 attach="fog" args={['#2c1b30', 0.0135]} />
       <NightSky />
       {/* cool midnight fill vs. warm practicals */}
-      <hemisphereLight args={['#c2bfe0', '#80605a', 1.2]} />
-      {/* the low sun: gold on the left-hand facades, the right-hand side in cool violet shade */}
-      <directionalLight position={[70, 42, -70]} color="#ffcf9e" intensity={2.6} />
+      <SkyFill />
+      {/* warm city glow on the left-hand facades, the right-hand side in cool violet shade */}
+      <directionalLight position={[70, 42, -70]} color="#ffc98e" intensity={1.4} />
       <KeyLight enabled={high} />
 
       {/* wet cobbled carriageway */}
@@ -618,8 +636,8 @@ export default function ParisStreet() {
         {high ? (
           <MeshReflectorMaterial
             map={road}
-            blur={[420, 160]}
-            resolution={512}
+            blur={[210, 80]}
+            resolution={256}
             mixBlur={1}
             mixStrength={1.3}
             mixContrast={1}
@@ -685,6 +703,10 @@ export default function ParisStreet() {
 
       <Cafe />
       <MorrisColumn position={[-5.6, 0.16, -10.5]} />
+      {/* little secrets: a cat on the column's dome, the lamps, and the tower (see EasterEggs) */}
+      <CatEgg position={[-5.5, 4.76, -10.15]} facing={0.28} />
+      <LampEggs lamps={LAMPS.slice(0, 6)} headY={LAMP_H} />
+      <TowerEgg position={[-16, 51, -430]} />
 
       <MergeStatic>
         {LAMPS.map((p, i) => (
@@ -692,6 +714,8 @@ export default function ParisStreet() {
         ))}
       </MergeStatic>
       {high && LAMPS.slice(0, 6).map((p, i) => <LightCone key={i} position={p} opacity={i < 2 ? 0.035 : 0.05} />)}
+      {/* café string lights strung facade to facade, zig-zagging toward the tower */}
+      <StringLights />
 
       <group position={[-16, -3, -430]} scale={0.36} rotation={[0, 0.42, 0]}>
         <EiffelTower sparkle />
@@ -699,7 +723,6 @@ export default function ParisStreet() {
       {/* FAREWELL, in big letters of light stacked down the sky above the tower: there for anyone who looks up */}
       <SkyLettering text="FAREWELL" position={[-16, 262, -430]} height={250} faces={[0, 1.5, 8.5]} />
       {/* one bright star with the guest's own name: everyone sees only their own */}
-      <PoleStar />
 
       <RoadGold />
       {/* the red-carpet arrival: from the invitation down the middle of the street toward the tower */}
@@ -715,4 +738,20 @@ export default function ParisStreet() {
 
     </>
   );
+}
+
+/** The cool midnight fill, which takes on the colour of the fireworks: every burst washes the walls,
+ * windows and cobbles in its light, brightest at the pop, and at full peak the street flickers with
+ * the show overhead. (Reads SKY_FLASH, set by the fireworks; no extra light, so phones pay nothing.) */
+function SkyFill() {
+  const ref = useRef<THREE.HemisphereLight>(null!);
+  const sky = useMemo(() => new THREE.Color('#8084bd'), []);
+  const ground = useMemo(() => new THREE.Color('#4d3639'), []);
+  useFrame(() => {
+    const k = SKY_FLASH.k;
+    ref.current.color.copy(sky).lerp(SKY_FLASH.colour, Math.min(0.85, k * 0.6));
+    ref.current.groundColor.copy(ground).lerp(SKY_FLASH.colour, Math.min(0.6, k * 0.45));
+    ref.current.intensity = 0.8 + k * 0.95;
+  });
+  return <hemisphereLight ref={ref} args={['#8084bd', '#4d3639', 0.8]} />;
 }

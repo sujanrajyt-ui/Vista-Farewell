@@ -3,11 +3,12 @@
 // fairy lights. Every light here is painted (additive glow sprites, emissive gold), never a real lamp, so
 // phones keep their fixed three-light budget and nothing needs a new shader per room.
 import { useFrame } from '@react-three/fiber';
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { glow } from '../textures';
 import { useStore } from '../../lib/store';
+import { asset } from '../../lib/base';
 
 type V3 = [number, number, number];
 
@@ -336,5 +337,50 @@ export function CeilingDrapes({ hub, x0, x1, z0, z1, endY }: { hub: V3; x0: numb
       </mesh>
       <Bulbs points={points} color="255,220,165" size={0.26} />
     </group>
+  );
+}
+
+/** The gold Eiffel Tower artwork on the stage backdrop (public/stage/eiffel-gold.jpg). The picture's
+ *  navy ground is keyed out on a canvas (gold is red-heavy, navy blue-heavy), so the tower stands on
+ *  the velvet like gilt cut-work. `position` is the foot of the tower; `height` the picture's height. */
+export function GoldTower({ position, height = 6 }: { position: V3; height?: number }) {
+  const [map, setMap] = useState<THREE.Texture | null>(null);
+  useEffect(() => {
+    let alive = true;
+    let made: THREE.Texture | null = null;
+    const img = new Image();
+    img.onload = () => {
+      if (!alive) return;
+      const c = document.createElement('canvas');
+      c.width = img.naturalWidth;
+      c.height = img.naturalHeight;
+      const x = c.getContext('2d', { willReadFrequently: true })!;
+      x.drawImage(img, 0, 0);
+      const d = x.getImageData(0, 0, c.width, c.height);
+      const px = d.data;
+      for (let i = 0; i < px.length; i += 4) {
+        const warm = px[i]! - px[i + 2]!;
+        px[i + 3] = Math.max(0, Math.min(255, (warm - 22) * 3.4));
+      }
+      x.putImageData(d, 0, 0);
+      made = new THREE.CanvasTexture(c);
+      made.colorSpace = THREE.SRGBColorSpace;
+      made.anisotropy = 8;
+      setMap(made);
+    };
+    img.src = asset('stage/eiffel-gold.jpg');
+    return () => {
+      alive = false;
+      made?.dispose();
+    };
+  }, []);
+  if (!map) return null;
+  const w = (height * 2) / 3;
+  // the artwork has a small margin under the tower's feet
+  return (
+    <mesh position={[position[0], position[1] + height / 2 - height * 0.035, position[2]]}>
+      <planeGeometry args={[w, height]} />
+      <meshStandardMaterial map={map} emissiveMap={map} emissive="#ffffff" emissiveIntensity={0.4} transparent depthWrite={false} roughness={0.4} metalness={0.25} />
+    </mesh>
   );
 }

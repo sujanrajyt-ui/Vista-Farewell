@@ -6,7 +6,7 @@
 //   normal visit : loads the baked model, the children never run
 //   ?bake (dev)  : runs the children so they can be exported (see scripts/bake.sh)
 //   file missing : falls back to the children, so nothing can go blank
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
@@ -17,6 +17,13 @@ export const BAKE_MODE = import.meta.env.DEV && typeof window !== 'undefined' &&
 
 const loads = new Map<string, Promise<THREE.Group | null>>();
 const finished = new Map<string, THREE.Group | null>();
+
+/** True inside the background pre-build of the next room. That copy of the room must not use the
+ *  shared model object: one object can only sit in one place, and when the guest walked in while the
+ *  pre-build was running, removing the pre-build took the walls, stairs and ceiling out of the real
+ *  room (the hall stood there with only its frames and lamps). It gets a clone instead, which shares
+ *  the same geometry and materials, so its shaders and buffers are still the ones built for arrival. */
+export const PrewarmCopy = createContext(false);
 
 /** Fetch and parse a baked model once; shared by preloading and by the scene itself. */
 export function loadBaked(name: string): Promise<THREE.Group | null> {
@@ -59,9 +66,11 @@ function BakedModel({ name, children }: { name: string; children: ReactNode }) {
       alive = false;
     };
   }, [name]);
+  const copy = useContext(PrewarmCopy);
+  const shown = useMemo(() => (state.obj && copy ? state.obj.clone() : state.obj), [state.obj, copy]);
   // `visible` is deliberate: a room switch can suspend React, which hides this object, and since the
   // model is reused between visits it would come back still hidden, leaving a room with no walls
-  if (state.obj) return <primitive object={state.obj} visible />;
+  if (shown) return <primitive object={shown} visible />;
   return state.done ? <>{children}</> : null; // the file is missing: build it from code
 }
 

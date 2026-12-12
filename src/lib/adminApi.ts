@@ -42,6 +42,8 @@ export const isOrganizer = () => rpc<boolean>('is_organizer');
 export interface AdminStats {
   registered: number;
   arrived: number;
+  /** food coupons scanned at the counter */
+  fed: number;
   pendingWhispers: number;
   pendingPhotos: number;
   pendingYearbook: number;
@@ -55,14 +57,15 @@ async function count(q: PromiseLike<{ count: number | null; error: { message: st
 
 export async function loadStats(): Promise<AdminStats> {
   const head = { count: 'exact' as const, head: true };
-  const [registered, arrived, pendingWhispers, pendingPhotos, pendingYearbook] = await Promise.all([
+  const [registered, arrived, fed, pendingWhispers, pendingPhotos, pendingYearbook] = await Promise.all([
     count(supabase.from('guests').select('id', head)),
     count(supabase.from('guests').select('id', head).not('checked_in_at', 'is', null)),
+    count(supabase.from('guests').select('id', head).not('food_served_at', 'is', null)),
     count(supabase.from('whispers').select('id', head).eq('status', 'pending')),
     count(supabase.from('photos').select('storage_path', head).eq('status', 'pending')),
     count(supabase.from('yearbook_entries').select('guest_id', head).eq('status', 'pending')),
   ]);
-  return { registered, arrived, pendingWhispers, pendingPhotos, pendingYearbook };
+  return { registered, arrived, fed, pendingWhispers, pendingPhotos, pendingYearbook };
 }
 
 // ─── Guests & check-in ───────────────────────────────────────────────────────
@@ -79,9 +82,11 @@ export interface AdminGuest {
   photo_path: string | null;
   checked_in_at: string | null;
   checkin_method: 'qr' | 'manual' | null;
+  /** when the food coupon was scanned */
+  food_served_at?: string | null;
   created_at: string;
 }
-const GUEST_COLS = 'id, guest_code, full_name, email, student_id, department, batch, dietary, photo_path, tagline, checked_in_at, checkin_method, created_at';
+const GUEST_COLS = 'id, guest_code, full_name, email, student_id, department, batch, dietary, photo_path, tagline, checked_in_at, checkin_method, food_served_at, created_at';
 
 /** Strip characters that would break a PostgREST `or()` filter or act as LIKE wildcards. */
 const cleanTerm = (s: string) => s.replace(/[,()%*_\\"']/g, ' ').trim();
@@ -122,7 +127,10 @@ export async function recentArrivals(limit = 12) {
 }
 
 export interface CheckInResult {
-  status: 'ok' | 'duplicate' | 'invalid';
+  status: 'ok' | 'duplicate' | 'invalid' | 'food_ok' | 'food_duplicate';
+  /** which QR was scanned: the entry pass or the food coupon */
+  kind?: 'entry' | 'food';
+  food_served_at?: string | null;
   reason?: string;
   guest_code?: string;
   full_name?: string;
@@ -334,6 +342,66 @@ export async function updateProfile(guestId: string, change: { photo?: File | nu
   }
 }
 
+// ─── Unofficial Awards ───────────────────────────────────────────────────────
+export interface UaTallyRow { key: string; name: string; usn: string | null; votes: number }
+export interface UaAdminAward {
+  id: number; emoji: string; title: string; blurb: string; test: boolean; winner_key: string | null; total: number;
+  /** votes cast in the voting round (totals only) */
+  vote_total?: number;
+  tally: UaTallyRow[];
+  /** nominations phase: the top named; voting phase: the 4 finalists with their vote counts */
+  nominees: { key: string; name: string; votes: number; winner: boolean }[];
+}
+export const listUnofficial = () =>
+  rpc<{ open: boolean; phase?: 'nominate' | 'vote'; test_on: boolean; award: number | null; step: number; awards: UaAdminAward[] }>('admin_unofficial');
+/** Nominations → voting on each award's top 4 (opens voting), or back to nominations. */
+export const setUnofficialPhase = (phase: 'nominate' | 'vote') => rpc<void>('admin_unofficial_phase', { p_phase: phase });
+export const setUnofficialOpen = (open: boolean) => rpc<void>('admin_unofficial_set', { p_open: open });
+/** Show or hide the organisers' test award (Best VISTA Member) for every guest. */
+export const setUnofficialTest = (on: boolean) => rpc<void>('admin_unofficial_test', { p_on: on });
+export const mergeUnofficial = (award: number, from: string, into: string) => rpc<void>('admin_unofficial_merge', { p_award: award, p_from: from, p_into: into });
+export const removeUnofficial = (award: number, key: string) => rpc<void>('admin_unofficial_remove', { p_award: award, p_key: key });
+export const pickUnofficialWinner = (award: number, key: string | null) => rpc<void>('admin_unofficial_winner', { p_award: award, p_key: key });
+/** Move the show; a null award ends it and returns the projector to ambient. */
+export const showUnofficial = (award: number | null, step: number) => rpc<void>('admin_unofficial_show', { p_award: award, p_step: step });
+
+// ─── All the games (admin Games page) ─────────────────────────────────────────
+export interface GamesStats {
+  registered: number;
+  players: number;
+  playing_today: number;
+  week: { day: string; players: number }[];
+  wordle: {
+    players: number; plays: number; solved: number; today_word: string | null; today_players: number; today_solved: number;
+    avg_guesses: number | null; spread: { guesses: number; count: number }[];
+    leaders: { name: string; solved: number; guesses: number }[];
+  };
+  hidden: { players: number; items: number; finished: number; avg_found: number | null; per_item: { item: string; found: number }[]; leaders: { name: string; found: number; done_at: string | null }[] };
+  hunt: { players: number; rounds: number; batch: number; leaders: { name: string; score: number; found: number; seconds: number; rounds: number }[]; collectors: { name: string; collected: number }[] };
+  bingo: { players: number; ticks: number; bingos: number; full: number; per_square: { label: string; ticked: number }[]; leaders: { name: string; at: string; full: boolean }[] };
+}
+export const listGames = () => rpc<GamesStats>('admin_games');
+/** Who is playing right now (last 10 minutes) and the overall leaderboard across all four games. */
+export interface GamesLive {
+  now: { name: string; games: string; at: string }[];
+  overall: { name: string; total: number; wordle: number; hidden: number; hunt: number; bingo: number; games: number }[];
+}
+export const listGamesLive = () => rpc<GamesLive>('admin_games_live');
+
+// ─── Farewell Bingo ──────────────────────────────────────────────────────────
+export interface BingoPlayer { guest_id: string; name: string; department: string | null; done: number; lines: number; bingo_at: string | null; full_at: string | null; last_at: string }
+export interface BingoRecent { guest_id: string; name: string; pos: number; label: string; at: string; photo: string | null }
+// ─── Paris Passport ──────────────────────────────────────────────────────────
+export interface PassportTop { name: string; stamps: number; complete: boolean }
+export const listPassports = () => rpc<{ guests: number; complete: number; avg: number | null; total: number; top: PassportTop[] }>('admin_passports');
+// ─── Time capsule ────────────────────────────────────────────────────────────
+export interface CapsuleLetter { id?: string; name: string; department: string | null; to_name?: string | null; deliver_to: string; body: string; created_at: string; updated_at: string; sent_at: string | null; send_error: string | null }
+export const listCapsules = () =>
+  rpc<{ count: number; sent: number; failed: number; closes_at: string; delivers_at: string; letters: CapsuleLetter[] }>('admin_time_capsules');
+export const listBingo = () => rpc<{ players: BingoPlayer[]; recent: BingoRecent[] }>('admin_bingo');
+/** Take back a tick that doesn't count (the guest's bingo is recalculated). */
+export const removeBingo = (guest: string, pos: number) => rpc<void>('admin_bingo_remove', { p_guest: guest, p_pos: pos });
+
 // ─── Yearbook ────────────────────────────────────────────────────────────────
 export interface AdminYearbookRow {
   guest_id: string;
@@ -434,4 +502,27 @@ export async function patchEventState(patch: Partial<Omit<EventState, 'updated_a
     .select('id');
   fail(error);
   if (!data?.length) throw new Error('Nothing was updated (no permission?)');
+}
+
+// ─── Photobooth ──────────────────────────────────────────────────────────────
+export interface BoothReel { id: string; session: string; look: string; created_at: string; sent_to: string | null; sent_at: string | null; url: string | null }
+/** Keep a finished reel in the organisers' album (private bucket), then note it. */
+export async function boothKeep(session: string, blob: Blob, look: string) {
+  const path = `reels/${session}/${crypto.randomUUID()}.jpg`;
+  const { error } = await supabase.storage.from('photobooth').upload(path, blob, { contentType: 'image/jpeg', upsert: false });
+  fail(error);
+  await rpc<string>('admin_booth_save', { p_session: session, p_path: path, p_look: look });
+  return path;
+}
+/** Email every reel of this visit to the guest, attached as JPEGs (base64). */
+export const boothSend = (session: string, email: string, images: string[]) =>
+  rpc<{ sent: boolean; reels: number }>('admin_booth_send', { p_session: session, p_email: email, p_images: images });
+export const boothAlbum = (limit = 200) => rpc<{ count: number; emailed: number; reels: BoothReel[] }>('admin_booth_album', { p_limit: limit });
+/** Remove a reel from the album: its record, then its picture in storage. */
+export async function boothDelete(id: string) {
+  const path = await rpc<string | null>('admin_booth_delete', { p_id: id });
+  if (path) {
+    const { error } = await supabase.storage.from('photobooth').remove([path]);
+    fail(error);
+  }
 }

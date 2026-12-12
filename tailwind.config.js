@@ -18,6 +18,7 @@ export default {
         sans: ['"DM Sans"', 'system-ui', 'sans-serif'],
         hand: ['Caveat', 'cursive'],
         script: ['"Pinyon Script"', 'cursive'],
+        caps: ['Cinzel', '"Trajan Pro"', 'Georgia', 'serif'],
       },
       letterSpacing: { couture: '0.32em' },
     },

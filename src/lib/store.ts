@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react';
+import { isSoftwareRenderer } from './gpu';
 
 export type Location = 'street' | 'entrance' | 'guestlist' | 'whispers' | 'ballroom' | 'atelier' | 'jukebox';
 
@@ -59,6 +60,14 @@ interface State {
   overStreet: boolean;
   /** Hidden in Paris: the keys this guest has found (null until loaded) */
   hiddenFound: string[] | null;
+  /** the background song has actually played (browsers hold it until a first tap) */
+  musicStarted: boolean;
+  /** a background song is set (the speaker offers to play it until it has started) */
+  musicPresent: boolean;
+  /** the 3D canvas stops drawing while a new room is prepared behind the travel veil */
+  holdFrames: boolean;
+  /** the same while the loader covers the street on the first visit */
+  bootHold: boolean;
 }
 
 const prefersReduced =
@@ -93,11 +102,18 @@ let state: State = {
   veil: 0,
   invitationOpen: false,
   introDone: false,
-  // music on by default; a guest who turns it off stays off (saved in lw:prefs)
-  sound: savedPrefs.sound ?? true,
+  // music on by default; a guest who turns it off stays off (saved in lw:prefs). Before 21 Nov the
+  // speaker's first tap muted a song the browser had not started yet, saving "off" by accident: a
+  // saved "off" from before then (no soundV) is ignored once, so everyone starts with music again.
+  sound: savedPrefs.soundV === 2 ? (savedPrefs.sound ?? true) : true,
+  musicStarted: false,
+  musicPresent: false,
+  holdFrames: false,
+  bootHold: false,
   reducedMotion: savedPrefs.reducedMotion ?? !!prefersReduced,
-  quality: savedPrefs.quality ?? (isSmall || isWeak ? 'low' : 'high'),
-  lite: savedPrefs.lite ?? (typeof window !== 'undefined' ? !webglAvailable() : false),
+  quality: savedPrefs.quality ?? (isWeak ? 'low' : 'high'),
+  // no WebGL, or WebGL drawn by the processor (no graphics chip): the 2D site, never a frozen 3D one
+  lite: savedPrefs.lite ?? (typeof window !== 'undefined' ? !webglAvailable() || isSoftwareRenderer() : false),
   hoverLabel: null,
   focus: null,
   panelOpen: false,
@@ -116,7 +132,7 @@ export const store = {
       try {
         localStorage.setItem(
           'lw:prefs',
-          JSON.stringify({ sound: state.sound, reducedMotion: state.reducedMotion, quality: state.quality, lite: state.lite }),
+          JSON.stringify({ sound: state.sound, soundV: 2, reducedMotion: state.reducedMotion, quality: state.quality, lite: state.lite }),
         );
       } catch {
         /* storage unavailable */

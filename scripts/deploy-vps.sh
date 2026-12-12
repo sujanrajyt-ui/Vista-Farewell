@@ -42,6 +42,13 @@ reload=0
 
 rm -rf "$P.new" "$P.old"; mkdir "$P.new"
 tar -xzf "$T" -C "$P.new"; rm -f "$T"
+# Keep the previous builds' files for a week: a guest whose tab opened before this publish still
+# asks for them (each room is loaded when first visited), and deleting them left that guest on a
+# black screen. Same names are never overwritten (-n); week-old leftovers are pruned.
+if [ -d "$P/assets" ] && [ -d "$P.new/assets" ]; then
+  cp -an "$P/assets/." "$P.new/assets/"
+  find "$P.new/assets" -type f -mtime +7 -delete
+fi
 chown -R "$OWNER:$OWNER" "$P.new"
 if [ -d "$P" ]; then
   cmp -s "$P/.htaccess" "$P.new/.htaccess" || reload=1

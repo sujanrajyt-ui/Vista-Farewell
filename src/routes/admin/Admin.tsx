@@ -11,12 +11,16 @@ import { CheckIn } from './CheckIn';
 import { Guests } from './Guests';
 import { Whispers } from './Whispers';
 import { Yearbook } from './Yearbook';
-import { Awards } from './Awards';
+import { ReelPhotos } from './ReelPhotos';
+import { Unofficial } from './Unofficial';
+import { Bingo } from './Bingo';
+import { Capsules } from './Capsules';
+import { Photobooth } from './Photobooth';
+import { Games } from './Games';
 import { Announcements } from './Announcements';
 import { Projector } from './Projector';
 import { BackgroundMusic } from './BackgroundMusic';
 import { Photos } from './Photos';
-import { ReelPhotos } from './ReelPhotos';
 import './admin.css';
 import { liveMode } from '../../lib/api';
 
@@ -73,7 +77,11 @@ function Shell({ session }: { session: Session }) {
     { to: 'whispers', label: 'Whispers', fr: 'Whispers', badge: s?.pendingWhispers },
     { to: 'yearbook', label: 'Yearbook', fr: 'The Last Rewind approvals', badge: s?.pendingYearbook },
     { to: 'reel', label: 'Reel photos', fr: 'The Last Rewind reel' },
-    { to: 'awards', label: 'Awards', fr: 'Awards' },
+    { to: 'unofficial', label: 'Awards', fr: 'Write-in awards & the show' },
+    { to: 'games', label: 'Games', fr: 'Players, leaderboards, stats' },
+    { to: 'bingo', label: 'Bingo', fr: 'Farewell Bingo, live' },
+    { to: 'capsule', label: 'Time capsule', fr: 'Letters for 28 Nov 2027' },
+    { to: 'photobooth', label: 'Photobooth', fr: 'The booth and its reels' },
     { to: 'photos', label: 'Gallery photos', fr: 'Vestibule frames' },
     { to: 'music', label: 'Site music', fr: 'Music' },
     { to: 'announcements', label: 'Announcements', fr: 'Announcements' },
@@ -143,8 +151,13 @@ function Shell({ session }: { session: Session }) {
           <Route path="guests" element={<Guests />} />
           <Route path="whispers" element={<Whispers />} />
           <Route path="yearbook" element={<Yearbook />} />
-          <Route path="awards" element={<Awards />} />
           <Route path="reel" element={<ReelPhotos />} />
+          <Route path="awards" element={<Navigate to="../unofficial" replace />} />
+          <Route path="unofficial" element={<Unofficial />} />
+          <Route path="games" element={<Games />} />
+          <Route path="bingo" element={<Bingo />} />
+          <Route path="capsule" element={<Capsules />} />
+          <Route path="photobooth" element={<Photobooth />} />
           <Route path="photos" element={<Photos />} />
           <Route path="music" element={<BackgroundMusic />} />
           <Route path="announcements" element={<Announcements />} />

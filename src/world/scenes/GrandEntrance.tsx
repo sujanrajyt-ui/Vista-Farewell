@@ -4,9 +4,10 @@
 // Parisian artwork, mirrors, sconces, roses, and the Whisper Wall's notice board by
 // the stairs. Every number and photograph shown here comes from the database.
 import { MeshReflectorMaterial } from '@react-three/drei';
-import { useThree } from '@react-three/fiber';
+import { useFrame, useThree } from '@react-three/fiber';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { Candle, Halo, Petals } from '../parts/Atmosphere';
 import { CrystalChandelier } from '../parts/CrystalChandelier';
 import { BallroomDoorway, DOORWAY } from '../parts/BallroomDoorway';
@@ -16,13 +17,16 @@ import { MergeStatic } from '../parts/MergeStatic';
 import { PaperStarStrings, RibbonSwags } from '../parts/Moodboard';
 import { Baked } from '../parts/Baked';
 import { useFontsReady } from '../parts/Invitation3D';
-import { marble, parchment, walnut } from '../textures';
+import { marble, parchment, textTexture, walnut } from '../textures';
 import { navRef, store, useStore } from '../../lib/store';
 import { carpetTexture } from '../parts/RedCarpet';
+import { ChandelierEgg } from '../parts/EasterEggs';
 import { api } from '../../lib/api';
 import { openYearbook } from '../../lib/gate';
 import { canvas, coffers, rng, salonWall, tex, useWarmEnvironment } from '../hall';
+import { AFTERGLOW } from '../../lib/afterglow';
 
+const hallTex: { floor?: THREE.Texture; stone?: THREE.Texture; ceiling?: THREE.Texture } = {};
 const HW = 6.8; // half width of the hall
 const ZF = 17; // front wall
 const ZB = -19.95; // farewell wall
@@ -153,12 +157,12 @@ function Staircase({ high }: { high: boolean }) {
   }, []);
   const marb = useMemo(() => marble('ivory'), []);
   const runner = useMemo(() => {
-    const t = carpetTexture();
+    const t = carpetTexture('hall-stairs');
     t.repeat.set(1, 0.22);
     return t;
   }, []);
   const landingRunner = useMemo(() => {
-    const t = carpetTexture();
+    const t = carpetTexture('hall-landing');
     t.repeat.set(1, 3);
     return t;
   }, []);
@@ -450,6 +454,182 @@ function Console({ position }: { position: [number, number, number] }) {
   );
 }
 
+/** The red carpet carried in from the street: a velvet runner from the front door to the foot of
+ *  the stairs, where the stair runner takes over up to the Prom Night doors, with brass
+ *  stanchions and velvet ropes along both sides. */
+function HallRunner() {
+  const m = mats();
+  const from = ZF - 0.6;
+  const to = -5; // the stairs' first step
+  const width = 3.0; // the same as the stair runner
+  const len = from - to;
+  const tex = useMemo(() => {
+    const t = carpetTexture('hall-runner');
+    t.repeat.set(1, len / 2.2);
+    return t;
+  }, [len]);
+  // posts every 2.4 m along both sides, the last a step short of the stairs
+  const posts = useMemo(() => {
+    const out: THREE.Vector3[] = [];
+    for (let z = 11.6; z >= -3.4; z -= 2.5) for (const s of [-1, 1]) out.push(new THREE.Vector3(s * (width / 2 + 0.42), 0, z));
+    return out;
+  }, []);
+  const postGeo = useMemo(
+    () =>
+      new THREE.LatheGeometry(
+        [
+          [0, 0],
+          [0.17, 0],
+          [0.17, 0.025],
+          [0.12, 0.05],
+          [0.05, 0.08],
+          [0.03, 0.12],
+          [0.026, 0.86],
+          [0.04, 0.88],
+          [0.05, 0.92],
+          [0.045, 0.98],
+          [0.02, 1.02],
+          [0, 1.03],
+        ].map(([a, b]) => new THREE.Vector2(a, b)),
+        20,
+      ),
+    [],
+  );
+  const postsRef = useRef<THREE.InstancedMesh>(null!);
+  useLayoutEffect(() => {
+    const o = new THREE.Object3D();
+    posts.forEach((p, i) => {
+      o.position.copy(p);
+      o.updateMatrix();
+      postsRef.current.setMatrixAt(i, o.matrix);
+    });
+    postsRef.current.instanceMatrix.needsUpdate = true;
+  }, [posts]);
+  const ropes = useMemo(() => {
+    const parts: THREE.BufferGeometry[] = [];
+    for (const s of [-1, 1]) {
+      const side = posts.filter((p) => Math.sign(p.x) === s).sort((a, b) => b.z - a.z);
+      for (let i = 0; i < side.length - 1; i++) {
+        const a = side[i].clone().setY(0.93);
+        const b = side[i + 1].clone().setY(0.93);
+        const mid = a.clone().lerp(b, 0.5).setY(0.64);
+        parts.push(new THREE.TubeGeometry(new THREE.QuadraticBezierCurve3(a, mid, b), 16, 0.024, 8, false));
+      }
+    }
+    return mergeGeometries(parts);
+  }, [posts]);
+  const velvetRope = useMemo(() => new THREE.MeshStandardMaterial({ color: '#6d1324', roughness: 0.75, emissive: new THREE.Color('#2a0408'), emissiveIntensity: 0.3 }), []);
+  useEffect(() => () => {
+    ropes.dispose();
+    postGeo.dispose();
+    velvetRope.dispose();
+  }, [ropes, postGeo, velvetRope]);
+  return (
+    <group>
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.012, (from + to) / 2]} receiveShadow>
+        <planeGeometry args={[width, len]} />
+        <meshStandardMaterial map={tex} color="#ffd8c4" roughness={0.85} />
+      </mesh>
+      <instancedMesh ref={postsRef} args={[postGeo, m.brass, posts.length]} />
+      <mesh geometry={ropes} material={velvetRope} />
+    </group>
+  );
+}
+
+/** A Parisian post box on the landing by the ballroom doors, midnight-blue enamel with brass trim and a letter
+ *  waiting in the slot: tap it to write to yourself (the Time Capsule). No light of its own. */
+function PostBox({ position, onTap }: { position: [number, number, number]; onTap: () => void }) {
+  const m = mats();
+  const enamel = useMemo(() => new THREE.MeshStandardMaterial({ color: '#15265a', roughness: 0.32, metalness: 0.35 }), []);
+  const iron = useMemo(() => new THREE.MeshStandardMaterial({ color: '#191b26', roughness: 0.45, metalness: 0.6 }), []);
+  const label = useMemo(
+    () =>
+      textTexture(
+        [
+          { text: 'LA POSTE', font: '600 120px Cinzel, Georgia, serif', color: '#e2c27f', y: 150, letterSpacing: 14 },
+          { text: 'Time Capsule', font: 'italic 92px "Cormorant Garamond", Georgia, serif', color: '#f3ebdd', y: 300 },
+          { text: 'LETTRES POUR 2027', font: '500 46px Cinzel, Georgia, serif', color: '#c9a66b', y: 420, letterSpacing: 10 },
+        ],
+        1024,
+        512,
+        '#15265a',
+      ),
+    [],
+  );
+  const envelope = useRef<THREE.MeshStandardMaterial>(null!);
+  useFrame(({ clock }) => {
+    // the waiting letter glows softly, inviting a tap
+    envelope.current.emissiveIntensity = 0.18 + 0.16 * (0.5 + 0.5 * Math.sin(clock.elapsedTime * 2.2));
+  });
+  useEffect(() => () => {
+    enamel.dispose();
+    iron.dispose();
+    label.dispose();
+  }, [enamel, iron, label]);
+  return (
+    <group
+      position={position}
+      rotation={[0, -Math.PI / 2, 0]}
+      onClick={(e) => {
+        e.stopPropagation();
+        onTap();
+      }}
+      onPointerOver={() => (document.body.style.cursor = 'pointer')}
+      onPointerOut={() => (document.body.style.cursor = '')}
+    >
+      {/* cast-iron pedestal */}
+      <mesh position={[0, 0.03, 0]} material={iron}>
+        <cylinderGeometry args={[0.17, 0.19, 0.06, 24]} />
+      </mesh>
+      <mesh position={[0, 0.45, 0]} material={iron}>
+        <cylinderGeometry args={[0.06, 0.08, 0.8, 16]} />
+      </mesh>
+      {/* the box, with a rounded top */}
+      <mesh position={[0, 1.16, 0]} material={enamel} castShadow>
+        <boxGeometry args={[0.5, 0.62, 0.36]} />
+      </mesh>
+      <mesh position={[0, 1.47, 0]} rotation={[Math.PI / 2, 0, 0]} material={enamel}>
+        <cylinderGeometry args={[0.25, 0.25, 0.36, 28, 1, false, Math.PI / 2, Math.PI]} />
+      </mesh>
+      {/* brass bands, top and bottom, and a finial */}
+      {[0.86, 1.47].map((y) => (
+        <mesh key={y} position={[0, y, 0]} material={m.brass}>
+          <boxGeometry args={[0.53, 0.03, 0.39]} />
+        </mesh>
+      ))}
+      <mesh position={[0, 1.75, 0]} material={m.brass}>
+        <sphereGeometry args={[0.035, 14, 10]} />
+      </mesh>
+      {/* the enamel plate */}
+      <mesh position={[0, 1.08, 0.182]}>
+        <planeGeometry args={[0.4, 0.2]} />
+        <meshStandardMaterial map={label} roughness={0.4} metalness={0.2} />
+      </mesh>
+      <mesh position={[0, 1.08, 0.181]} material={m.brass}>
+        <planeGeometry args={[0.43, 0.23]} />
+      </mesh>
+      {/* the slot, its brass lip, and a sealed letter half posted */}
+      <mesh position={[0, 1.33, 0.183]} material={m.brass}>
+        <boxGeometry args={[0.3, 0.07, 0.01]} />
+      </mesh>
+      <mesh position={[0, 1.33, 0.189]}>
+        <planeGeometry args={[0.24, 0.022]} />
+        <meshBasicMaterial color="#05060a" />
+      </mesh>
+      <group position={[0.02, 1.36, 0.2]} rotation={[-0.25, 0, -0.06]}>
+        <mesh>
+          <boxGeometry args={[0.2, 0.11, 0.005]} />
+          <meshStandardMaterial ref={envelope} color="#f3ebdd" roughness={0.7} emissive="#ffe2a8" emissiveIntensity={0.25} />
+        </mesh>
+        <mesh position={[0, 0, 0.004]} rotation={[Math.PI / 2, 0, 0]}>
+          <cylinderGeometry args={[0.018, 0.018, 0.006, 16]} />
+          <meshStandardMaterial color="#7c1a2c" roughness={0.5} />
+        </mesh>
+      </group>
+    </group>
+  );
+}
+
 /* ───────────── the hall ───────────── */
 
 function KeyLight({ position, target }: { position: [number, number, number]; target: [number, number, number] }) {
@@ -559,7 +739,7 @@ function BakedLight() {
       {/* under the landing's lip, where the stair meets the floor */}
       <Shade position={[0, 0.012, LANDING + 0.9]} rotation={[-Math.PI / 2, 0, Math.PI]} size={[HW * 2, 1.8]} opacity={0.45} />
       {/* warm pools: the chandelier on the floor, the doorway's glow on the landing and stairs */}
-      <Shade kind="pool" additive color="#ffd9b0" position={[0, 0.02, -3]} rotation={[-Math.PI / 2, 0, 0]} size={[9, 11]} opacity={0.16} />
+      <Shade kind="pool" additive color="#ffd9b0" position={[0, 0.02, -3]} rotation={[-Math.PI / 2, 0, 0]} size={[9, 11]} opacity={0.22} />
       <Shade kind="pool" additive color="#ffc68a" position={[0, 4.03, ZB + 2.2]} rotation={[-Math.PI / 2, 0, 0]} size={[5.5, 5]} opacity={0.22} />
       <Shade kind="pool" additive color="#ffc68a" position={[0, 2.6, -9.2]} rotation={[-Math.PI / 2 + 0.46, 0, 0]} size={[4.5, 7]} opacity={0.12} />
     </group>
@@ -647,9 +827,10 @@ export default function GrandEntrance() {
     };
   }, [high]);
 
-  const floor = useMemo(() => vestibuleFloor(), []);
-  const stone = useMemo(() => salonWall(), []);
-  const ceiling = useMemo(() => coffers([(HW * 2) / 4, (ZF - ZB) / 4]), []);
+  // painted once and kept, so the background build (see Prewarm) and later visits reuse them
+  const floor = useMemo(() => (hallTex.floor ??= vestibuleFloor()), []);
+  const stone = useMemo(() => (hallTex.stone ??= salonWall()), []);
+  const ceiling = useMemo(() => (hallTex.ceiling ??= coffers([(HW * 2) / 4, (ZF - ZB) / 4])), []);
   const wallMats = useMemo(() => {
     const side = stone.clone();
     side.wrapS = side.wrapT = THREE.RepeatWrapping;
@@ -706,7 +887,7 @@ export default function GrandEntrance() {
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0, (ZF + LANDING) / 2]} receiveShadow>
         <planeGeometry args={[HW * 2, ZF - LANDING]} />
         {high ? (
-          <MeshReflectorMaterial map={floor} blur={[300, 100]} resolution={512} mixBlur={1} mixStrength={1.4} roughness={0.42} metalness={0.1} mirror={0.45} color="#ffffff" depthScale={0.15} />
+          <MeshReflectorMaterial map={floor} blur={[150, 50]} resolution={256} mixBlur={1} mixStrength={1.4} roughness={0.42} metalness={0.1} mirror={0.45} color="#ffffff" depthScale={0.15} />
         ) : (
           <meshStandardMaterial map={floor} roughness={0.22} metalness={0.05} />
         )}
@@ -865,6 +1046,14 @@ export default function GrandEntrance() {
       <Mirror position={[HW - 0.05, 1.3, -1.9]} rotationY={-Math.PI / 2} width={1.4} height={3.2} />
       <RoseArrangement position={[HW - 0.35, 0.95, -1.4]} base="bowl" radius={0.32} count={20} ivory={0.5} cascade={-1} seed={7} />
       <CandleCluster position={[HW - 0.32, 0.95, -2.55]} light={high} />
+      {/* on the landing beside the Prom Night doors: the post box for the Time Capsule */}
+      <group position={[4.75, 4, -14.1]} scale={1.3}>
+        <PostBox key={fontsReady ? 'fonts' : 'plain'} position={[0, 0, 0]} onTap={() => navRef.open('/time-capsule')} />
+      </group>
+      <Plaque position={[4.75, 7.75, -14.1]} fr="La Poste" en={AFTERGLOW ? 'Time Capsule · sealed till 2027' : 'Time Capsule · write to future you'} onSelect={() => navRef.open('/time-capsule')} distanceFactor={13} />
+
+      {/* the red carpet, carried in from the street to the stairs */}
+      <HallRunner />
 
       {/* engraved inscriptions */}
       {fontsReady && (
@@ -898,7 +1087,12 @@ export default function GrandEntrance() {
       >
         <GuestLectern />
       </group>
-      <Plaque position={[-4.6, 2.35, 1.6]} fr="Register" en="Get your invitation pass" onSelect={() => go('guestlist')} distanceFactor={7} />
+      {/* after the night the guestbook lectern opens the yearbook: there is nothing left to sign */}
+      {AFTERGLOW ? (
+        <Plaque position={[-4.6, 2.35, 1.6]} fr="Yearbook" en="The Last Rewind" onSelect={() => void openYearbook()} distanceFactor={7} />
+      ) : (
+        <Plaque position={[-4.6, 2.35, 1.6]} fr="Register" en="Get your invitation pass" onSelect={() => go('guestlist')} distanceFactor={7} />
+      )}
       {/* its twin on the right: the games to play before the night */}
       <GamesTable onTap={() => window.dispatchEvent(new Event(GAMES_TOGGLE))} />
       <GamesPlaque position={[4.6, 2.35, 1.6]} onOpen={(path) => navRef.open(path)} distanceFactor={7} />
@@ -908,6 +1102,8 @@ export default function GrandEntrance() {
         <cylinderGeometry args={[0.9, 1.1, 0.1, 40]} />
       </mesh>
       <CrystalChandelier position={[0, 0, -7]} ceiling={CEIL - 0.1} drop={1.1} scale={1.35} lightIntensity={30} />
+      {/* a little secret: tap the chandelier */}
+      <ChandelierEgg position={[0, 13.6, -7]} />
       {/* the chandelier's light as a soft key: stairs, newels, roses and the lectern cast shadows */}
       {high && <KeyLight position={[0, CEIL - 1.5, 3]} target={[0, 0, -7]} />}
       <Petals count={10} area={[8, 5, 8]} center={[0, 0.5, 2]} color="#7f1526" />

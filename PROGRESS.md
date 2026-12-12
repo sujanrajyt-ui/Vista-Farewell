@@ -54,7 +54,7 @@ Resume point for any future session. Keep this file current.
 - [x] Local Supabase running; RLS/RPC smoke tests (see commit history / this file)
 - [x] Desktop 1440×900 + phone 375×812 screenshots: street, whispers, ballroom, guest list, pass
 - [x] 1080p projector test (whispers wall, Final Waltz)
-- [ ] Production build size check, Lighthouse pass, real-phone camera check-in test
+- [x] Production build size check + Lighthouse pass (26 Nov: a11y/SEO/best-practices 100; boot trace clean — 2 long tasks, ~23 ms blocking; two per-frame wastes removed: CameraRig now allocation-free, LightBudget scene sweep runs every 6th frame not every frame). Real-phone camera check-in still to test.
 
 ## Known limitations (honest)
 - Photo/voice uploads happen before the RPC call; a failed RPC can leave an orphaned file in a private bucket (never public).

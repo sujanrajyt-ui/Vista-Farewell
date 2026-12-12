@@ -11,7 +11,7 @@ import { coffers, rng, salonWall, tex, useWarmEnvironment } from '../hall';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { CrystalChandelier } from '../parts/CrystalChandelier';
 import { Curtain } from '../parts/Furnishings';
-import { CeilingDrapes, CrescentMoon, FairyCurtain, HangingStars, LightTower } from '../parts/Starlight';
+import { CeilingDrapes, CrescentMoon, FairyCurtain, GoldTower, HangingStars } from '../parts/Starlight';
 import { Photobooth } from '../parts/Moodboard';
 import { useFontsReady } from '../parts/Invitation3D';
 import { glow, marble, walnut } from '../textures';
@@ -522,7 +522,7 @@ export default function Ballroom() {
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0, (FRONT + BACK) / 2]} receiveShadow>
         <planeGeometry args={[HALF * 2, FRONT - BACK]} />
         {high ? (
-          <MeshReflectorMaterial map={floor} blur={[400, 140]} resolution={512} mixBlur={1} mixStrength={0.9} roughness={0.55} metalness={0.05} mirror={0.28} color="#ffffff" depthScale={0.1} />
+          <MeshReflectorMaterial map={floor} blur={[200, 70]} resolution={256} mixBlur={1} mixStrength={0.9} roughness={0.55} metalness={0.05} mirror={0.28} color="#ffffff" depthScale={0.1} />
         ) : (
           <meshStandardMaterial map={floor} roughness={0.4} />
         )}
@@ -649,11 +649,11 @@ export default function Ballroom() {
       </group>
       {/* gilt proscenium, velvet house curtains and valance */}
       <mesh geometry={proscenium} material={m.gilt} position={[0, STAGE_H, STAGE_Z - 3.2]} />
-      {/* moodboard stage: a black backdrop under a curtain of fairy lights, stars, moon and a tower of light */}
-      <Curtain position={[0, 6.6, STAGE_Z - 4.0]} width={16} height={10.8} gather={0} color="#08070b" sheenColor="#2a2633" />
+      {/* the stage: navy velvet, the gold Eiffel Tower artwork, fairy lights, stars and moon */}
+      <Curtain position={[0, 6.6, STAGE_Z - 4.0]} width={16} height={10.8} gather={0} color="#071a46" sheenColor="#2a4a8c" />
       {/* the fairy lights start below the lettering, so the name sits on clean black */}
       <FairyCurtain x0={-7.4} x1={7.4} top={STAGE_H + 5.9} z={STAGE_Z - 3.85} minDrop={1.6} maxDrop={5.0} />
-      <LightTower position={[0, STAGE_H, STAGE_Z - 3.55]} height={5.6} base={3.4} />
+      <GoldTower position={[0, STAGE_H, STAGE_Z - 3.55]} height={6.1} />
       <CrescentMoon position={[-6.5, STAGE_H + 8.3, STAGE_Z - 3.0]} radius={0.85} tilt={0.35} />
       <HangingStars
         top={STAGE_H + 9.6}

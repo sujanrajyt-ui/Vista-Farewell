@@ -13,6 +13,7 @@ export function Overview({ stats }: Props) {
   const tiles: { label: string; value: number | undefined; to?: string; accent?: boolean }[] = [
     { label: 'Registered', value: s?.registered, to: '/admin/guests' },
     { label: 'Arrived', value: s?.arrived, to: '/admin/checkin', accent: true },
+    { label: 'Food served', value: s?.fed, to: '/admin/guests' },
     { label: 'Pending whispers', value: s?.pendingWhispers, to: '/admin/whispers' },
   ];
 

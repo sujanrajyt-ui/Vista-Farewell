@@ -11,7 +11,7 @@ import { ConfirmDialog, Empty, ErrorBox, Modal, PageHeader, Spinner, Tabs, fmtTi
 import { withBase } from '../../lib/base';
 import { ProfileEditor, type ProfileTarget } from './ProfileEditor';
 
-type Filter = 'all' | 'arrived' | 'pending';
+type Filter = 'all' | 'arrived' | 'pending' | 'fed' | 'unfed';
 
 const csvCell = (v: unknown) => {
   let s = v == null ? '' : String(v);
@@ -42,12 +42,15 @@ export function Guests() {
     return (guests.data ?? []).filter((g) => {
       if (filter === 'arrived' && !g.checked_in_at) return false;
       if (filter === 'pending' && g.checked_in_at) return false;
+      if (filter === 'fed' && !g.food_served_at) return false;
+      if (filter === 'unfed' && (!g.checked_in_at || g.food_served_at)) return false;
       if (!q) return true;
       return g.full_name.toLowerCase().includes(q) || g.guest_code.toLowerCase().includes(q) || g.email.toLowerCase().includes(q);
     });
   }, [guests.data, term, filter]);
 
   const arrivedCount = (guests.data ?? []).filter((g) => g.checked_in_at).length;
+  const fedCount = (guests.data ?? []).filter((g) => g.food_served_at).length;
 
   async function act(g: AdminGuest, fn: () => Promise<unknown>, okMsg: string) {
     setBusyId(g.id);
@@ -92,9 +95,9 @@ export function Guests() {
     setExporting(true);
     try {
       const all = await listAllGuests();
-      const head = ['guest_code', 'full_name', 'email', 'usn', 'tagline', 'registered_at', 'checked_in_at', 'checkin_method'];
+      const head = ['guest_code', 'full_name', 'email', 'usn', 'tagline', 'registered_at', 'checked_in_at', 'checkin_method', 'food_served_at'];
       const lines = [head.join(',')].concat(
-        all.map((g) => [g.guest_code, g.full_name, g.email, g.student_id, g.tagline, g.created_at, g.checked_in_at, g.checkin_method].map(csvCell).join(',')),
+        all.map((g) => [g.guest_code, g.full_name, g.email, g.student_id, g.tagline, g.created_at, g.checked_in_at, g.checkin_method, g.food_served_at].map(csvCell).join(',')),
       );
       const blob = new Blob(['﻿' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' });
       const a = document.createElement('a');
@@ -144,7 +147,7 @@ export function Guests() {
         </label>
         <input id="guest-search" className="input max-w-md" type="search" placeholder="Search name, code or email" value={term} onChange={(e) => setTerm(e.target.value)} />
         <p className="text-sm text-ivory/50">
-          {rows.length} shown · {arrivedCount} arrived
+          {rows.length} shown · {arrivedCount} arrived · {fedCount} food served
         </p>
       </div>
       <Tabs
@@ -154,6 +157,8 @@ export function Guests() {
           { id: 'all', label: 'All' },
           { id: 'arrived', label: 'Arrived' },
           { id: 'pending', label: 'Not arrived' },
+          { id: 'fed', label: 'Food served' },
+          { id: 'unfed', label: 'Arrived, no food yet' },
         ]}
       />
 
@@ -172,6 +177,7 @@ export function Guests() {
                   <th className="pr-3">Email</th>
                   <th className="pr-3">Dept · Batch</th>
                   <th className="pr-3">Arrived</th>
+                  <th className="pr-3">Food</th>
                   <th />
                 </tr>
               </thead>
@@ -185,6 +191,7 @@ export function Guests() {
                       {[g.student_id, g.department, g.batch].filter(Boolean).join(' · ')}
                     </td>
                     <td className={`whitespace-nowrap pr-3 ${g.checked_in_at ? 'text-champagne' : 'text-ivory/30'}`}>{fmtTime(g.checked_in_at)}</td>
+                    <td className={`whitespace-nowrap pr-3 ${g.food_served_at ? 'text-emerald-300' : 'text-ivory/30'}`}>{g.food_served_at ? fmtTime(g.food_served_at) : '—'}</td>
                     <td className="py-2">
                       <Actions g={g} />
                     </td>
@@ -206,6 +213,7 @@ export function Guests() {
                   {[g.student_id, g.department, g.batch].filter(Boolean).join(' · ')}
                 </p>
                 <p className={`mt-1 text-xs ${g.checked_in_at ? 'text-champagne' : 'text-ivory/30'}`}>{g.checked_in_at ? `Arrived ${fmtTime(g.checked_in_at)}` : 'Not arrived'}</p>
+                {g.food_served_at && <p className="text-xs text-emerald-300">Food served {fmtTime(g.food_served_at)}</p>}
                 <div className="mt-3">
                   <Actions g={g} />
                 </div>

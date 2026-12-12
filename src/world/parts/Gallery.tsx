@@ -82,16 +82,30 @@ const washTex = (() => {
   let t: THREE.Texture | null = null;
   return () => {
     if (t) return t;
+    // the cone a picture light throws down a painting: brightest just under the lamp, fading down
+    // and to the sides, and to nothing at every edge (the old gradient ran past the canvas and showed
+    // as a pale rectangle around each frame)
     const c = document.createElement('canvas');
-    c.width = 128;
-    c.height = 256;
+    c.width = 256;
+    c.height = 512;
     const x = c.getContext('2d')!;
-    const g = x.createRadialGradient(64, 0, 4, 64, 30, 230);
+    x.save();
+    x.translate(128, 70);
+    x.scale(1, 3.4);
+    const g = x.createRadialGradient(0, 0, 4, 0, 0, 120);
     g.addColorStop(0, 'rgba(255,214,150,1)');
-    g.addColorStop(0.35, 'rgba(255,196,120,0.45)');
+    g.addColorStop(0.4, 'rgba(255,198,124,0.45)');
     g.addColorStop(1, 'rgba(255,190,110,0)');
     x.fillStyle = g;
-    x.fillRect(0, 0, 128, 256);
+    x.fillRect(-128, -70 / 3.4, 256, 512 / 3.4);
+    x.restore();
+    // and the top fades in under the lamp instead of starting on a hard line
+    x.globalCompositeOperation = 'destination-in';
+    const top = x.createLinearGradient(0, 0, 0, 60);
+    top.addColorStop(0, 'rgba(0,0,0,0)');
+    top.addColorStop(1, 'rgba(0,0,0,1)');
+    x.fillStyle = top;
+    x.fillRect(0, 0, 256, 512);
     t = new THREE.CanvasTexture(c);
     t.colorSpace = THREE.SRGBColorSpace;
     return t;
@@ -113,6 +127,66 @@ export function Wash({ width, height, opacity = 0.32, delay = 0.6, position }: {
 }
 
 /* ───────────── frames ───────────── */
+
+/**
+ * Gallery photos, loaded once per page and kept: decoded off the main thread, scaled to at most
+ * 1600 px (plenty for a 3 m frame; the originals are camera-sized and froze the hall for most of a
+ * second as they went up to the GPU), uploaded when the browser is idle, and reused on every visit
+ * (and by the hall's background build). Anything that fails falls back to the painted artwork.
+ */
+const photos = new Map<string, Promise<{ tex: THREE.Texture; aspect: number } | null>>();
+function loadPhoto(url: string, aniso: number, gl: THREE.WebGLRenderer) {
+  let p = photos.get(url);
+  if (!p) {
+    p = (async () => {
+      try {
+        const blob = await (await fetch(url, { mode: 'cors' })).blob();
+        const full = await createImageBitmap(blob);
+        const k = Math.min(1, 1600 / Math.max(full.width, full.height));
+        const bmp = await createImageBitmap(full, {
+          imageOrientation: 'flipY',
+          resizeWidth: Math.max(1, Math.round(full.width * k)),
+          resizeHeight: Math.max(1, Math.round(full.height * k)),
+          resizeQuality: 'high',
+        });
+        const aspect = full.width / full.height;
+        full.close();
+        const tex = new THREE.Texture(bmp);
+        tex.flipY = false; // the bitmap is already flipped
+        tex.colorSpace = THREE.SRGBColorSpace;
+        tex.anisotropy = aniso;
+        tex.needsUpdate = true;
+        const idle = (window as unknown as { requestIdleCallback?: (f: () => void, o: { timeout: number }) => void }).requestIdleCallback;
+        const upload = () => {
+          try {
+            gl.initTexture(tex);
+          } catch {
+            /* uploaded on first draw instead */
+          }
+        };
+        if (idle) idle(upload, { timeout: 2000 });
+        else upload();
+        return { tex, aspect };
+      } catch {
+        // browsers without resizing bitmaps (older Safari): the plain loader, as before
+        try {
+          const loader = new THREE.TextureLoader();
+          loader.setCrossOrigin('anonymous');
+          const tex = await loader.loadAsync(url);
+          tex.colorSpace = THREE.SRGBColorSpace;
+          tex.anisotropy = aniso;
+          const img = tex.image as HTMLImageElement;
+          return { tex, aspect: img.width / img.height };
+        } catch {
+          photos.delete(url); // try again next visit
+          return null;
+        }
+      }
+    })();
+    photos.set(url, p);
+  }
+  return p;
+}
 
 function frameGeometry(w: number, h: number, border: number, depth = 0.06) {
   const bevel = border * 0.42;
@@ -165,25 +239,11 @@ export function Frame({
   useEffect(() => {
     if (!url) return;
     let alive = true;
-    const loader = new THREE.TextureLoader();
-    loader.setCrossOrigin('anonymous');
-    loader.load(
-      url,
-      (t) => {
-        if (!alive) return t.dispose();
-        t.colorSpace = THREE.SRGBColorSpace;
-        t.anisotropy = aniso;
-        const img = t.image as HTMLImageElement;
-        setPhoto({ tex: t, aspect: img.width / img.height });
-      },
-      undefined,
-      () => setPhoto(null),
-    );
+    void loadPhoto(url, aniso, gl).then((p) => alive && setPhoto(p));
     return () => {
       alive = false;
     };
   }, [url]);
-  useEffect(() => () => photo?.tex.dispose(), [photo]);
 
   // artwork while a photo is loading or if it failed: never an empty frame
   const fallback = content.kind === 'art' ? content.name : 'nocturne';
@@ -403,19 +463,26 @@ const poolTex = (() => {
   let t: THREE.Texture | null = null;
   return () => {
     if (t) return t;
+    // a soft oval of warm light on the wall: every gradient fades to nothing well inside the canvas,
+    // so no edge of the square ever shows (they used to, as pink boxes behind the sconces)
     const c = document.createElement('canvas');
-    c.width = 128;
-    c.height = 256;
+    c.width = 256;
+    c.height = 512;
     const x = c.getContext('2d')!;
     for (const [cy, r, a] of [
-      [80, 120, 0.85],
-      [160, 90, 0.45],
+      [180, 110, 0.85],
+      [300, 90, 0.4],
     ] as const) {
-      const g = x.createRadialGradient(64, cy, 2, 64, cy, r);
+      x.save();
+      x.translate(128, cy);
+      x.scale(1, 1.55);
+      const g = x.createRadialGradient(0, 0, 2, 0, 0, r);
       g.addColorStop(0, `rgba(255,205,140,${a})`);
+      g.addColorStop(0.55, `rgba(255,196,128,${a * 0.35})`);
       g.addColorStop(1, 'rgba(255,190,120,0)');
       x.fillStyle = g;
-      x.fillRect(0, 0, 128, 256);
+      x.fillRect(-128, -cy / 1.55, 256, 512 / 1.55);
+      x.restore();
     }
     t = new THREE.CanvasTexture(c);
     t.colorSpace = THREE.SRGBColorSpace;

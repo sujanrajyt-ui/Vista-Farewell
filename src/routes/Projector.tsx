@@ -9,6 +9,8 @@ import { store } from '../lib/store';
 import { POSES, rigSet, rigTo } from '../world/rig';
 import { liveMode } from '../lib/api';
 import { BASE } from '../lib/base';
+import { unlockAudio } from '../lib/audio';
+import { UnofficialShow } from '../components/UnofficialShow';
 
 // Organizer screens get true live updates over websockets.
 liveMode.realtime = true;
@@ -80,7 +82,7 @@ export default function Projector() {
   }, [mode]);
 
   return (
-    <div className="grain fixed inset-0 cursor-none overflow-hidden bg-midnight text-ivory" onClick={() => setAudioOk(true)}>
+    <div className="grain fixed inset-0 cursor-none overflow-hidden bg-midnight text-ivory" onClick={() => { setAudioOk(true); unlockAudio(); }}>
       <Suspense fallback={null}>
         <WorldCanvas />
       </Suspense>
@@ -95,9 +97,11 @@ export default function Projector() {
           {mode === 'gallery' && <GalleryWall />}
           {mode === 'jukebox' && <Ambient subtitle="Requests are open — scan the QR to add a song." />}
           {mode === 'final_waltz' && <FinalWaltz musicUrl={st?.final_waltz_music_url ?? null} audioOk={audioOk} />}
+          {mode === 'unofficial' && <UnofficialShow award={st?.unofficial_award} step={st?.unofficial_step} />}
         </motion.div>
       </AnimatePresence>
-      <Corner />
+      {mode !== 'unofficial' && <Corner />}
+      {mode === 'unofficial' && !audioOk && <p className="absolute bottom-6 left-8 z-10 font-sans text-xs uppercase tracking-[0.3em] text-ivory/40">Click once to allow sound</p>}
     </div>
   );
 }
@@ -169,7 +173,7 @@ function AwardsStage({ reveal }: { reveal: boolean }) {
     const t = setTimeout(() => setPhase('name'), 5200); // spotlights sweep, then the name
     return () => clearTimeout(t);
   }, [reveal, poll?.winner_id]);
-  if (!poll) return <Ambient subtitle="The Grand Ball Awards begin shortly." />;
+  if (!poll) return <Ambient subtitle="The awards begin shortly." />;
   const total = list.reduce((a, n) => a + (tallies[n.id] ?? 0), 0);
   return (
     <div className="flex h-full flex-col items-center justify-start pt-[7vh] text-center">

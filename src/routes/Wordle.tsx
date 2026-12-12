@@ -24,10 +24,19 @@ export default function Wordle() {
   const [leaders, setLeaders] = useState<WordleLeader[] | null>(null);
   const [copied, setCopied] = useState(false);
 
+  // which day is on the board: null = today; earlier days can be opened from the chips
+  const [day, setDay] = useState<string | null>(null);
   useEffect(() => {
-    if (registered) api.wordleState().then(setState).catch((e) => setError(friendly(e)));
+    if (registered) api.wordleState(day).then(setState).catch((e) => setError(friendly(e)));
+  }, [registered, day]);
+  useEffect(() => {
     api.wordleLeaders().then(setLeaders).catch(() => setLeaders([]));
-  }, [registered]);
+  }, []);
+  const openDay = (d: string | null) => {
+    setTyped('');
+    setError(null);
+    setDay(d);
+  };
 
   const done = !!state?.finished;
 
@@ -41,7 +50,7 @@ export default function Wordle() {
     setBusy(true);
     setError(null);
     try {
-      const next = await api.wordleGuess(typed);
+      const next = await api.wordleGuess(typed, day);
       setState(next);
       setTyped('');
       if (next.finished) api.wordleLeaders().then(setLeaders).catch(() => {});
@@ -50,7 +59,7 @@ export default function Wordle() {
     } finally {
       setBusy(false);
     }
-  }, [state, done, busy, typed]);
+  }, [state, done, busy, typed, day]);
 
   const press = useCallback(
     (k: string) => {
@@ -111,10 +120,40 @@ export default function Wordle() {
           <p className="mx-auto mt-3 max-w-[460px] font-serif text-[17px] leading-snug text-ivory/75">
             A college word a day, five letters, six tries. A new one every midnight until the farewell.
           </p>
-          {state?.phase === 'on' && (
+          {state?.available && (
             <p className="mt-2 text-[12px] uppercase tracking-[0.24em] text-champagne/80">
               Day {state.number} of {state.total}
+              {!state.today && ' · an earlier word'}
             </p>
+          )}
+          {/* every day so far: tap one to play it (missed a day? catch up) */}
+          {state && state.days.length > 1 && (
+            <div className="mx-auto mt-4 flex max-w-[520px] flex-wrap justify-center gap-1.5" aria-label="Pick a day">
+              {state.days.map((d) => {
+                const current = d.day === state.day;
+                const look =
+                  d.status === 'solved'
+                    ? 'border-emerald-500/70 bg-emerald-600/80 text-white'
+                    : d.status === 'missed'
+                      ? 'border-ivory/20 bg-ivory/10 text-ivory/50 line-through'
+                      : d.status === 'playing'
+                        ? 'border-champagne bg-champagne/15 text-champagne'
+                        : 'border-ivory/25 text-ivory/80';
+                const isToday = d.day === new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+                return (
+                  <button
+                    key={d.day}
+                    type="button"
+                    onClick={() => openDay(d.day)}
+                    className={`min-h-[34px] min-w-[38px] rounded-sm border px-2 text-[13px] tabular-nums transition ${look} ${current ? 'ring-2 ring-champagne ring-offset-2 ring-offset-midnight' : ''}`}
+                    aria-pressed={current}
+                    aria-label={`Day ${d.number}${isToday ? ', today' : ''}: ${d.status === 'new' ? 'not played' : d.status}`}
+                  >
+                    {isToday ? 'Today' : d.number}
+                  </button>
+                );
+              })}
+            </div>
           )}
         </header>
 
@@ -166,9 +205,12 @@ export default function Wordle() {
                   <div className="paper mt-6 w-full px-5 py-5 text-center text-ink">
                     <p className="font-display text-[22px]">{state.solved ? 'Bravo!' : 'So close.'}</p>
                     <p className="mt-1 font-serif text-[17px]">
-                      Today’s word was <b className="tracking-[0.12em]">{state.answer}</b>.
+                      {state.today ? 'Today’s word was' : `Day ${state.number}’s word was`} <b className="tracking-[0.12em]">{state.answer}</b>.
                     </p>
-                    <p className="mt-1 text-[13px] text-ink/60">You’ve solved {state.won} of {state.played} days. A new word comes at midnight.</p>
+                    <p className="mt-1 text-[13px] text-ink/60">
+                      You’ve solved {state.won} of {state.played} days.
+                      {state.days.some((d) => d.status === 'new' || d.status === 'playing') ? ' Catch up on another day above.' : ' A new word comes at midnight.'}
+                    </p>
                     <button className="plate mt-4 min-h-[46px]" onClick={() => void share()}>{copied ? 'Copied: paste it in the group' : 'Share my result'}</button>
                   </div>
                 ) : (

@@ -5,6 +5,7 @@ import { api, downscale, friendly, guestToken, photoThumbnail, type Pass } from 
 import { Button, Field, inputCls, Notice, Panel, Spinner } from '../../components/ui';
 import { RestorePass } from '../../components/RestorePass';
 import type { Location } from '../../lib/store';
+import { AFTERGLOW } from '../../lib/afterglow';
 
 const DEPARTMENTS = ['Computer Science', 'Electronics', 'Mechanical', 'Civil', 'Electrical', 'Information Technology', 'Business Administration', 'Commerce', 'Arts', 'Science'];
 const MAX_PHOTO = 8 * 1024 * 1024;
@@ -28,7 +29,7 @@ function validate(v: Values): Errors {
 }
 
 export default function GuestList({ go }: { go: (l: Location) => void }) {
-  const [state, setState] = useState<'checking' | 'form' | 'restore' | 'listed'>(guestToken.get() ? 'checking' : 'form');
+  const [state, setState] = useState<'checking' | 'form' | 'restore' | 'listed'>(guestToken.get() ? 'checking' : AFTERGLOW ? 'restore' : 'form');
   const [pass, setPass] = useState<Pass | null>(null);
 
   useEffect(() => {
@@ -44,7 +45,7 @@ export default function GuestList({ go }: { go: (l: Location) => void }) {
       .catch((e) => {
         if (!live) return;
         if (String((e as Error)?.message).includes('INVALID_TOKEN')) guestToken.clear();
-        setState('form');
+        setState(AFTERGLOW ? 'restore' : 'form');
       });
     return () => {
       live = false;
@@ -53,9 +54,15 @@ export default function GuestList({ go }: { go: (l: Location) => void }) {
 
   return (
     <Panel
-      eyebrow="III · Register"
-      title={state === 'restore' ? 'Welcome back' : 'Register'}
-      intro={state === 'listed' || state === 'restore' ? undefined : 'Write your name in the guestbook and receive your invitation, a pass to show at the door.'}
+      eyebrow={AFTERGLOW ? 'III · Guestbook' : 'III · Register'}
+      title={state === 'restore' ? (AFTERGLOW ? 'Sign in' : 'Welcome back') : AFTERGLOW ? 'Sign the guestbook' : 'Register'}
+      intro={
+        state === 'listed' || state === 'restore'
+          ? undefined
+          : AFTERGLOW
+            ? 'The night is over. Sign in with the email you registered with and we’ll email you a code.'
+            : 'Write your name in the guestbook and receive your invitation, a pass to show at the door.'
+      }
     >
       {state === 'checking' ? (
         <div className="flex justify-center py-10 text-ink/50" role="status" aria-label="Checking the list">
@@ -69,7 +76,8 @@ export default function GuestList({ go }: { go: (l: Location) => void }) {
             setPass(p);
             setState('listed');
           }}
-          onCancel={() => setState('form')}
+          onCancel={AFTERGLOW ? undefined : () => setState('form')}
+          signIn={AFTERGLOW}
         />
       ) : (
         <>
@@ -95,13 +103,13 @@ function Listed({ pass, go }: { pass: Pass; go: (l: Location) => void }) {
   return (
     <div className="py-2 text-center">
       <Seal />
-      <p className="mt-4 font-display text-2xl italic text-ink">You’re on the list.</p>
+      <p className="mt-4 font-display text-2xl italic text-ink">{AFTERGLOW ? 'Welcome back.' : 'You’re on the list.'}</p>
       <p className="mt-2 font-serif text-[20px] text-ink">{pass.full_name}</p>
       <p className="mt-1 font-sans text-[12px] uppercase tracking-[0.28em] text-ink/60">{pass.guest_code}</p>
       <div className="mt-6 flex flex-col gap-2.5">
-        <Button onClick={() => nav('/pass')}>Open my invitation</Button>
+        <Button onClick={() => nav('/pass')}>{AFTERGLOW ? 'Open my keepsake' : 'Open my invitation'}</Button>
         <Button variant="secondary" onClick={() => go('entrance')}>
-          Enter the ballroom
+          {AFTERGLOW ? 'Walk back in' : 'Enter the ballroom'}
         </Button>
       </div>
     </div>

@@ -1,0 +1,14 @@
+reveal.wav: the award show's winner reveal (drum roll, cymbal crash, applause), trimmed and mixed
+for The Last Waltz. The mix is shared under CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/).
+
+Sources (Wikimedia Commons):
+- Drum roll: "Drum Roll - Concert Band - United States Air Force Band.mp3", United States Air Force
+  Band, public domain (work of the U.S. federal government).
+  https://commons.wikimedia.org/wiki/File:Drum_Roll_-_Concert_Band_-_United_States_Air_Force_Band.mp3
+- Cymbal crash: "Crash.ogg" by ZappaMidiPF, CC BY-SA 4.0.
+  https://commons.wikimedia.org/wiki/File:Crash.ogg
+- Applause: "2023-06-03 Ronacher Wien Schlussaplaus Publikum-Musical.ogg" by DrTrumpet, CC BY-SA 4.0.
+  https://commons.wikimedia.org/wiki/File:2023-06-03_Ronacher_Wien_Schlussaplaus_Publikum-Musical.ogg
+
+Changes: a 3.2 s section of the roll faded up to build; the crash placed at 3.26 s; 7 s of the
+applause (from 1 s in) faded in and out; levelled; 22.05 kHz mono 16-bit WAV.

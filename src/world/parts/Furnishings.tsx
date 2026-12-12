@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { velvet, walnut } from '../textures';
 import { chime } from '../../lib/audio';
 import { store, useStore } from '../../lib/store';
+import { AFTERGLOW } from '../../lib/afterglow';
 
 /** Gathered velvet drape: a plane displaced into soft pleats. */
 export function Curtain({ position, rotation = [0, 0, 0], width = 3, height = 7, color = '#6d1724', gather = 1, sheenColor = '#ff8a8a' }: { position: [number, number, number]; rotation?: [number, number, number]; width?: number; height?: number; color?: string; gather?: number; sheenColor?: string }) {
@@ -57,7 +58,7 @@ export function Plaque({ position, fr, en, onSelect, distanceFactor = 8 }: { pos
 
 
 /** The Games plaque, the Register plaque's twin on the right of the vestibule. Tapping it (or the
- *  games table under it) opens the three games upward, clear of the room buttons below. */
+ *  games table under it) opens the games upward, clear of the room buttons below. */
 export const GAMES_TOGGLE = 'lw-games-toggle';
 export function GamesPlaque({ position, onOpen, distanceFactor = 8 }: { position: [number, number, number]; onOpen: (path: string) => void; distanceFactor?: number }) {
   const visible = useStore((s) => s.scene === 'entrance');
@@ -92,7 +93,7 @@ export function GamesPlaque({ position, onOpen, distanceFactor = 8 }: { position
           style={{ boxShadow: 'inset 0 0 0 3px rgba(17,21,34,.5), inset 0 0 0 4px rgba(201,166,107,.35)' }}
         >
           <span className="block font-display text-[15px] uppercase tracking-[0.18em] text-ivory">Games</span>
-          <span className="mt-0.5 block font-serif text-[14px] italic text-champagne">{open ? 'Pick one to play' : 'Play before the big night'}</span>
+          <span className="mt-0.5 block font-serif text-[14px] italic text-champagne">{open ? 'Pick one to play' : AFTERGLOW ? 'Play once more' : 'Play before the big night'}</span>
         </button>
       </div>
     </Html>

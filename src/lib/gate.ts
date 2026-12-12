@@ -8,6 +8,7 @@ import { api, guestToken, live } from './api';
 import { backendConfigured } from './supabase';
 import { navRef, type Location } from './store';
 import { YEARBOOK_URL } from '../config';
+import { AFTERGLOW } from './afterglow';
 
 const INSIDE: Location[] = ['entrance', 'whispers', 'ballroom', 'atelier', 'jukebox'];
 
@@ -15,7 +16,8 @@ const INSIDE: Location[] = ['entrance', 'whispers', 'ballroom', 'atelier', 'juke
 const params = typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : null;
 const BAKING = import.meta.env.DEV && !!params && (params.has('bake') || params.has('preview'));
 
-export const needsRegistration = (l: Location) => !BAKING && backendConfigured && INSIDE.includes(l) && !guestToken.get();
+// after the night every room is open to anyone: no registering, no signing in
+export const needsRegistration = (l: Location) => !AFTERGLOW && !BAKING && backendConfigured && INSIDE.includes(l) && !guestToken.get();
 
 let ballroomOpen = true;
 // the yearbook stays shut until the organizers open it, so it starts locked until we hear otherwise

@@ -5,8 +5,9 @@ import { Button, Field, inputCls, Notice } from './ui';
 /**
  * "Already registered?" — get your pass back on this phone with a 6-digit code sent to the
  * email you registered with. Other phones you used stay signed in.
+ * In the afterglow the same flow is simply the sign-in: email in, code out, keepsake open.
  */
-export function RestorePass({ onDone, onCancel }: { onDone: (pass: Pass) => void; onCancel?: () => void }) {
+export function RestorePass({ onDone, onCancel, signIn = false }: { onDone: (pass: Pass) => void; onCancel?: () => void; signIn?: boolean }) {
   const [step, setStep] = useState<'email' | 'code'>('email');
   const [email, setEmail] = useState('');
   const [code, setCode] = useState('');
@@ -59,7 +60,9 @@ export function RestorePass({ onDone, onCancel }: { onDone: (pass: Pass) => void
     return (
       <form onSubmit={send} noValidate className="space-y-4 text-left">
         <p className="font-serif text-[17px] leading-snug text-ink/75">
-          Registered on another phone? We’ll email you a 6-digit code to open your invitation here.
+          {signIn
+            ? 'Enter the email you registered with — we’ll send you a 6-digit code to sign you in.'
+            : 'Registered on another phone? We’ll email you a 6-digit code to open your invitation here.'}
         </p>
         <Field id="rp-email" label="The email you registered with">
           <input id="rp-email" type="email" inputMode="email" autoComplete="email" className={inputCls} value={email} onChange={(e) => setEmail(e.target.value)} required />
@@ -94,7 +97,7 @@ export function RestorePass({ onDone, onCancel }: { onDone: (pass: Pass) => void
         />
       </Field>
       {error && <Notice tone="error">{error}</Notice>}
-      <Button type="submit" busy={busy} className="w-full">Open my invitation</Button>
+      <Button type="submit" busy={busy} className="w-full">{signIn ? 'Sign in' : 'Open my invitation'}</Button>
       <div className="flex justify-between gap-3 text-[12px] uppercase tracking-[0.16em] text-ink/60">
         <button type="button" className="min-h-[44px] underline underline-offset-4" onClick={() => { setStep('email'); setError(null); }}>
           Change email

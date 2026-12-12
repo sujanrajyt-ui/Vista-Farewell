@@ -40,7 +40,7 @@ export function CheckIn() {
     setScan(entry);
     setHistory((h) => [entry, ...h].slice(0, 8));
     try {
-      navigator.vibrate?.(res.status === 'ok' ? 80 : [60, 60, 60]);
+      navigator.vibrate?.(res.status === 'ok' || res.status === 'food_ok' ? 80 : [60, 60, 60]);
     } catch {
       /* ignore */
     }
@@ -190,7 +190,7 @@ export function CheckIn() {
             <input
               id="manual-code"
               className="input flex-1"
-              placeholder="LW1:LW-XXXXXX:… or guest code"
+              placeholder="Entry pass, food coupon or guest code"
               value={manual}
               onChange={(e) => setManual(e.target.value)}
               autoCapitalize="off"
@@ -217,8 +217,8 @@ export function CheckIn() {
                 {history.map((h) => (
                   <li key={h.at} className="flex items-center justify-between gap-3 py-2">
                     <span className="truncate">{h.full_name ?? h.reason ?? 'Unknown'}</span>
-                    <span className={`whitespace-nowrap text-xs ${h.status === 'ok' ? 'text-champagne' : h.status === 'duplicate' ? 'text-amber-300' : 'text-red-300'}`}>
-                      {h.status} · {fmtClock(new Date(h.at).toISOString())}
+                    <span className={`whitespace-nowrap text-xs ${h.status === 'ok' ? 'text-champagne' : h.status === 'food_ok' ? 'text-emerald-300' : h.status === 'duplicate' || h.status === 'food_duplicate' ? 'text-amber-300' : 'text-red-300'}`}>
+                      {STATUS_LABEL[h.status]} · {fmtClock(new Date(h.at).toISOString())}
                     </span>
                   </li>
                 ))}
@@ -234,16 +234,30 @@ export function CheckIn() {
 function IdleCard({ busy }: { busy: boolean }) {
   return (
     <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="flex min-h-[300px] items-center justify-center rounded-sm border border-dashed border-ivory/20 p-6 text-center">
-      <p className="font-serif text-2xl italic text-ivory/50">{busy ? 'Verifying…' : 'Hold a pass up to the camera'}</p>
+      <div>
+        <p className="font-serif text-2xl italic text-ivory/50">{busy ? 'Verifying…' : 'Hold a pass up to the camera'}</p>
+        {!busy && <p className="mt-2 text-xs text-ivory/40">Entry passes check guests in; food coupons mark dinner served.</p>}
+      </div>
     </motion.div>
   );
 }
 
+const STATUS_LABEL: Record<CheckInResult['status'], string> = {
+  ok: 'checked in',
+  duplicate: 'already in',
+  invalid: 'invalid',
+  food_ok: 'food served',
+  food_duplicate: 'food already served',
+};
+
 function ResultCard({ scan }: { scan: Scan }) {
+  const food = scan.kind === 'food' || scan.status === 'food_ok' || scan.status === 'food_duplicate';
   const tone =
-    scan.status === 'ok'
+    scan.status === 'food_ok'
+      ? { border: 'border-emerald-400', bg: 'bg-emerald-900/30', text: 'text-emerald-300' }
+      : scan.status === 'ok'
       ? { border: 'border-champagne', bg: 'bg-champagne/10', text: 'text-champagne' }
-      : scan.status === 'duplicate'
+      : scan.status === 'duplicate' || scan.status === 'food_duplicate'
         ? { border: 'border-amber-400', bg: 'bg-amber-500/10', text: 'text-amber-300' }
         : { border: 'border-red-400', bg: 'bg-red-900/30', text: 'text-red-300' };
 
@@ -260,8 +274,20 @@ function ResultCard({ scan }: { scan: Scan }) {
           Welcome
         </motion.div>
       )}
+      {food && <p className="mb-2 inline-block rounded-sm bg-ivory/10 px-2 py-0.5 text-[11px] font-semibold uppercase tracking-[0.3em] text-ivory/80">Food coupon</p>}
+      {scan.status === 'food_ok' && (
+        <motion.div
+          initial={{ scale: 2.6, rotate: -28, opacity: 0 }}
+          animate={{ scale: 1, rotate: -9, opacity: 1 }}
+          transition={{ type: 'spring', stiffness: 420, damping: 16 }}
+          className="mb-4 block w-fit rounded-sm border-[3px] border-double border-emerald-300 px-5 py-1 font-script text-5xl text-emerald-300"
+        >
+          Bon appétit
+        </motion.div>
+      )}
       {scan.status === 'duplicate' && <p className={`mb-3 text-sm font-semibold uppercase tracking-[0.25em] ${tone.text}`}>Already checked in</p>}
-      {scan.status === 'invalid' && <p className={`mb-3 text-sm font-semibold uppercase tracking-[0.25em] ${tone.text}`}>Invalid pass</p>}
+      {scan.status === 'food_duplicate' && <p className={`mb-3 text-sm font-semibold uppercase tracking-[0.25em] ${tone.text}`}>Food already served</p>}
+      {scan.status === 'invalid' && <p className={`mb-3 text-sm font-semibold uppercase tracking-[0.25em] ${tone.text}`}>{food ? 'Invalid food coupon' : 'Invalid pass'}</p>}
 
       <div className="flex items-center gap-4">
         {scan.portrait && <img src={scan.portrait} alt="" className="h-20 w-20 rounded-full border border-champagne/50 object-cover" />}
@@ -288,6 +314,15 @@ function ResultCard({ scan }: { scan: Scan }) {
         </p>
       )}
       {scan.status === 'ok' && <p className="mt-4 text-sm text-ivory/60">Arrived {fmtClock(scan.checked_in_at)}</p>}
+      {scan.status === 'food_duplicate' && (
+        <p className="mt-4 text-lg text-amber-200">
+          Dinner was served at <strong>{fmtTime(scan.food_served_at ?? null)}</strong>
+        </p>
+      )}
+      {scan.status === 'food_ok' && <p className="mt-4 text-sm text-ivory/60">Served {fmtClock(scan.food_served_at ?? null)}</p>}
+      {(scan.status === 'food_ok' || scan.status === 'food_duplicate') && !scan.checked_in_at && (
+        <p className="mt-2 text-sm text-amber-300">Note: this guest hasn’t been checked in at the door.</p>
+      )}
       {scan.status === 'invalid' && scan.full_name && scan.reason && <p className="mt-3 text-red-200">{scan.reason}</p>}
     </motion.div>
   );

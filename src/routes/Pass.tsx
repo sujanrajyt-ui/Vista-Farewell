@@ -1,10 +1,12 @@
 import QRCode from 'qrcode';
 import { useCallback, useEffect, useState } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
 import { Link } from 'react-router-dom';
-import { api, friendly, guestToken, type Pass as PassT } from '../lib/api';
+import { api, friendly, guestToken, type Pass as PassT, type NoteRecipient } from '../lib/api';
 import { Notice, Spinner } from '../components/ui';
 import { RestorePass } from '../components/RestorePass';
 import { asset } from '../lib/base';
+import { AFTERGLOW, atTime } from '../lib/afterglow';
 
 type Status = 'loading' | 'none' | 'invalid' | 'error' | 'ready';
 
@@ -52,13 +54,52 @@ export default function Pass() {
     load();
   }, [load]);
 
-  // Poll until checked in
+  // Poll until checked in: every few seconds while the pass is on screen, so the welcome
+  // appears on the guest's phone moments after the door scans it
+  // (and after that until the food coupon is served, so its stamp lands the same way)
   const checkedIn = !!pass?.checked_in_at;
+  const fed = !!pass?.food_served_at || !pass?.food_qr_payload;
   useEffect(() => {
-    if (status !== 'ready' || checkedIn) return;
-    const id = window.setInterval(() => load(true), 15000);
-    return () => window.clearInterval(id);
-  }, [status, checkedIn, load]);
+    // nothing will be scanned any more once the night is over
+    if (AFTERGLOW || status !== 'ready' || (checkedIn && fed)) return;
+    const tick = () => {
+      if (document.visibilityState === 'visible') load(true);
+    };
+    const id = window.setInterval(tick, checkedIn ? 8000 : 4000);
+    document.addEventListener('visibilitychange', tick);
+    return () => {
+      window.clearInterval(id);
+      document.removeEventListener('visibilitychange', tick);
+    };
+  }, [status, checkedIn, fed, load]);
+
+  // The welcome: shown once per pass, when the scan lands (or the first time the pass is
+  // opened after it, within the hour)
+  const [welcome, setWelcome] = useState(false);
+  const arrivedAt = pass?.checked_in_at ?? null;
+  const code = pass?.guest_code;
+  useEffect(() => {
+    if (!arrivedAt || !code) return;
+    const key = 'lw:arrival-seen:' + code;
+    let seen = false;
+    try {
+      seen = localStorage.getItem(key) === '1';
+    } catch {
+      /* storage blocked: show it anyway */
+    }
+    if (seen || Date.now() - new Date(arrivedAt).getTime() > 60 * 60 * 1000) return;
+    try {
+      localStorage.setItem(key, '1');
+    } catch {
+      /* ignore */
+    }
+    setWelcome(true);
+    try {
+      navigator.vibrate?.([60, 60, 120]);
+    } catch {
+      /* not supported */
+    }
+  }, [arrivedAt, code]);
 
   const payload = pass?.qr_payload;
   useEffect(() => {
@@ -93,13 +134,31 @@ export default function Pass() {
 
         {(status === 'none' || status === 'invalid') && !restoring && (
           <Message
-            title={status === 'none' ? 'No invitation on this phone' : 'We couldn’t verify this invitation'}
-            body={status === 'none' ? 'Registered on another phone? Get your pass back with a code sent to your email.' : 'This phone’s invitation is no longer valid. Get it back with a code sent to your email.'}
+            title={
+              status === 'none'
+                ? AFTERGLOW
+                  ? 'Your keepsake is waiting'
+                  : 'No invitation on this phone'
+                : 'We couldn’t verify this invitation'
+            }
+            body={
+              status === 'none'
+                ? AFTERGLOW
+                  ? 'Sign in with the email you registered with, and we’ll email you a 6-digit code.'
+                  : 'Registered on another phone? Get your pass back with a code sent to your email.'
+                : 'This phone’s invitation is no longer valid. Get it back with a code sent to your email.'
+            }
           >
-            <button className="plate" onClick={() => setRestoring(true)}>Get my pass back</button>
-            <Link to="/guest-list" onClick={() => guestToken.clear()} className="mt-4 text-[13px] text-ink/70 underline underline-offset-4">
-              Not registered yet? Register
-            </Link>
+            <button className="plate" onClick={() => setRestoring(true)}>{AFTERGLOW ? 'Sign in' : 'Get my pass back'}</button>
+            {AFTERGLOW ? (
+              <Link to="/entrance" className="mt-4 text-[13px] text-ink/70 underline underline-offset-4">
+                Back to the keepsake
+              </Link>
+            ) : (
+              <Link to="/guest-list" onClick={() => guestToken.clear()} className="mt-4 text-[13px] text-ink/70 underline underline-offset-4">
+                Not registered yet? Register
+              </Link>
+            )}
           </Message>
         )}
 
@@ -113,6 +172,7 @@ export default function Pass() {
                 load();
               }}
               onCancel={() => setRestoring(false)}
+              signIn={AFTERGLOW}
             />
           </div>
         )}
@@ -125,10 +185,33 @@ export default function Pass() {
 
         {status === 'ready' && pass && (
           <>
-            <p className="mb-4 text-center font-serif text-[19px] leading-snug text-ivory">
-              Show this QR at the entrance
-              <span className="mt-0.5 block text-[13px] font-sans text-champagne/80">Turn your brightness up at the door.</span>
-            </p>
+            {welcome && pass.checked_in_at && (
+              <Welcome name={pass.full_name} at={pass.checked_in_at} onClose={() => setWelcome(false)} />
+            )}
+            {AFTERGLOW ? (
+              <div role="status" className="mb-4 rounded-md border border-champagne/50 bg-[#2a1720]/70 px-4 py-3 text-center">
+                <p className="font-sans text-[11px] uppercase tracking-[0.28em] text-champagne">
+                  {pass.checked_in_at ? `You were there · 28 November 2026 · ${atTime(pass.checked_in_at)}` : 'The Last Waltz · 28 November 2026'}
+                </p>
+                <p className="mt-1 font-serif text-[19px] italic leading-snug text-ivory">
+                  {pass.checked_in_at
+                    ? `Thank you for coming, ${firstName(pass.full_name)}. We will miss you.`
+                    : `We missed you that night, ${firstName(pass.full_name)}. Your invitation is still yours to keep.`}
+                </p>
+              </div>
+            ) : checkedIn && pass.checked_in_at ? (
+              <div role="status" className="mb-4 rounded-md border border-emerald-400/50 bg-emerald-900/30 px-4 py-3 text-center">
+                <p className="font-sans text-[11px] uppercase tracking-[0.28em] text-emerald-300">✓ Checked in · {fmtTime(pass.checked_in_at)}</p>
+                <p className="mt-1 font-serif text-[19px] leading-snug text-ivory">
+                  You’ve been checked in, {firstName(pass.full_name)}. Enjoy the evening.
+                </p>
+              </div>
+            ) : (
+              <p className="mb-4 text-center font-serif text-[19px] leading-snug text-ivory">
+                Show this QR at the entrance
+                <span className="mt-0.5 block text-[13px] font-sans text-champagne/80">Turn your brightness up at the door.</span>
+              </p>
+            )}
 
             <article aria-label="Your invitation" className="relative drop-shadow-[0_30px_40px_rgba(0,0,0,0.55)]">
               <div className="paper relative rounded-t-md px-6 pb-6 pt-8 text-center">
@@ -159,10 +242,10 @@ export default function Pass() {
                   {checkedIn && pass.checked_in_at && (
                     <div
                       role="img"
-                      aria-label={`Arrived at ${fmtTime(pass.checked_in_at)}`}
+                      aria-label={`Checked in at ${fmtTime(pass.checked_in_at)}`}
                       className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 -rotate-[14deg] whitespace-nowrap rounded-sm border-[3px] border-double border-[#b38a4a] bg-ivory/80 px-4 py-1.5 text-center text-[#9a7330] shadow-[0_0_0_1px_rgba(179,138,74,.4)]"
                     >
-                      <span className="block font-display text-[26px] font-bold uppercase leading-none tracking-[0.18em]">Arrivé·e</span>
+                      <span className="block font-display text-[26px] font-bold uppercase leading-none tracking-[0.18em]">Checked in</span>
                       <span className="block font-sans text-[12px] tracking-[0.25em]">{fmtTime(pass.checked_in_at)}</span>
                     </div>
                   )}
@@ -188,6 +271,8 @@ export default function Pass() {
               </div>
             </article>
 
+            {pass.food_qr_payload && <FoodCoupon payload={pass.food_qr_payload} checkedIn={checkedIn} servedAt={pass.food_served_at ?? null} />}
+
             <div className="mt-6 flex flex-col gap-3">
               <button onClick={save} disabled={!qr || saving} className="plate min-h-[48px] w-full">
                 {saving ? <Spinner /> : null}Save invitation
@@ -204,11 +289,123 @@ export default function Pass() {
               <span aria-hidden className="text-champagne">→</span>
             </Link>
 
+            <Link to="/passport" className="mt-3 flex items-center justify-between gap-3 rounded-sm border border-champagne/30 bg-white/5 px-4 py-3 text-ivory hover:border-champagne">
+              <span>
+                <span className="block text-[10px] uppercase tracking-[0.24em] text-champagne/80">Paris Passport</span>
+                <span className="block font-serif text-[17px]">Collect stamps · earn your badge</span>
+              </span>
+              <span aria-hidden className="text-champagne">→</span>
+            </Link>
+
             <Notes code={pass.guest_code} />
           </>
         )}
       </main>
     </div>
+  );
+}
+
+const firstName = (full: string) => full.trim().split(/\s+/)[0] || full;
+
+/** The dinner coupon: a second, smaller ticket. It appears once the guest is checked in at the
+ *  door (so only the entry QR is on screen at the entrance) and is stamped when the counter scans it. */
+function FoodCoupon({ payload, checkedIn, servedAt }: { payload: string; checkedIn: boolean; servedAt: string | null }) {
+  const [qr, setQr] = useState<string | null>(null);
+  useEffect(() => {
+    if (!checkedIn) return;
+    let live = true;
+    QRCode.toDataURL(payload, { errorCorrectionLevel: 'M', margin: 1, width: 360, color: { dark: '#2a1d1a', light: '#f3ebdd' } }).then((u) => live && setQr(u));
+    return () => {
+      live = false;
+    };
+  }, [payload, checkedIn]);
+
+  return (
+    <section aria-label="Food coupon" className="relative mt-6 drop-shadow-[0_20px_30px_rgba(0,0,0,0.5)]">
+      <div className="paper relative overflow-hidden rounded-md px-5 py-5">
+        <div className="pointer-events-none absolute inset-2 rounded-sm border border-dashed border-burgundy/35" aria-hidden />
+        <div className="relative flex items-center gap-4">
+          <div className="relative grid h-[132px] w-[132px] shrink-0 place-items-center">
+            {!checkedIn ? (
+              <div className="grid h-full w-full place-items-center rounded-sm border border-ink/15 bg-ink/[0.04] text-center" aria-hidden>
+                <span className="font-display text-[34px] italic text-burgundy/40">✦</span>
+              </div>
+            ) : qr ? (
+              <img src={qr} alt="" width={132} height={132} className={`block h-[132px] w-[132px] ${servedAt ? 'opacity-40' : ''}`} role="img" aria-label="Food coupon QR code" />
+            ) : (
+              <Spinner className="h-5 w-5 text-ink/40" />
+            )}
+            {servedAt && (
+              <div
+                role="img"
+                aria-label={`Served at ${fmtTime(servedAt)}`}
+                className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 -rotate-[14deg] whitespace-nowrap rounded-sm border-[3px] border-double border-burgundy/80 bg-ivory/85 px-3 py-1 text-center text-burgundy"
+              >
+                <span className="block font-display text-[19px] font-bold uppercase leading-none tracking-[0.16em]">Served</span>
+                <span className="block font-sans text-[10px] tracking-[0.2em]">{fmtTime(servedAt)}</span>
+              </div>
+            )}
+          </div>
+          <div className="min-w-0 text-ink">
+            <p className="font-sans text-[10px] uppercase tracking-[0.3em] text-burgundy">Food coupon</p>
+            <p className="mt-1 font-script text-[26px] leading-tight text-burgundy">Le Dîner</p>
+            <p className="mt-1 font-serif text-[15px] leading-snug text-ink/75">
+              {!checkedIn
+                ? 'Opens here once you’re checked in at the door.'
+                : servedAt
+                  ? 'Enjoy your dinner. This coupon has been used.'
+                  : 'Show this at the food counter. One meal, scanned once.'}
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+/** Full-screen welcome the moment the door scans the pass */
+function Welcome({ name, at, onClose }: { name: string; at: string; onClose: () => void }) {
+  return (
+    <AnimatePresence>
+      <motion.div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="welcome-title"
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        exit={{ opacity: 0 }}
+        className="fixed inset-0 z-50 grid place-items-center bg-midnight/95 bg-[radial-gradient(ellipse_at_50%_35%,rgba(212,175,106,0.22),transparent_65%)] px-6 text-center"
+        onClick={onClose}
+      >
+        <motion.div
+          initial={{ scale: 0.85, opacity: 0, y: 12 }}
+          animate={{ scale: 1, opacity: 1, y: 0 }}
+          transition={{ type: 'spring', stiffness: 160, damping: 16, delay: 0.1 }}
+          className="max-w-[340px]"
+        >
+          <motion.div
+            initial={{ scale: 0 }}
+            animate={{ scale: 1 }}
+            transition={{ type: 'spring', stiffness: 220, damping: 12, delay: 0.3 }}
+            className="mx-auto grid h-20 w-20 place-items-center rounded-full border-2 border-champagne bg-emerald-700/80 shadow-[0_0_40px_rgba(212,175,106,.45)]"
+            aria-hidden
+          >
+            <svg viewBox="0 0 24 24" className="h-10 w-10 text-ivory" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M5 12.5l4.5 4.5L19 7.5" />
+            </svg>
+          </motion.div>
+          <p className="mt-6 font-sans text-[11px] uppercase tracking-[0.32em] text-champagne">Checked in · {fmtTime(at)}</p>
+          <h2 id="welcome-title" className="mt-3 font-serif text-[30px] leading-tight text-ivory">
+            You’ve been checked in, {firstName(name)}
+          </h2>
+          <p className="mt-2 font-script text-[28px] leading-tight text-champagne">Welcome to the Last Waltz</p>
+          <p className="mt-3 font-serif text-[16px] text-ivory/70">The ballroom is yours tonight. Enjoy every dance.</p>
+          <button type="button" onClick={onClose} className="plate mt-7 min-h-[48px] w-full" autoFocus>
+            Step inside
+          </button>
+        </motion.div>
+      </motion.div>
+    </AnimatePresence>
   );
 }
 
@@ -225,10 +422,14 @@ function Message({ title, body, children }: { title: string; body: string; child
 
 /* ───────── Notes ───────── */
 
-function Notes({ code }: { code: string }) {
+function Notes(_props: { code: string }) {
   const [notes, setNotes] = useState<{ body: string; created_at: string }[] | null>(null);
   const [noteErr, setNoteErr] = useState<string | null>(null);
-  const [to, setTo] = useState('');
+  // the recipient, found by name (the search never lists yourself)
+  const [query, setQuery] = useState('');
+  const [matches, setMatches] = useState<NoteRecipient[]>([]);
+  const [searching, setSearching] = useState(false);
+  const [to, setTo] = useState<NoteRecipient | null>(null);
   const [msg, setMsg] = useState('');
   const [busy, setBusy] = useState(false);
   const [res, setRes] = useState<{ tone: 'success' | 'error'; text: string } | null>(null);
@@ -237,19 +438,40 @@ function Notes({ code }: { code: string }) {
     api.myAppreciations().then(setNotes).catch((e) => { setNotes([]); setNoteErr(friendly(e)); });
   }, []);
 
+  // search as they type, a beat after the last key
+  useEffect(() => {
+    const q = query.trim();
+    if (to || q.length < 2) {
+      setMatches([]);
+      return;
+    }
+    let alive = true;
+    setSearching(true);
+    const t = window.setTimeout(() => {
+      api
+        .noteRecipients(q)
+        .then((m) => alive && setMatches(m))
+        .catch(() => alive && setMatches([]))
+        .finally(() => alive && setSearching(false));
+    }, 250);
+    return () => {
+      alive = false;
+      clearTimeout(t);
+    };
+  }, [query, to]);
+
   const send = async (e: React.FormEvent) => {
     e.preventDefault();
     setRes(null);
-    const c = to.trim().toUpperCase();
-    if (!c) return setRes({ tone: 'error', text: 'Enter your friend’s guest code (it’s on their pass).' });
-    if (c === code) return setRes({ tone: 'error', text: 'That’s your own code — write to someone else.' });
+    if (!to) return setRes({ tone: 'error', text: 'Search for your friend’s name and pick them first.' });
     if (!msg.trim()) return setRes({ tone: 'error', text: 'Write a few words first.' });
     setBusy(true);
     try {
-      await api.sendAppreciation(c, msg.trim());
-      setRes({ tone: 'success', text: 'Your note is on its way. It will be delivered once a moderator has read it.' });
+      await api.sendAppreciationTo(to.id, msg.trim());
+      setRes({ tone: 'success', text: `Your note to ${to.name} is on its way. It will be delivered once a moderator has read it.` });
       setMsg('');
-      setTo('');
+      setTo(null);
+      setQuery('');
     } catch (err) {
       const raw = String((err as Error)?.message);
       setRes({ tone: 'error', text: raw.includes('BODY_INVALID') ? 'Notes must be between 1 and 600 characters.' : friendly(err) });
@@ -283,8 +505,52 @@ function Notes({ code }: { code: string }) {
         <h3 className="font-serif text-[22px] text-ivory">Leave someone a private note</h3>
         <p className="text-[13px] leading-snug text-ivory/60">Notes are anonymous — the recipient never sees who wrote them — and a moderator reads each one before it is delivered.</p>
         <div>
-          <label htmlFor="n-to" className="mb-1 block text-[13px] text-ivory/80">Their guest code</label>
-          <input id="n-to" value={to} onChange={(e) => setTo(e.target.value)} placeholder="LW-XXXXXX" autoCapitalize="characters" autoComplete="off" className={`${field} tracking-[0.2em] uppercase`} />
+          <label htmlFor="n-to" className="mb-1 block text-[13px] text-ivory/80">To</label>
+          {to ? (
+            <div className="flex min-h-[46px] items-center justify-between gap-3 rounded-sm border border-champagne/50 bg-white/5 px-3 py-2">
+              <span className="min-w-0 truncate text-[16px] text-ivory">
+                {to.name}
+                {to.department && <span className="ml-2 text-[12px] text-ivory/50">{to.department}</span>}
+              </span>
+              <button type="button" className="shrink-0 text-[12px] uppercase tracking-[0.14em] text-champagne underline underline-offset-4" onClick={() => { setTo(null); setQuery(''); }}>
+                Change
+              </button>
+            </div>
+          ) : (
+            <div className="relative">
+              <input
+                id="n-to"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="Start typing their name"
+                autoComplete="off"
+                role="combobox"
+                aria-expanded={matches.length > 0}
+                aria-controls="n-to-list"
+                className={field}
+              />
+              {query.trim().length >= 2 && (
+                <ul id="n-to-list" role="listbox" className="absolute inset-x-0 top-full z-10 mt-1 max-h-72 overflow-auto rounded-sm border border-champagne/30 bg-midnight shadow-xl">
+                  {matches.map((m) => (
+                    <li key={m.id}>
+                      <button
+                        type="button"
+                        role="option"
+                        aria-selected={false}
+                        className="flex w-full items-baseline justify-between gap-3 px-3 py-2.5 text-left hover:bg-white/10 focus:bg-white/10 focus:outline-none"
+                        onClick={() => { setTo(m); setMatches([]); }}
+                      >
+                        <span className="text-[16px] text-ivory">{m.name}</span>
+                        {m.department && <span className="shrink-0 text-[12px] text-ivory/50">{m.department}</span>}
+                      </button>
+                    </li>
+                  ))}
+                  {!searching && matches.length === 0 && <li className="px-3 py-2.5 text-[14px] text-ivory/55">No registered guest by that name yet.</li>}
+                  {searching && matches.length === 0 && <li className="px-3 py-2.5 text-[14px] text-ivory/55">Searching…</li>}
+                </ul>
+              )}
+            </div>
+          )}
         </div>
         <div>
           <label htmlFor="n-msg" className="mb-1 block text-[13px] text-ivory/80">Your note</label>

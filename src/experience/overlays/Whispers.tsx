@@ -7,6 +7,7 @@ import { useWhispers, whispers } from '../../lib/whispers';
 import { Button, Spinner } from '../../components/ui';
 import { store, useStore, type Location } from '../../lib/store';
 import { crack, rustle } from '../../lib/audio';
+import { startMusic } from '../BackgroundMusic';
 import { catOf, Fixing, OpenNote, PAPER_GRAIN, WhisperWall, type WallHandle } from './WhisperWall';
 
 const MAX = 500;
@@ -20,6 +21,7 @@ export default function Whispers({ go }: { go: (l: Location) => void }) {
   const filter = useWhispers((s) => s.filter);
   const search = useWhispers((s) => s.search);
   const sound = useStore((s) => s.sound);
+  const waitingForTap = useStore((s) => s.sound && s.musicPresent && !s.musicStarted);
   const [total, setTotal] = useState<number | null>(null);
   const [opened, setOpened] = useState<Opened | null>(null);
   const [hiddenId, setHiddenId] = useState<string | null>(null);
@@ -111,10 +113,10 @@ export default function Whispers({ go }: { go: (l: Location) => void }) {
             </p>
           </div>
           <button
-            onClick={() => store.set({ sound: !sound })}
-            className="pointer-events-auto grid h-11 w-11 shrink-0 place-items-center rounded-full border border-champagne/35 bg-black/35 text-ivory/85 backdrop-blur-sm hover:border-champagne"
+            onClick={() => (waitingForTap ? startMusic() : store.set({ sound: !sound }))}
+            className={`pointer-events-auto grid h-11 w-11 shrink-0 place-items-center rounded-full border border-champagne/35 bg-black/35 text-ivory/85 backdrop-blur-sm hover:border-champagne${waitingForTap ? ' animate-pulse' : ''}`}
             aria-pressed={sound}
-            aria-label={sound ? 'Mute sound' : 'Turn sound on'}
+            aria-label={waitingForTap ? 'Play music' : sound ? 'Mute sound' : 'Turn sound on'}
           >
             <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden>
               <path d="M4 9h4l5-4v14l-5-4H4z" />

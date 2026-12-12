@@ -372,12 +372,16 @@ export function CrystalChandelier({
           <mesh geometry={build.bulbGeo} material={S.bulb} />
           <instancedMesh ref={beads} args={[S.bead, S.crystal, build.beadM.length]} />
           <instancedMesh ref={prisms} args={[S.prism, S.crystal, build.prismM.length]} />
-          {/* soft halos only at the flames: warm, small, no blanket glow */}
+          {/* every candle glows, big enough to read from across the hall */}
           {build.flames.map((f, i) => (
-            <sprite key={i} position={f} scale={0.2}>
-              <spriteMaterial map={glow('255,200,130')} transparent opacity={0.55} depthWrite={false} blending={THREE.AdditiveBlending} toneMapped={false} />
+            <sprite key={i} position={f} scale={0.42}>
+              <spriteMaterial map={glow('255,206,140')} transparent opacity={0.85} depthWrite={false} blending={THREE.AdditiveBlending} toneMapped={false} />
             </sprite>
           ))}
+          {/* and the whole fixture sits in a warm aura of its own light */}
+          <sprite position={[0, build.bottom + 0.55, 0]} scale={3.6}>
+            <spriteMaterial map={glow('255,210,150')} transparent opacity={0.22} depthWrite={false} blending={THREE.AdditiveBlending} toneMapped={false} />
+          </sprite>
           {build.glints.map((g, i) => (
             <sprite
               key={`g${i}`}

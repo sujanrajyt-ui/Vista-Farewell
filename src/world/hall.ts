@@ -124,38 +124,45 @@ export function coffers(repeat: [number, number]) {
 
 /* ───────────── a warm environment so gilt reads as gold, not grey ───────────── */
 
+// Built once and shared by every room. It used to be rebuilt per room (seconds on a phone), so
+// phones skipped it and their gold read grey — the whole vestibule looked flat and broken. One
+// generation behind the loader now covers the street, the hall, the ballroom and the wall.
+let warmEnvTex: THREE.Texture | null = null;
+
 export function useWarmEnvironment(intensity = 0.3) {
   const { gl, scene } = useThree();
   useEffect(() => {
-    // phones skip this: generating it costs seconds, and it adds code to every shader
+    // phones still skip it if the guest picked the light preset themselves
     if (store.get().quality !== 'high') return;
-    const env = new THREE.Scene();
-    env.add(new THREE.Mesh(new THREE.BoxGeometry(10, 10, 10), new THREE.MeshBasicMaterial({ color: '#2a1a12', side: THREE.BackSide })));
-    const lamp = (pos: [number, number, number], size: [number, number], color: string, k: number) => {
-      const m = new THREE.Mesh(new THREE.PlaneGeometry(...size), new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(k), side: THREE.DoubleSide }));
-      m.position.set(...pos);
-      m.lookAt(0, 0, 0);
-      env.add(m);
-    };
-    lamp([0, 4.9, 0], [3.5, 3.5], '#ffd9a0', 4); // the chandelier
-    lamp([4.9, 1, 0], [2, 5], '#ffdcbc', 1.2);
-    lamp([-4.9, 1.5, 1], [2, 5], '#ffe4c8', 1.0);
-    lamp([0, 1, -4.9], [7, 2.5], '#ffe0b0', 1.1);
-    lamp([0, -4.9, 0], [8, 8], '#6a4a38', 0.6); // light off the cream floor
-    const pm = new THREE.PMREMGenerator(gl);
-    const rt = pm.fromScene(env, 0.03);
-    pm.dispose();
-    scene.environment = rt.texture;
-    (scene as any).environmentIntensity = intensity;
-    return () => {
-      if (scene.environment === rt.texture) scene.environment = null;
-      (scene as any).environmentIntensity = 1;
-      rt.dispose();
+    if (!warmEnvTex) {
+      const env = new THREE.Scene();
+      env.add(new THREE.Mesh(new THREE.BoxGeometry(10, 10, 10), new THREE.MeshBasicMaterial({ color: '#2a1a12', side: THREE.BackSide })));
+      const lamp = (pos: [number, number, number], size: [number, number], color: string, k: number) => {
+        const m = new THREE.Mesh(new THREE.PlaneGeometry(...size), new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(k), side: THREE.DoubleSide }));
+        m.position.set(...pos);
+        m.lookAt(0, 0, 0);
+        env.add(m);
+      };
+      lamp([0, 4.9, 0], [3.5, 3.5], '#ffd9a0', 4); // the chandelier
+      lamp([4.9, 1, 0], [2, 5], '#ffdcbc', 1.2);
+      lamp([-4.9, 1.5, 1], [2, 5], '#ffe4c8', 1.0);
+      lamp([0, 1, -4.9], [7, 2.5], '#ffe0b0', 1.1);
+      lamp([0, -4.9, 0], [8, 8], '#6a4a38', 0.6); // light off the cream floor
+      const pm = new THREE.PMREMGenerator(gl);
+      const rt = pm.fromScene(env, 0.03);
+      pm.dispose();
+      warmEnvTex = rt.texture; // the render target stays alive on purpose: it owns this texture
       env.traverse((o) => {
         const m = o as THREE.Mesh;
         m.geometry?.dispose();
         (m.material as THREE.Material | undefined)?.dispose?.();
       });
+    }
+    scene.environment = warmEnvTex;
+    (scene as any).environmentIntensity = intensity;
+    return () => {
+      if (scene.environment === warmEnvTex) scene.environment = null;
+      (scene as any).environmentIntensity = 1;
     };
   }, [gl, scene, intensity]);
 }

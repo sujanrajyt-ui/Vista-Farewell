@@ -1,15 +1,17 @@
 // Travel director: choreographs the camera push, the veil, the scene swap and
 // the arrival dolly. One coherent beginning and end for every journey.
 import gsap from 'gsap';
-import type { Object3D } from 'three';
+import type { Material, Mesh, Object3D, Texture } from 'three';
 
 // GSAP normally slows its clock when frames are long; on a busy phone that left the black
 // travel veil up for many seconds. Real time, always: the veil lifts on schedule.
 gsap.ticker.lagSmoothing(0);
 import { store, type Location } from '../lib/store';
 import { ENTRANCE_PORTALS, POSES, rig, rigSet, rigTo } from '../world/rig';
-import { gfx, sceneLoaders } from '../world/registry';
+import { gfx, prewarmed, sceneLoaders } from '../world/registry';
+import { compileScene } from '../world/compile';
 import { rainAmbience, whoosh } from '../lib/audio';
+import { isStaleChunkError, reloadForNewVersion } from '../lib/staleBuild';
 
 let veilEl: HTMLDivElement | null = null;
 export function registerVeil(el: HTMLDivElement | null) {
@@ -48,6 +50,9 @@ export async function travel(to: Location) {
   const reduced = s.reducedMotion || s.lite || s.quality !== 'high';
   whoosh();
   rainAmbience(to === 'street');
+  // readable in any browser's performance tools: where a room change spends its time
+  const mark = (m: string) => performance.mark('lw:travel-' + m, { detail: { from, to } });
+  mark('start');
   try {
     // an unregistered guest: Register opens over the street at once, no trip to the hall
     if (from === 'street' && to === 'guestlist') {
@@ -68,31 +73,48 @@ export async function travel(to: Location) {
     const loading = Promise.all([sceneLoaders[to](), s.lite || !bakedName ? null : import('../world/parts/Baked').then((m) => m.loadBaked(bakedName))]);
     if (!reduced) {
       const portal = HALL.includes(from) ? ENTRANCE_PORTALS[to] : null;
+      // a short push toward the next room as the veil falls: the room was built in the background
+      // (see Prewarm), so there is nothing to wait for
       if (portal && to === 'ballroom') {
-        // up the stairs while the doors swing open, then through them
+        // the doors swing open as we rise toward them, then through
         store.set({ doorsOpen: true });
-        rigTo(portal, 2.6, 'power2.inOut');
-        await new Promise((r) => setTimeout(r, 1700));
-      } else if (portal) rigTo(portal, 1.3, 'power2.in');
+        rigTo(portal, 1.1, 'power2.in');
+        await new Promise((r) => setTimeout(r, 300));
+      } else if (portal) rigTo(portal, 0.8, 'power2.in');
       else {
         const d = [rig.target.x - rig.pos.x, rig.target.y - rig.pos.y, rig.target.z - rig.pos.z];
         const k = 3 / (Math.hypot(d[0], d[1], d[2]) || 1);
         const P = rig.pos;
         const T = rig.target;
-        rigTo({ pos: [P.x + d[0] * k, P.y + d[1] * k, P.z + d[2] * k], target: [T.x + d[0] * k, T.y + d[1] * k, T.z + d[2] * k] }, 1.2, 'power2.in');
+        rigTo({ pos: [P.x + d[0] * k, P.y + d[1] * k, P.z + d[2] * k], target: [T.x + d[0] * k, T.y + d[1] * k, T.z + d[2] * k] }, 0.8, 'power2.in');
       }
-      await veil(1, 1.0);
-    } else await veil(1, 0.2);
+      await veil(1, 0.3);
+    } else await veil(1, 0.15);
+    mark('veiled');
     const [, model] = await loading;
+    mark('loaded');
     rigSet(reduced ? POSES[to].rest : POSES[to].arrival);
+    // Drawing a room for the first time compiles every shader on the spot, which froze phones for
+    // ~5 s. So the canvas stops drawing, the room mounts, its shaders compile in parallel off the
+    // main thread and its textures go up to the GPU, and only then does drawing resume.
+    store.set({ holdFrames: true });
     store.set({ scene: to, focus: null, overStreet: false });
-    if (reduced) await roomDrawn(model);
-    else {
-      await new Promise((r) => setTimeout(r, 180));
-      await precompile();
+    try {
+      await prepareRoom(model, prewarmed.has(to === 'ballroom' ? 'ballroom' : HALL.includes(to) ? 'entrance' : to));
+    } finally {
+      store.set({ holdFrames: false });
     }
-    veil(0, reduced ? 0.2 : 1.1);
-    if (!reduced) await rigTo(POSES[to].rest, 2.0, 'power3.out');
+    mark('prepared');
+    await frames(2);
+    mark('shown');
+    veil(0, reduced ? 0.2 : 0.45);
+    if (!reduced) await rigTo(POSES[to].rest, 1.6, 'power3.out');
+  } catch (e) {
+    // the room could not load: never leave the guest behind a black veil
+    console.error('[LastWaltz] travel', e);
+    store.set({ holdFrames: false });
+    veil(0, 0.3);
+    if (isStaleChunkError(e)) reloadForNewVersion();
   } finally {
     clearTimeout(watchdog);
     busy = false;
@@ -102,27 +124,49 @@ export async function travel(to: Location) {
   }
 }
 
-/** Holds until the new room is really on screen: its pre-built model attached and a frame drawn
- * with it. The veil lifts on that, not on a timer, so nobody sees a half-built room. */
-async function roomDrawn(model: Object3D | null) {
-  const frame = () => new Promise<void>((r) => requestAnimationFrame(() => r()));
-  const giveUp = performance.now() + 5000;
-  await frame();
-  while (model && !model.parent && performance.now() < giveUp) await frame();
-  await frame();
-  await frame();
+const frame = () => new Promise<void>((r) => requestAnimationFrame(() => r()));
+async function frames(n: number) {
+  for (let i = 0; i < n; i++) await frame();
 }
 
-/** Compile the new room's shaders while the veil still hides it, so the reveal never stutters.
- * Uses KHR_parallel_shader_compile where available; capped so a slow GPU can't hold the veil forever. */
-async function precompile() {
+/**
+ * Gets the new room ready while the canvas is not drawing (holdFrames): React mounts it, its
+ * pre-built model attaches, its textures are uploaded, and its shaders compile in parallel
+ * (KHR_parallel_shader_compile) instead of one by one on the first visible frame. Capped, so a
+ * slow GPU never holds the veil for long; anything left compiles on the first draw as before.
+ */
+async function prepareRoom(model: Object3D | null, warmed = false) {
+  const giveUp = performance.now() + 2500;
+  await frames(2);
+  performance.mark('lw:prep-mounted');
+  while (model && !model.parent && performance.now() < giveUp) await frame();
+  await frame();
+  performance.mark('lw:prep-attached');
   const { gl, scene, camera } = gfx;
   if (!gl || !scene || !camera) return;
-  await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))); // let React mount the scene
+  // hold the room to its light budget before building anything (see LightBudget)
+  gfx.budget?.(scene);
+  const seen = new Set<Texture>();
+  scene.traverse((o) => {
+    const mat = (o as Mesh).material as Material | Material[] | undefined;
+    if (!mat) return;
+    for (const m of Array.isArray(mat) ? mat : [mat])
+      for (const v of Object.values(m)) if ((v as Texture | null)?.isTexture && !seen.has(v as Texture)) seen.add(v as Texture);
+  });
+  seen.forEach((tex) => {
+    try {
+      gl.initTexture(tex);
+    } catch {
+      /* uploaded on first draw instead */
+    }
+  });
+  performance.mark('lw:prep-uploaded');
+  // built in the background already: checking every material again only costs time
+  if (warmed) return;
   try {
-    await Promise.race([gl.compileAsync(scene, camera), new Promise((r) => setTimeout(r, 2500))]);
+    await compileScene(gl, scene, camera, 3000);
   } catch {
-    /* older drivers: fall back to compile-on-first-draw */
+    /* older drivers: compile on first draw */
   }
 }
 

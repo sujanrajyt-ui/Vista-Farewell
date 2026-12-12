@@ -3,6 +3,7 @@
 import { AnimatePresence, motion } from 'framer-motion';
 import { Component, useEffect, type ReactNode } from 'react';
 import { store } from '../lib/store';
+import { isStaleChunkError, reloadForNewVersion } from '../lib/staleBuild';
 
 export function Panel({
   eyebrow,
@@ -187,6 +188,8 @@ export class ErrorBoundary extends Component<{ children: ReactNode; label?: stri
   }
   componentDidCatch(error: Error) {
     console.error('[LastWaltz]', this.props.label ?? 'panel', error);
+    // a file from an older version of the site: reloading brings the current one
+    if (isStaleChunkError(error)) reloadForNewVersion();
   }
   render() {
     if (!this.state.error) return this.props.children;
